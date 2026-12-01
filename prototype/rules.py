@@ -10,7 +10,7 @@ from itertools import combinations
 
 DECAY = 0.30              # 30% of unspent points are lost after each poker game
 PLAYER_HP = 300             # tuned in a sim: median ~11 poker games
-ENEMY_HP = 300
+ENEMY_HP = 30
 
 # Each hand type gives: (base points, multiplier).
 # Points = (base + value of the scoring cards) x multiplier.

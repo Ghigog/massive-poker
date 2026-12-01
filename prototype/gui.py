@@ -13,6 +13,7 @@ import tkinter as tk
 import poker
 import rules
 import units
+import shop
 
 CARD_FONT = ("Arial", 18, "bold")
 CARD_BG = "white"
@@ -56,6 +57,7 @@ LOG_STYLES = [
      {"foreground": "#ffa657", "font": ("Consolas", 10, "bold")}),
     ("result", r"You win!|Game over!", {"foreground": "black", "background": "gold",
                                         "font": ("Consolas", 12, "bold")}),
+    ("shop", r"\bshop\b", {"foreground": "#e3b341", "font": ("Consolas", 10, "bold")}),
 ]
 
 
@@ -145,22 +147,85 @@ class GameWindow:
         for tag, _, style in LOG_STYLES:
             self.log_box.tag_configure(tag, **style)
 
+        self.shop_frame = tk.LabelFrame(self.root, text="Shop")
+        self.shop_frame.pack(pady=4)
+        self.shop_buttons = []
+        self.shop_frame.pack_forget()
+
+        for item in shop.SHOP_ITEMS:
+
+            text = (
+                f"{item['name']}\n"
+                f"{item['cost']} chips\n"
+                f"{item['description']}"
+            )
+            button = tk.Button(
+                self.shop_frame,
+                text=text,
+                width=25,
+                command=lambda i=item:
+                    self.buy_upgrade(i)
+            )
+            button.pack(side="left", padx=4)
+            self.shop_buttons.append(button)
+
+        self.continue_button = tk.Button(self.shop_frame, text="Continue to next boss", command=self.leave_shop)
+        self.continue_button.pack(side="left", padx=10)
+        
+    def show_shop(self):
+        self.phase = "shop"
+        self.shop_frame.pack(pady=4)
+        self.refresh()
+
+    def hide_shop(self):
+        self.shop_frame.pack_forget()
+
+    def leave_shop(self):
+        self.hide_shop()
+        self.boss_level += 1
+        self.start_next_boss()
+
     def make_bar(self, parent):
         bar = tk.Canvas(parent, width=BAR_W, height=BAR_H, bg="#444", highlightthickness=0)
         bar.pack(side="left", padx=6)
         return bar
+
+    def buy_upgrade(self, item):
+        log = []
+        self.chips["you"] = shop.buy_upgrade(
+            item,
+            self.chips["you"],
+            self.upgrades,
+            log
+        )
+        self.write_log(log)
+        self.refresh()
 
     # ---------- Game flow ----------
 
     def new_game(self):
         self.chips = {"you": poker.STARTING_CHIPS, "enemy": poker.STARTING_CHIPS}
         self.player_hp = rules.PLAYER_HP
-        self.enemy_hp = rules.ENEMY_HP
+        self.boss_level = 1
+        self.enemy_hp = shop.boss_hp(self.boss_level)
         self.points = 0
         self.enemy_points = 0
         self.army = []        # your units
         self.enemy_army = []  # the enemy's units
         self.game_number = 0
+        self.upgrades = {
+                    "point_bonus": 0,
+                    "max_hp": 0,
+        
+                    "goblin_attack": 0,
+                    "goblin_hp": 0,
+        
+                    "knight_attack": 0,
+                    "knight_hp": 0,
+        
+                    "phoenix_attack": 0,
+                    "phoenix_rebirth": 0,
+                }
         self.dealer = "enemy"  # swaps before every poker game, so you deal first
         self.clear_log()
         self.start_poker_game()
@@ -171,6 +236,10 @@ class GameWindow:
         self.selected = []  # the cards you clicked to build your hand
         log = [f"--- Poker game {self.game_number} ---"]
         self.hand = poker.PokerGame(self.chips, self.dealer, log)
+        if self.game_number == 1:
+            self.enemy_points = shop.enemy_starting_points(
+                self.boss_level
+            )
         self.phase = "betting"
         self.enemy_turns(log)
         self.write_log(log)
@@ -227,6 +296,7 @@ class GameWindow:
 
     def confirm_hand(self):
         name, score = rules.score_hand(self.selected)
+        score = int(score * (100 + self.upgrades["point_bonus"]) / 100)
         self.points += score
         self.write_log([f"You play a {name} ({rules.show(self.selected)}): +{score} points."])
         self.phase = "buy"
@@ -244,8 +314,16 @@ class GameWindow:
         self.enemy_hp, self.points = units.army_attack(
             self.army, self.enemy_army, self.enemy_hp, "the Enemy", log,
             self.points, self.pay_each_attack.get())
+        
         if self.enemy_hp <= 0:
-            self.finish(log + ["The enemy is defeated. You win!"])
+            reward = 100 + self.boss_level * 25
+            self.chips["you"] += reward
+            log.append(f"Boss {self.boss_level} defeated!")
+            log.append("The boss drops a suspicious sack of loot.")
+            log.append(f"You loot {reward} chips.")
+            log.append("Visit the shop to buy questionable upgrades.")
+            self.write_log(log)
+            self.show_shop()
             return
 
         # 2. The enemy's army strikes back
@@ -273,6 +351,18 @@ class GameWindow:
         self.write_log(log)
         self.start_poker_game()
 
+
+    def start_next_boss(self):
+        self.army.clear()
+        self.enemy_army.clear()
+        self.points = 0
+        self.enemy_points = 0
+        self.player_hp = (rules.PLAYER_HP + self.upgrades["max_hp"])
+        self.enemy_hp = shop.boss_hp(self.boss_level)
+        self.write_log([f"Boss {self.boss_level} appears!"])
+        self.start_poker_game()
+
+
     def finish(self, log):
         self.phase = "over"
         self.write_log(log)
@@ -283,9 +373,9 @@ class GameWindow:
     def refresh(self):
         hand = self.hand
         phase_text = {"betting": hand.street_name().title(), "build": "Build your hand",
-                      "buy": "Buy units, then Fight!", "over": "Game over"}[self.phase]
+                      "buy": "Buy units, then Fight!", "shop": "Visit the Shop", "over": "Game over"}[self.phase]
         self.status_label.config(
-            text=f"Poker game {self.game_number}   |   {phase_text}   |   Pot: {hand.pot}")
+            text=f"Boss {self.boss_level}   |   Poker game {self.game_number}   |   {phase_text}   |   Pot: {hand.pot}")
 
         self.draw_bar(self.enemy_bar, self.enemy_hp, rules.ENEMY_HP)
         self.draw_bar(self.player_bar, self.player_hp, rules.PLAYER_HP)
@@ -376,6 +466,10 @@ class GameWindow:
         set_enabled(self.fight_button, self.phase == "buy")
         for button, unit_type in zip(self.unit_buttons, units.PLAYER_UNITS):
             set_enabled(button, self.phase == "buy" and self.points >= unit_type["cost"])
+
+        # SHOP BUTTONS
+        for button, item in zip(self.shop_buttons, shop.SHOP_ITEMS):
+            set_enabled(button, self.phase == "shop" and self.chips["you"] >= item["cost"])
 
     # ---------- The field ----------
 
