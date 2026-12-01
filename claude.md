@@ -11,10 +11,10 @@ A poker-hand incremental card game with a silly, Munchkin-style tone. Small team
 - Points, Balatro-style: only the scoring cards count. (base + card values) x mult. Face cards 10, ace 11, numbers face value. High card = one card, value halved (1-5 pts), so it can't buy anything; a pair is the minimum for a Gnome.
 - Points are spent on troops. Unspent points carry over (no decay).
 - The enemy (the Goblin King) also scores its best hand each game and buys units with the points.
-- Fight: your units attack, then the King's. Two rows: front units hit the front row, then the back row, then the hero; back units hit the back row first and never the hero. A unit's favourite target is hit first (any row) for x2.
+- Fight: units take turns one at a time, alternating sides (your 1st, the King's 1st, your 2nd...). Two rows: front units hit the front row, then the back row, then the hero; back units hit the back row first and never the hero. A unit's favourite target is hit first (any row) for x2.
 - Beat a boss: enemy HP 0 or enemy out of chips. Then the shop, then the next boss (more HP, more chips, a scarier colour). Lose: your HP 0 or you're out of chips.
 - Essence: rare shop currency (upgrades cost 1-5). Bosses drop 3. Enemy units killed by your units may drop 1 (Goblin 5%, Skelly 10%, Kondor 15%); fold penalties and hero retaliation never drop any.
-- Numbers are placeholders. Boss 1 HP 160 came from a sim (median ~11 poker games, target 9-12).
+- Numbers are placeholders. Boss 1 HP 90 came from a sim with alternating turns (median ~11-14 poker games, target 9-12).
 
 ## First prototype scope
 - Silly, Munchkin-style units. Each has cost, attack, HP, cooldown and row.
@@ -36,7 +36,7 @@ A poker-hand incremental card game with a silly, Munchkin-style tone. Small team
 - Keep the code simple and readable: plain Python, small functions, no heavy libraries.
 - Ask me questions instead of guessing design decisions.
 - Keep responses short.
-- Do not take screenshots.
+- You can take screenshots, test the game etc.
 
 ## Current status
 Hold'em version playable in the GUI (Dec 2026). Known issues to tune:

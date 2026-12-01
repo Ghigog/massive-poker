@@ -21,7 +21,15 @@ CARD_BG = "white"
 HIGHLIGHT_BG = "gold"
 # The best cards get a warm gold border that slowly "breathes" through these colours
 GLOW_COLOURS = ["#ff8f00", "#ffa000", "#ffb300", "#ffca28", "#ffd54f", "#ffca28", "#ffb300", "#ffa000"]
-GLOW_SPEED = 110  # milliseconds between colour changes
+GLOW_SPEED = 240  # milliseconds between colour changes
+# Window colours: a soft dark grey instead of Tkinter's bright white
+WINDOW_BG = "#2b2f36"
+WINDOW_FG = "#e6e6e6"
+BUTTON_BG = "#3d434c"
+# The fight: units act one at a time, with red damage numbers floating up
+TURN_DELAY = 800    # ms between two units' turns
+FLOAT_TICK = 30     # ms between two steps of a floating number
+FLOAT_STEPS = 22    # steps it rises before disappearing (22 x 30 ms, under TURN_DELAY)
 TABLE_GREEN = "#2e7d32"
 EMPTY_SLOT = "#1b5e20"
 BAR_W, BAR_H = 260, 18
@@ -29,6 +37,9 @@ FIELD_W, FIELD_H = 1260, 220
 UNIT_SIZE = 46
 STEP = UNIT_SIZE + 10       # space between two units side by side
 MIDDLE = FIELD_W // 2       # the line between the two armies
+# Where damage numbers pop up over each hero (top-left of a unit-sized box)
+PLAYER_HERO_SPOT = (15 + 45 - UNIT_SIZE // 2, 60)
+ENEMY_HERO_SPOT = (FIELD_W - 121 + 55 - UNIT_SIZE // 2, 70)
 
 # The four areas of the field: (x of the edge nearest the middle, direction, columns).
 # Direction -1 means the area grows to the left (your side), +1 to the right (enemy side).
@@ -87,14 +98,29 @@ class GameWindow:
     def __init__(self, root):
         self.root = root
         root.title("Massive Poker - prototype")
+        self.apply_theme()
         self.build_layout()
         self.best_cards = []   # the cards that make your best hand right now
         self.glow_frames = []  # their borders, which pulse() keeps recolouring
         self.glow_step = 0
+        self.unit_spots = {}   # unit -> (x, y) on the field, for the floating numbers
+        self.fight_token = 0   # changes on New game, so an unfinished fight stops
+        self.float_count = 0
         self.pulse()
         self.new_game()
 
     # ---------- Layout (built once) ----------
+
+    def apply_theme(self):
+        """Default colours for every widget made after this (cards set their own)."""
+        self.root.configure(bg=WINDOW_BG)
+        self.root.option_add("*Background", WINDOW_BG)
+        self.root.option_add("*Foreground", WINDOW_FG)
+        self.root.option_add("*Button.Background", BUTTON_BG)
+        self.root.option_add("*activeBackground", "#4d545f")
+        self.root.option_add("*activeForeground", WINDOW_FG)
+        self.root.option_add("*disabledForeground", "#7a808a")
+        self.root.option_add("*highlightBackground", WINDOW_BG)
 
     def build_layout(self):
         self.status_label = tk.Label(self.root, font=("Arial", 13, "bold"))
@@ -122,7 +148,7 @@ class GameWindow:
         self.field.pack(pady=(4, 0))
         enemy_help = "   ".join(f"{t['name']} ({t['cost']}): {units.SPECIALS[t['name']]}"
                                for t in units.ENEMY_UNITS)
-        tk.Label(self.root, text="Goblin King's units:   " + enemy_help, fg="#6a1b9a").pack()
+        tk.Label(self.root, text="Goblin King's units:   " + enemy_help, fg="#ce93d8").pack()
 
         # You: name, HP bar, chips and points, your 2 cards
         player_row = tk.Frame(self.root)
@@ -133,6 +159,7 @@ class GameWindow:
         self.player_info.pack(side="left")
         self.player_cards = tk.Frame(player_row)
         self.player_cards.pack(side="left", padx=10)
+        self.make_card_slots()
 
         self.hand_label = tk.Label(self.root, font=("Arial", 13, "bold"))
         self.hand_label.pack(pady=2)
@@ -258,6 +285,7 @@ class GameWindow:
         # Every upgrade starts at 0 (keys like "gnome_attack" come from shop.py)
         self.upgrades = {item["key"]: 0 for item in shop.SHOP_ITEMS}
         self.dealer = "enemy"  # swaps before every poker game, so you deal first
+        self.fight_token += 1  # stops a fight that was still playing
         self.clear_log()
         self.start_poker_game()
 
@@ -384,33 +412,74 @@ class GameWindow:
         return boosted
 
     def fight(self):
-        log = []
-        # 1. Your army attacks (the enemy only gets hit once its army is gone)
-        self.enemy_hp, essence = units.army_attack(
-            self.army, self.enemy_army, self.enemy_hp, "the Goblin King", log)
-        self.essence += essence
+        """Units take turns one at a time: your 1st, their 1st, your 2nd, their 2nd..."""
+        self.turn_queue = units.turn_order(self.army, self.enemy_army)
+        self.phase = "fighting"
+        self.write_log(["--- Fight! ---"])
+        self.refresh()
+        self.next_turn(self.fight_token)
 
+    def next_turn(self, token):
+        if token != self.fight_token:
+            return  # New game was clicked mid-fight
+        if self.enemy_hp <= 0 or self.player_hp <= 0 or not self.turn_queue:
+            self.end_fight()
+            return
+        unit = self.turn_queue.pop(0)
+        acted = self.take_turn(unit)
+        # Units that are still charging up don't make you wait
+        self.root.after(TURN_DELAY if acted else 0, lambda: self.next_turn(token))
+
+    def take_turn(self, unit):
+        """One unit's turn. Returns True if something happened worth watching."""
+        if unit in self.army:
+            mine = True
+        elif unit in self.enemy_army:
+            mine = False
+        else:
+            return False  # died (or got thrown) before its turn
+
+        # Remember where everyone stood and how healthy they were, to show the damage after
+        spots = dict(self.unit_spots)
+        old_hp = {u: u.hp for u in self.army + self.enemy_army}
+        old_player_hp, old_enemy_hp = self.player_hp, self.enemy_hp
+
+        log = []
+        if mine:
+            self.enemy_hp, essence = units.unit_turn(unit, self.army, self.enemy_army,
+                                                     self.enemy_hp, "the Goblin King", log)
+            self.essence += essence
+        else:
+            self.player_hp, _ = units.unit_turn(unit, self.enemy_army, self.army,
+                                                self.player_hp, "you", log)
+        self.refresh()
+        if not log:
+            return False
+
+        self.write_log(log)
+        self.mark_attacker(spots[unit])
+        for other, hp in old_hp.items():
+            if other.hp < hp:
+                self.float_damage(spots[other], hp - other.hp)
+        if self.player_hp < old_player_hp:
+            self.float_damage(PLAYER_HERO_SPOT, old_player_hp - self.player_hp)
+        if self.enemy_hp < old_enemy_hp:
+            self.float_damage(ENEMY_HERO_SPOT, old_enemy_hp - self.enemy_hp)
+        return True
+
+    def end_fight(self):
         # The boss is beaten at 0 HP, or when it has no chips left to bet
         if self.enemy_hp <= 0 or self.chips["enemy"] == 0:
+            log = []
             if self.enemy_hp > 0:
                 log.append("The Goblin King is out of chips!")
             self.boss_defeated(log)
-            return
-
-        # 2. The enemy's army strikes back
-        self.player_hp, _ = units.army_attack(self.enemy_army, self.army, self.player_hp,
-                                              "you", log)
-        if self.player_hp <= 0:
-            self.finish(log + ["You have been defeated. Game over!"])
-            return
-
-        # 3. Out of chips means out of the game
-        if self.chips["you"] == 0:
-            self.finish(log + ["You're out of chips. Game over!"])
-            return
-
-        self.write_log(log)
-        self.start_poker_game()
+        elif self.player_hp <= 0:
+            self.finish(["You have been defeated. Game over!"])
+        elif self.chips["you"] == 0:
+            self.finish(["You're out of chips. Game over!"])
+        else:
+            self.start_poker_game()
 
 
     def boss_defeated(self, log):
@@ -444,7 +513,7 @@ class GameWindow:
     def refresh(self):
         hand = self.hand
         phase_text = {"betting": hand.street_name().title(), "build": "Build your hand",
-                      "buy": "Buy units, then Fight!", "shop": "Visit the Shop", "over": "Game over"}[self.phase]
+                      "buy": "Buy units, then Fight!", "fighting": "Fight!", "shop": "Visit the Shop", "over": "Game over"}[self.phase]
         self.status_label.config(
             text=f"Boss {self.boss_level}   |   Poker game {self.game_number}   |   {phase_text}   |   Pot: {hand.pot}")
 
@@ -474,28 +543,46 @@ class GameWindow:
         bar.create_rectangle(0, 0, BAR_W - 1, BAR_H - 1, outline="black")
         bar.create_text(BAR_W // 2, BAR_H // 2, text=f"{max(value, 0)}/{maximum}", fill="white", font=("Arial", 9, "bold"))
 
+    def make_card_slots(self):
+        """The 9 card widgets are made once and only updated afterwards
+        (rebuilding them on every click made the window flicker)."""
+        self.enemy_slots = [self.make_slot(self.enemy_cards) for _ in range(2)]
+        self.board_slots = [self.make_slot(self.board_frame) for _ in range(5)]
+        self.player_slots = [self.make_slot(self.player_cards) for _ in range(2)]
+
+    def make_slot(self, parent):
+        # Each card sits in a thin frame: invisible, or gold for the best cards
+        border = tk.Frame(parent, padx=3, pady=3)
+        border.pack(side="left", padx=1)
+        label = tk.Label(border, font=CARD_FONT, width=4, height=2, relief="raised", borderwidth=3)
+        label.pack()
+        slot = {"border": border, "label": label, "card": None, "clickable": False}
+        label.bind("<Button-1>", lambda event: self.click_slot(slot))
+        return slot
+
+    def click_slot(self, slot):
+        if slot["card"] is not None and slot["clickable"]:
+            self.toggle_card(slot["card"])
+
     def show_cards(self):
-        for frame in (self.enemy_cards, self.board_frame, self.player_cards):
-            for widget in frame.winfo_children():
-                widget.destroy()
         # Your best pick of cards (most points) gets the glowing border
         self.best_cards = rules.best_scoring_hand(self.hand.hole["you"] + self.hand.board)
         self.glow_frames = []
 
         # Enemy cards stay hidden unless there was a showdown
         reveal = self.hand.betting_done and not self.hand.folded
-        for card in self.hand.hole["enemy"]:
-            self.make_card(self.enemy_cards, card, face_up=reveal, clickable=False)
+        for slot, card in zip(self.enemy_slots, self.hand.hole["enemy"]):
+            self.set_card(slot, card, face_up=reveal, clickable=False)
 
         # Table slots that haven't been dealt yet are shown empty
         board = self.hand.board
-        for i in range(5):
-            self.make_card(self.board_frame, board[i] if i < len(board) else None)
+        for i, slot in enumerate(self.board_slots):
+            self.set_card(slot, board[i] if i < len(board) else None)
 
-        for card in self.hand.hole["you"]:
-            self.make_card(self.player_cards, card)
+        for slot, card in zip(self.player_slots, self.hand.hole["you"]):
+            self.set_card(slot, card)
 
-    def make_card(self, parent, card, face_up=True, clickable=True):
+    def set_card(self, slot, card, face_up=True, clickable=True):
         if card is None:
             text, colour, bg = "", "black", EMPTY_SLOT
         elif face_up:
@@ -504,26 +591,24 @@ class GameWindow:
             bg = HIGHLIGHT_BG if card in self.selected else CARD_BG
         else:
             text, colour, bg = "?", "grey", CARD_BG
-        # Each card sits in a thin frame: invisible, or gold for the best cards
+        slot["card"], slot["clickable"] = card, clickable
+        slot["label"].config(text=text, fg=colour, bg=bg)
+
         glowing = card is not None and face_up and card in self.best_cards
-        border = tk.Frame(parent, bg=GLOW_COLOURS[0] if glowing else parent.cget("bg"),
-                          padx=3, pady=3)
-        border.pack(side="left", padx=1)
+        border = slot["border"]
         if glowing:
             self.glow_frames.append(border)
-        label = tk.Label(border, text=text, fg=colour, bg=bg, font=CARD_FONT,
-                         width=4, height=2, relief="raised", borderwidth=3)
-        label.pack()
-        if card is not None and clickable:
-            # c=card freezes this card into the click handler
-            label.bind("<Button-1>", lambda event, c=card: self.toggle_card(c))
+            # keep the current glow colour, so the pulse doesn't jump on every click
+            if border.cget("bg") not in GLOW_COLOURS:
+                border.config(bg=GLOW_COLOURS[0])
+        else:
+            border.config(bg=border.master.cget("bg"))
 
     def pulse(self):
         """Every GLOW_SPEED ms, move the best cards' borders to the next gold colour."""
         colour = GLOW_COLOURS[self.glow_step % len(GLOW_COLOURS)]
         for frame in self.glow_frames:
-            if frame.winfo_exists():
-                frame.config(bg=colour)
+            frame.config(bg=colour)
         self.glow_step += 1
         self.root.after(GLOW_SPEED, self.pulse)
 
@@ -565,6 +650,7 @@ class GameWindow:
     def draw_field(self):
         canvas = self.field
         canvas.delete("all")
+        self.unit_spots = {}
         armies = {"you": self.army, "enemy": self.enemy_army}
 
         # Grow the field if one area holds more units than fit in one line
@@ -604,6 +690,7 @@ class GameWindow:
     def draw_unit(self, canvas, unit, x, y):
         colour, letter, shape = UNIT_LOOKS[unit.name]
         x2, y2 = x + UNIT_SIZE, y + UNIT_SIZE
+        self.unit_spots[unit] = (x, y)
         if shape == "circle":
             canvas.create_oval(x, y, x2, y2, fill=colour, width=2)
         elif shape == "square":
@@ -629,6 +716,30 @@ class GameWindow:
             dx = x + unit.cooldown * 9 + 3 + dot * 7
             fill = "#ff1744" if dot < unit.bite_charge else "#555"
             canvas.create_oval(dx, y2 + 13, dx + 5, y2 + 18, fill=fill, width=0)
+
+    def mark_attacker(self, spot):
+        """A gold ring around the unit whose turn it is."""
+        x, y = spot
+        self.field.create_rectangle(x - 4, y - 4, x + UNIT_SIZE + 4, y + UNIT_SIZE + 4,
+                                    outline="gold", width=3)
+
+    def float_damage(self, spot, damage):
+        """A red number that rises from the spot and then disappears."""
+        x, y = spot
+        x += UNIT_SIZE / 2
+        self.float_count += 1
+        tag = f"float{self.float_count}"  # the text and its shadow share a tag
+        font = ("Arial", 20, "bold")
+        self.field.create_text(x + 2, y + 2, text=f"-{damage}", fill="black", font=font, tags=tag)
+        self.field.create_text(x, y, text=f"-{damage}", fill="#ff1744", font=font, tags=tag)
+        self.rise(tag, FLOAT_STEPS)
+
+    def rise(self, tag, steps_left):
+        if steps_left == 0:
+            self.field.delete(tag)
+            return
+        self.field.move(tag, 0, -2)  # does nothing if the field was redrawn meanwhile
+        self.root.after(FLOAT_TICK, lambda: self.rise(tag, steps_left - 1))
 
     def draw_player_hero(self, canvas, x, y):
         canvas.create_oval(x + 25, y, x + 65, y + 40, fill="#ffcc80", width=2)        # head

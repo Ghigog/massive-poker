@@ -77,7 +77,7 @@ SHOP_ITEMS = [
 
 
 def boss_hp(level):
-    return int(160 * (1.20 ** (level - 1)))  # 160: sim median ~11 poker games for boss 1
+    return int(90 * (1.20 ** (level - 1)))  # 90: sim median ~11-14 poker games for boss 1 (alternating turns)
 
 
 def enemy_starting_points(level):

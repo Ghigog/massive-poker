@@ -21,6 +21,7 @@ Your army:                         The Goblin King's army:
                                          (any row), or you if you have no units
 """
 import random
+from itertools import zip_longest
 
 # ---------- Settings (placeholder numbers, tune later) ----------
 
@@ -120,31 +121,52 @@ def has_kondor(army):
 
 # ---------- Fighting ----------
 
-def army_attack(attackers, defenders, hero_hp, hero_name, log):
-    """Every charged attacker acts. Front-row units hit the hero once no defenders are left.
+def turn_order(army, enemy_army):
+    """Units take turns: your 1st, their 1st, your 2nd, their 2nd... When one side runs
+    out, the other side's remaining units go one after another."""
+    order = []
+    for mine, theirs in zip_longest(army, enemy_army):
+        order += [unit for unit in (mine, theirs) if unit is not None]
+    return order
+
+
+def fight_round(army, enemy_army, hp, boss_hp, log):
+    """A whole fight in alternating turns (used by the sim; the GUI plays the turns
+    one by one). Stops as soon as a hero drops. Returns (your hp, boss hp, essence)."""
+    essence = 0
+    for unit in turn_order(army, enemy_army):
+        if hp <= 0 or boss_hp <= 0:
+            break
+        if unit in army:
+            boss_hp, dropped = unit_turn(unit, army, enemy_army, boss_hp, "the Goblin King", log)
+            essence += dropped
+        elif unit in enemy_army:
+            hp, _ = unit_turn(unit, enemy_army, army, hp, "you", log)
+        # else: it died (or got thrown) before its turn
+    return hp, boss_hp, essence
+
+
+def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log):
+    """One unit's turn: charge up, and attack if charged.
     Returns (hero hp, essence dropped by defenders that died)."""
     essence = 0
-    for unit in list(attackers):
-        if unit not in attackers:
-            continue  # thrown by a Kondor earlier this round
-        if unit.bite:
-            hero_hp, dropped = kondor_bite(unit, defenders, hero_hp, hero_name, log)
-            essence += dropped
-        unit.charge += 1
-        if unit.charge < unit.cooldown:
-            continue
-        unit.charge = 0
+    if unit.bite:
+        hero_hp, essence = kondor_bite(unit, defenders, hero_hp, hero_name, log)
+    unit.charge += 1
+    if unit.charge < unit.cooldown:
+        return hero_hp, essence
+    unit.charge = 0
 
-        if unit.ability == "support":
-            hero_hp = kondor_throw(unit, attackers, hero_hp, hero_name, log)
-        elif unit.ability == "wheel":
-            essence += wheel_attack(unit, attackers, defenders, log)
-        else:
-            target = pick_target(unit, defenders)
-            if target is not None:
-                essence += hit(unit, target, unit.attack, defenders, log)
-            elif unit.row == "front":  # back-row units never hit the hero
-                hero_hp = hit_hero(unit, attackers, hero_hp, hero_name, log)
+    if unit.ability == "support":
+        hero_hp = kondor_throw(unit, attackers, hero_hp, hero_name, log)
+    elif unit.ability == "wheel":
+        essence += wheel_attack(unit, attackers, defenders, log)
+    else:
+        target = pick_target(unit, defenders)
+        if target is not None:
+            essence += hit(unit, target, unit.attack, defenders, log)
+        elif unit.row == "front":  # back-row units never hit the hero
+            hero_hp = hit_hero(unit, attackers, hero_hp, hero_name, log)
     return hero_hp, essence
 
 

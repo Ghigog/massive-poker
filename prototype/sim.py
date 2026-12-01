@@ -92,10 +92,9 @@ def play(strategy, level):
         enemy_points += best_score(theirs + board)
         enemy_points = units.enemy_shopping(enemy_points, enemy, army, [])
         points = strategy(points + best_score(yours + board), army, enemy)
-        boss_hp, _ = units.army_attack(army, enemy, boss_hp, "the boss", [])
+        hp, boss_hp, _ = units.fight_round(army, enemy, hp, boss_hp, [])
         if boss_hp <= 0:
             return "win", game, hp
-        hp, _ = units.army_attack(enemy, army, hp, "you", [])
         if hp <= 0:
             return "lose", game, 0
     return "timeout", MAX_GAMES, hp
