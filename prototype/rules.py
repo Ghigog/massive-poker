@@ -2,33 +2,32 @@
 
 This file has no print() or input(). Functions that need to say something
 add text to a `log` list instead, and the window (gui.py) shows it.
+Betting (chips, pot, blinds) lives in poker.py, units and fighting in units.py.
 """
-import random
+from itertools import combinations
 
 # ---------- Settings (placeholder numbers, tune later) ----------
 
-DECAY = 0.30              # 30% of unspent points are lost at the end of each round
-PLAYER_HP = 30
-ENEMY_HP = 100
-ENEMY_DAMAGE_DIVISOR = 5  # enemy damage = enemy hand score // this
+DECAY = 0.30              # 30% of unspent points are lost after each poker game
+PLAYER_HP = 300             # tuned in a sim: median ~11 poker games
+ENEMY_HP = 300
 
-HAND_MULTIPLIERS = {
-    "high card": 1,
-    "pair": 2,
-    "two pair": 2,
-    "three of a kind": 3,
-    "straight": 4,
-    "flush": 4,
-    "full house": 5,
-    "four of a kind": 6,
-    "straight flush": 8,
+# Each hand type gives: (base points, multiplier).
+# Points = (base + value of the scoring cards) x multiplier.
+# Only the cards that make the hand score (a pair scores 2 cards, not 5).
+# The order here is also the poker ranking, weakest first.
+HAND_SCORING = {
+    "high card": (0, 1),       # 1 card, value halved -> 1 to 5 points: can't buy anything
+    "pair": (5, 2),            # 18 (pair of 2s) to 54 (pair of aces)
+    "two pair": (10, 2),
+    "three of a kind": (10, 3),
+    "straight": (15, 4),
+    "flush": (15, 4),
+    "full house": (20, 5),
+    "four of a kind": (30, 6),
+    "straight flush": (50, 8),
 }
-
-TROOP_TYPES = [
-    {"name": "Angry Goblin", "cost": 10, "attack": 3, "hp": 5, "cooldown": 1},
-    {"name": "Knight-ish", "cost": 25, "attack": 10, "hp": 15, "cooldown": 2},
-    {"name": "Phoenix", "cost": 60, "attack": 40, "hp": 20, "cooldown": 4},
-]
+HAND_ORDER = list(HAND_SCORING)  # ["high card", "pair", ...]
 
 SUITS = ["S", "H", "D", "C"]  # spades, hearts, diamonds, clubs
 SUIT_SYMBOLS = {"S": "♠", "H": "♥", "D": "♦", "C": "♣"}
@@ -51,17 +50,6 @@ def show(cards):
     return " ".join(card_name(card) for card in cards)
 
 
-def draw(deck, discard, count):
-    hand = []
-    for _ in range(count):
-        if not deck:  # deck ran out: shuffle the discard pile back in
-            deck.extend(discard)
-            discard.clear()
-            random.shuffle(deck)
-        hand.append(deck.pop())
-    return hand
-
-
 # ---------- Hand scoring ----------
 
 def card_value(card):
@@ -74,17 +62,22 @@ def card_value(card):
 
 
 def hand_type(hand):
+    """Name of the poker hand made by 1 to 5 cards."""
     ranks = sorted(card[0] for card in hand)
     # How many times each rank appears, biggest first. e.g. full house -> [3, 2]
     counts = sorted([ranks.count(r) for r in set(ranks)], reverse=True)
-    is_flush = len(set(card[1] for card in hand)) == 1
-    is_straight = len(set(ranks)) == 5 and ranks[-1] - ranks[0] == 4  # ignores A-2-3-4-5 for now
+    # Straights and flushes need all 5 cards
+    five_cards = len(hand) == 5
+    is_flush = five_cards and len(set(card[1] for card in hand)) == 1
+    is_straight = five_cards and len(set(ranks)) == 5 and ranks[-1] - ranks[0] == 4
+    if ranks == [2, 3, 4, 5, 14]:  # ace can also be low: A-2-3-4-5
+        is_straight = True
 
     if is_straight and is_flush:
         return "straight flush"
     if counts[0] == 4:
         return "four of a kind"
-    if counts == [3, 2]:
+    if counts[:2] == [3, 2]:
         return "full house"
     if is_flush:
         return "flush"
@@ -92,75 +85,57 @@ def hand_type(hand):
         return "straight"
     if counts[0] == 3:
         return "three of a kind"
-    if counts == [2, 2, 1]:
+    if counts[:2] == [2, 2]:
         return "two pair"
     if counts[0] == 2:
         return "pair"
     return "high card"
 
 
+def scoring_cards(hand, name):
+    """The cards that actually make the hand. Extra cards don't score."""
+    if name in ("straight", "flush", "full house", "straight flush"):
+        return list(hand)
+    if name == "high card":
+        return [max(hand)]  # the highest card only
+    ranks = [card[0] for card in hand]
+    return [card for card in hand if ranks.count(card[0]) >= 2]
+
+
 def score_hand(hand):
+    """Returns (hand name, points) for the cards the player picked."""
     name = hand_type(hand)
-    base = sum(card_value(card) for card in hand)  # all 5 cards count, for now
-    return name, base * HAND_MULTIPLIERS[name]
+    base, mult = HAND_SCORING[name]
+    value = sum(card_value(card) for card in scoring_cards(hand, name))
+    if name == "high card":
+        value = value // 2
+    return name, (base + value) * mult
 
 
-# ---------- Troops ----------
+# ---------- Showdown (who wins the pot) ----------
 
-class Troop:
-    def __init__(self, troop_type):
-        self.name = troop_type["name"]
-        self.cost = troop_type["cost"]
-        self.attack = troop_type["attack"]
-        self.hp = troop_type["hp"]
-        self.cooldown = troop_type["cooldown"]
-        self.charge = 0  # goes up by 1 each round; attacks when it reaches cooldown
-
-
-def buy_troop(troop_type, troops, points, log):
-    if points < troop_type["cost"]:
-        log.append("Not enough points.")
-        return points
-    troops.append(Troop(troop_type))
-    log.append(f"{troop_type['name']} joins your army!")
-    return points - troop_type["cost"]
+def hand_strength(hand):
+    """A value you can compare with > : bigger means a better 5-card poker hand."""
+    name = hand_type(hand)
+    ranks = [card[0] for card in hand]
+    # Most common ranks first, then highest. Full house 9-9-3-3-3 -> [3, 9]
+    tiebreak = sorted(set(ranks), key=lambda r: (ranks.count(r), r), reverse=True)
+    if name in ("straight", "straight flush") and sorted(ranks) == [2, 3, 4, 5, 14]:
+        tiebreak = [5]  # A-2-3-4-5 is the lowest straight
+    return (HAND_ORDER.index(name), tiebreak)
 
 
-def troops_attack(troops, enemy_hp, points, pay_each_attack, log):
-    for troop in troops:
-        troop.charge += 1
-        if troop.charge < troop.cooldown:
-            log.append(f"{troop.name} is charging ({troop.charge}/{troop.cooldown}).")
-            continue
-        if pay_each_attack:
-            if points < troop.cost:
-                log.append(f"{troop.name} is ready but you can't pay {troop.cost}.")
-                continue
-            points -= troop.cost
-        troop.charge = 0
-        enemy_hp -= troop.attack
-        log.append(f"{troop.name} hits the enemy for {troop.attack}!")
-    return enemy_hp, points
+def best_hand(cards):
+    """Best 5-card poker hand out of 5 to 7 cards."""
+    return list(max(combinations(cards, 5), key=hand_strength))
 
 
-# ---------- Enemy ----------
+# ---------- Enemy scoring ----------
 
-def enemy_attack(enemy_hand, troops, player_hp, log):
-    name, score = score_hand(enemy_hand)
-    damage = score // ENEMY_DAMAGE_DIVISOR
-    log.append(f"Enemy reveals {show(enemy_hand)}: {name}, score {score}, attacks for {damage}!")
-
-    if troops:  # the first troop in line takes the hit
-        target = troops[0]
-        target.hp -= damage
-        log.append(f"{target.name} takes {damage} damage ({max(target.hp, 0)} hp left).")
-        if target.hp <= 0:
-            log.append(f"{target.name} has fallen!")
-            troops.pop(0)
-    else:
-        player_hp -= damage
-        log.append(f"You take {damage} damage!")
-    return player_hp
+def best_scoring_hand(cards):
+    """The pick of 1 to 5 cards worth the most points. The enemy uses this."""
+    options = [list(c) for n in range(1, 6) for c in combinations(cards, n)]
+    return max(options, key=lambda hand: score_hand(hand)[1])
 
 
 # ---------- End of round ----------

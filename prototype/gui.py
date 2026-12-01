@@ -1,17 +1,62 @@
 """Tkinter window for the poker-troop prototype.
 
 Run from the project folder:  python prototype/gui.py
-All the game rules live in rules.py. This file only draws things and
-reacts to clicks.
+The rules live in rules.py, the betting in poker.py and the units in units.py.
+This file only draws things and reacts to clicks.
+
+Each poker game goes through phases:
+  "betting" -> "build" (pick your scoring cards) -> "buy" (units) -> Fight!
 """
-import random
+import re
 import tkinter as tk
 
+import poker
 import rules
+import units
 
-CARD_FONT = ("Arial", 20, "bold")
+CARD_FONT = ("Arial", 18, "bold")
 CARD_BG = "white"
 HIGHLIGHT_BG = "gold"
+TABLE_GREEN = "#2e7d32"
+EMPTY_SLOT = "#1b5e20"
+BAR_W, BAR_H = 260, 18
+FIELD_W, FIELD_H = 880, 220
+UNIT_SIZE = 46
+MIDDLE = FIELD_W // 2 - 20  # the line between the two armies
+
+# How each unit is drawn on the field: (colour, letter, shape)
+UNIT_LOOKS = {
+    "Goblin": ("#66bb6a", "G", "circle"),
+    "Knight": ("#b0bec5", "K", "square"),
+    "Phoenix": ("#ff7043", "P", "triangle"),
+    "Gnome": ("#f48fb1", "g", "circle"),
+    "Trebuchet": ("#a1887f", "T", "square"),
+    "Dragon": ("#c62828", "D", "triangle"),
+}
+
+# Colours for the message log: (tag name, pattern to find, how it looks).
+# The patterns are "regular expressions": a mini-language for finding text.
+# \d+ means "one or more digits", | means "or", \b means "edge of a word".
+HAND_NAMES = "|".join(rules.HAND_ORDER)
+LOG_STYLES = [
+    ("header", r"^--- .* ---$", {"foreground": "white", "background": "#30363d",
+                                 "font": ("Consolas", 10, "bold")}),
+    ("hand", rf"\b({HAND_NAMES})\b", {"foreground": "#79c0ff",
+                                      "font": ("Consolas", 10, "bold")}),
+    ("red_card", r"(10|[2-9JQKA])[♥♦]", {"foreground": "#ff8a80"}),
+    ("you_unit", r"\b(Goblin|Knight|Phoenix)\b", {"foreground": "#56d364"}),
+    ("enemy_unit", r"\b(Gnome|Trebuchet|Dragon)\b", {"foreground": "#d2a8ff"}),
+    ("chips", r"\d+ chips|pot of \d+|Blinds", {"foreground": "#e3b341"}),
+    ("points", r"\+\d+ points|\d+ unspent points decay", {"foreground": "#7ee787",
+                                                           "font": ("Consolas", 10, "bold")}),
+    ("damage", r"\d+ damage", {"foreground": "#ff7b72", "font": ("Consolas", 10, "bold")}),
+    ("roll", r"\(rolled [^)]*\)", {"foreground": "#f2cc60",
+                                   "font": ("Consolas", 10, "italic")}),
+    ("special", r"Super effective!|rises from the ashes|dodges|has fallen!",
+     {"foreground": "#ffa657", "font": ("Consolas", 10, "bold")}),
+    ("result", r"You win!|Game over!", {"foreground": "black", "background": "gold",
+                                        "font": ("Consolas", 12, "bold")}),
+]
 
 
 class GameWindow:
@@ -25,170 +70,393 @@ class GameWindow:
     # ---------- Layout (built once) ----------
 
     def build_layout(self):
-        self.status_label = tk.Label(self.root, font=("Arial", 14))
-        self.status_label.pack(pady=6)
+        self.status_label = tk.Label(self.root, font=("Arial", 13, "bold"))
+        self.status_label.pack(pady=4)
 
-        tk.Label(self.root, text="Enemy hand").pack()
-        self.enemy_frame = tk.Frame(self.root)
-        self.enemy_frame.pack(pady=4)
+        # Enemy: name, HP bar, chips and points, hidden cards
+        enemy_row = tk.Frame(self.root)
+        enemy_row.pack(pady=2)
+        tk.Label(enemy_row, text="Enemy", font=("Arial", 12, "bold"), width=6).pack(side="left")
+        self.enemy_bar = self.make_bar(enemy_row)
+        self.enemy_info = tk.Label(enemy_row, width=24)
+        self.enemy_info.pack(side="left")
+        self.enemy_cards = tk.Frame(enemy_row)
+        self.enemy_cards.pack(side="left", padx=10)
 
-        tk.Label(self.root, text="Your hand (click a card to highlight it)").pack()
-        self.hand_frame = tk.Frame(self.root)
-        self.hand_frame.pack(pady=4)
+        # The table: 5 shared cards in the middle
+        self.board_frame = tk.Frame(self.root, bg=TABLE_GREEN, padx=10, pady=6)
+        self.board_frame.pack(pady=4)
 
-        self.hand_label = tk.Label(self.root, font=("Arial", 14, "bold"))
-        self.hand_label.pack(pady=4)
+        # The field of play: your army on the left, the enemy's on the right
+        self.field = tk.Canvas(self.root, width=FIELD_W, height=FIELD_H, highlightthickness=0)
+        self.field.pack(pady=(4, 0))
+        enemy_help = "   ".join(f"{t['name']} ({t['cost']}): {units.SPECIALS[t['name']]}"
+                               for t in units.ENEMY_UNITS)
+        tk.Label(self.root, text="Enemy units:   " + enemy_help, fg="#6a1b9a").pack()
 
-        troop_frame = tk.Frame(self.root)
-        troop_frame.pack(pady=6)
-        self.troop_buttons = []
-        for troop_type in rules.TROOP_TYPES:
-            text = (f"Buy {troop_type['name']}\n"
-                    f"cost {troop_type['cost']} | atk {troop_type['attack']} | "
-                    f"hp {troop_type['hp']} | every {troop_type['cooldown']} rnd")
-            # t=troop_type freezes the current troop into this button's command
-            button = tk.Button(troop_frame, text=text, width=30,
-                               command=lambda t=troop_type: self.buy(t))
+        # You: name, HP bar, chips and points, your 2 cards
+        player_row = tk.Frame(self.root)
+        player_row.pack(pady=2)
+        tk.Label(player_row, text="You", font=("Arial", 12, "bold"), width=6).pack(side="left")
+        self.player_bar = self.make_bar(player_row)
+        self.player_info = tk.Label(player_row, width=24)
+        self.player_info.pack(side="left")
+        self.player_cards = tk.Frame(player_row)
+        self.player_cards.pack(side="left", padx=10)
+
+        self.hand_label = tk.Label(self.root, font=("Arial", 13, "bold"))
+        self.hand_label.pack(pady=2)
+
+        actions = tk.Frame(self.root)
+        actions.pack(pady=4)
+        self.fold_button = tk.Button(actions, text="Fold", width=10,
+                                     command=lambda: self.player_bet("fold"))
+        self.call_button = tk.Button(actions, width=10, command=lambda: self.player_bet("call"))
+        self.raise_button = tk.Button(actions, width=10, command=lambda: self.player_bet("raise"))
+        self.confirm_button = tk.Button(actions, text="Confirm hand", width=14,
+                                        command=self.confirm_hand)
+        self.fight_button = tk.Button(actions, text="Fight!", width=10, command=self.fight)
+        for button in (self.fold_button, self.call_button, self.raise_button,
+                       self.confirm_button, self.fight_button):
             button.pack(side="left", padx=4)
-            self.troop_buttons.append(button)
 
-        self.army_label = tk.Label(self.root, justify="left", font=("Consolas", 11))
-        self.army_label.pack(pady=4)
+        unit_frame = tk.Frame(self.root)
+        unit_frame.pack(pady=4)
+        self.unit_buttons = []
+        for unit_type in units.PLAYER_UNITS:
+            text = (f"Buy {unit_type['name']} ({unit_type['cost']} pts)\n"
+                    f"atk {unit_type['attack']} | hp {unit_type['hp']} | "
+                    f"every {unit_type['cooldown']} rnd\n{units.SPECIALS[unit_type['name']]}")
+            # t=unit_type freezes the current unit into this button's command
+            button = tk.Button(unit_frame, text=text, width=30,
+                               command=lambda t=unit_type: self.buy(t))
+            button.pack(side="left", padx=4)
+            self.unit_buttons.append(button)
 
         controls = tk.Frame(self.root)
-        controls.pack(pady=6)
-        tk.Checkbutton(controls, text="Pay troop cost every attack",
+        controls.pack(pady=2)
+        tk.Checkbutton(controls, text="Pay unit cost every attack",
                        variable=self.pay_each_attack).pack(side="left", padx=8)
-        self.end_button = tk.Button(controls, text="End turn", width=12, command=self.end_turn)
-        self.end_button.pack(side="left", padx=4)
-        tk.Button(controls, text="New game", width=12, command=self.new_game).pack(side="left", padx=4)
+        tk.Button(controls, text="New game", width=12, command=self.new_game).pack(side="left")
 
-        self.log_box = tk.Text(self.root, width=80, height=12, state="disabled")
-        self.log_box.pack(padx=8, pady=8)
+        self.log_box = tk.Text(self.root, width=110, height=10, state="disabled",
+                               bg="#0d1117", fg="#c9d1d9", font=("Consolas", 10))
+        self.log_box.pack(padx=8, pady=6)
+        for tag, _, style in LOG_STYLES:
+            self.log_box.tag_configure(tag, **style)
+
+    def make_bar(self, parent):
+        bar = tk.Canvas(parent, width=BAR_W, height=BAR_H, bg="#444", highlightthickness=0)
+        bar.pack(side="left", padx=6)
+        return bar
 
     # ---------- Game flow ----------
 
     def new_game(self):
-        self.deck = rules.make_deck()
-        random.shuffle(self.deck)
-        self.discard = []
+        self.chips = {"you": poker.STARTING_CHIPS, "enemy": poker.STARTING_CHIPS}
         self.player_hp = rules.PLAYER_HP
         self.enemy_hp = rules.ENEMY_HP
         self.points = 0
-        self.troops = []
-        self.player_hand = []
-        self.enemy_hand = []
-        self.round_number = 0
-        self.game_over = False
+        self.enemy_points = 0
+        self.army = []        # your units
+        self.enemy_army = []  # the enemy's units
+        self.game_number = 0
+        self.dealer = "enemy"  # swaps before every poker game, so you deal first
         self.clear_log()
-        self.end_button.config(state="normal")
-        self.start_round()
+        self.start_poker_game()
 
-    def start_round(self):
-        self.round_number += 1
-        # Old hands go to the discard pile, then deal fresh ones
-        self.discard.extend(self.player_hand + self.enemy_hand)
-        self.player_hand = rules.draw(self.deck, self.discard, 5)
-        self.enemy_hand = rules.draw(self.deck, self.discard, 5)
-
-        name, score = rules.score_hand(self.player_hand)
-        self.points += score
-        self.hand_label.config(text=f"{name.title()}: +{score} points")
-        self.write_log([f"--- Round {self.round_number} ---",
-                        f"You have a {name}: +{score} points."])
-        self.show_cards()
-        self.refresh()
-
-    def buy(self, troop_type):
-        log = []
-        self.points = rules.buy_troop(troop_type, self.troops, self.points, log)
+    def start_poker_game(self):
+        self.game_number += 1
+        self.dealer = poker.OTHER[self.dealer]
+        self.selected = []  # the cards you clicked to build your hand
+        log = [f"--- Poker game {self.game_number} ---"]
+        self.hand = poker.PokerGame(self.chips, self.dealer, log)
+        self.phase = "betting"
+        self.enemy_turns(log)
         self.write_log(log)
         self.refresh()
 
-    def end_turn(self):
+    def player_bet(self, action):
         log = []
-        # 1. Your troops attack
-        self.enemy_hp, self.points = rules.troops_attack(
-            self.troops, self.enemy_hp, self.points, self.pay_each_attack.get(), log)
+        self.hand.act("you", action, log)
+        self.enemy_turns(log)
+        self.write_log(log)
+        self.refresh()
+
+    def enemy_turns(self, log):
+        """Let the enemy act until it's your turn or the betting is over."""
+        while not self.hand.betting_done:
+            who = self.hand.to_act
+            if self.chips[who] == 0:
+                self.hand.act(who, "call", log)  # all-in: nothing left to decide
+            elif who == "enemy":
+                self.hand.act("enemy", self.hand.enemy_choice(), log)
+            else:
+                return  # your turn: wait for a button click
+        self.after_betting(log)
+
+    def after_betting(self, log):
+        self.hand.finish(log)
+        self.enemy_scores_and_shops(log)
+        if self.hand.folded == "you":
+            log.append("You folded: no points this game. Buy units if you can, then Fight!")
+            self.phase = "buy"
+        else:
+            log.append("Click your cards and table cards to build a hand, then Confirm.")
+            self.phase = "build"
+
+    def enemy_scores_and_shops(self, log):
+        if self.hand.folded == "enemy":
+            log.append("The enemy folded: no points for it this game.")
+            return
+        cards = rules.best_scoring_hand(self.hand.hole["enemy"] + self.hand.board)
+        name, score = rules.score_hand(cards)
+        self.enemy_points += score
+        log.append(f"The enemy scores a {name}: +{score} points.")
+        self.enemy_points = units.enemy_shopping(self.enemy_points, self.enemy_army,
+                                                 self.army, log)
+
+    def toggle_card(self, card):
+        if self.phase != "build":
+            return
+        if card in self.selected:
+            self.selected.remove(card)
+        elif len(self.selected) < 5:
+            self.selected.append(card)
+        self.refresh()
+
+    def confirm_hand(self):
+        name, score = rules.score_hand(self.selected)
+        self.points += score
+        self.write_log([f"You play a {name} ({rules.show(self.selected)}): +{score} points."])
+        self.phase = "buy"
+        self.refresh()
+
+    def buy(self, unit_type):
+        log = []
+        self.points = units.buy_unit(unit_type, self.army, self.points, log, "You")
+        self.write_log(log)
+        self.refresh()
+
+    def fight(self):
+        log = []
+        # 1. Your army attacks (the enemy only gets hit once its army is gone)
+        self.enemy_hp, self.points = units.army_attack(
+            self.army, self.enemy_army, self.enemy_hp, "the Enemy", log,
+            self.points, self.pay_each_attack.get())
         if self.enemy_hp <= 0:
-            log.append("The enemy is defeated. You win!")
-            self.finish(log)
+            self.finish(log + ["The enemy is defeated. You win!"])
             return
 
-        # 2. Enemy attacks
-        self.player_hp = rules.enemy_attack(self.enemy_hand, self.troops, self.player_hp, log)
+        # 2. The enemy's army strikes back
+        self.player_hp, _ = units.army_attack(self.enemy_army, self.army, self.player_hp,
+                                              "you", log)
         if self.player_hp <= 0:
-            log.append("You have been defeated. Game over!")
-            self.finish(log)
+            self.finish(log + ["You have been defeated. Game over!"])
             return
 
-        # 3. Unspent points decay, then a new round starts
+        # 3. Unspent points decay, for both sides
         before = self.points
         self.points = rules.decay(self.points)
+        self.enemy_points = rules.decay(self.enemy_points)
         if before > self.points:
             log.append(f"{before - self.points} unspent points decay.")
+
+        # 4. Out of chips means out of the game
+        if self.chips["you"] == 0:
+            self.finish(log + ["You're out of chips. Game over!"])
+            return
+        if self.chips["enemy"] == 0:
+            self.finish(log + ["The enemy is out of chips. You win!"])
+            return
+
         self.write_log(log)
-        self.start_round()
+        self.start_poker_game()
 
     def finish(self, log):
-        self.game_over = True
+        self.phase = "over"
         self.write_log(log)
-        self.end_button.config(state="disabled")
-        self.show_cards(reveal_enemy=True)
         self.refresh()
 
     # ---------- Drawing ----------
 
-    def show_cards(self, reveal_enemy=False):
-        for frame in (self.enemy_frame, self.hand_frame):
+    def refresh(self):
+        hand = self.hand
+        phase_text = {"betting": hand.street_name().title(), "build": "Build your hand",
+                      "buy": "Buy units, then Fight!", "over": "Game over"}[self.phase]
+        self.status_label.config(
+            text=f"Poker game {self.game_number}   |   {phase_text}   |   Pot: {hand.pot}")
+
+        self.draw_bar(self.enemy_bar, self.enemy_hp, rules.ENEMY_HP)
+        self.draw_bar(self.player_bar, self.player_hp, rules.PLAYER_HP)
+        self.enemy_info.config(text=f"Chips: {self.chips['enemy']}    "
+                                    f"Points: {self.enemy_points}")
+        self.player_info.config(text=f"Chips: {self.chips['you']}    Points: {self.points}")
+
+        self.show_cards()
+        self.update_hand_label()
+        self.update_buttons()
+        self.draw_field()
+
+    def draw_bar(self, bar, value, maximum):
+        bar.delete("all")
+        fraction = max(value, 0) / maximum
+        if fraction > 0.5:
+            colour = "#4caf50"  # green
+        elif fraction > 0.25:
+            colour = "#ffb300"  # orange
+        else:
+            colour = "#e53935"  # red
+        bar.create_rectangle(0, 0, BAR_W * fraction, BAR_H, fill=colour, width=0)
+        bar.create_rectangle(0, 0, BAR_W - 1, BAR_H - 1, outline="black")
+
+    def show_cards(self):
+        for frame in (self.enemy_cards, self.board_frame, self.player_cards):
             for widget in frame.winfo_children():
                 widget.destroy()
 
-        for i, card in enumerate(self.enemy_hand):
-            self.make_card(self.enemy_frame, card, face_up=(i < 2 or reveal_enemy))
+        # Enemy cards stay hidden unless there was a showdown
+        reveal = self.hand.betting_done and not self.hand.folded
+        for card in self.hand.hole["enemy"]:
+            self.make_card(self.enemy_cards, card, face_up=reveal, clickable=False)
 
-        for card in self.player_hand:
-            label = self.make_card(self.hand_frame, card)
-            # Clicking a card calls toggle_highlight on that card's label
-            label.bind("<Button-1>", lambda event, lbl=label: self.toggle_highlight(lbl))
+        # Table slots that haven't been dealt yet are shown empty
+        board = self.hand.board
+        for i in range(5):
+            self.make_card(self.board_frame, board[i] if i < len(board) else None)
 
-    def make_card(self, parent, card, face_up=True):
-        if face_up:
+        for card in self.hand.hole["you"]:
+            self.make_card(self.player_cards, card)
+
+    def make_card(self, parent, card, face_up=True, clickable=True):
+        if card is None:
+            text, colour, bg = "", "black", EMPTY_SLOT
+        elif face_up:
             text = rules.card_name(card)
             colour = "red" if card[1] in ("H", "D") else "black"
+            bg = HIGHLIGHT_BG if card in self.selected else CARD_BG
         else:
-            text, colour = "?", "grey"
-        label = tk.Label(parent, text=text, fg=colour, bg=CARD_BG, font=CARD_FONT,
+            text, colour, bg = "?", "grey", CARD_BG
+        label = tk.Label(parent, text=text, fg=colour, bg=bg, font=CARD_FONT,
                          width=4, height=2, relief="raised", borderwidth=3)
         label.pack(side="left", padx=4)
-        return label
+        if card is not None and clickable:
+            # c=card freezes this card into the click handler
+            label.bind("<Button-1>", lambda event, c=card: self.toggle_card(c))
 
-    def toggle_highlight(self, label):
-        if label["bg"] == CARD_BG:
-            label.config(bg=HIGHLIGHT_BG)
+    def update_hand_label(self):
+        if self.phase == "build":
+            if self.selected:
+                name, score = rules.score_hand(self.selected)
+                text = f"{name.title()}: +{score} points"
+            else:
+                text = "Click 1 to 5 cards to build your hand"
+        elif self.phase == "betting":
+            cards = self.hand.hole["you"] + self.hand.board
+            best = rules.best_hand(cards) if len(cards) >= 5 else cards
+            text = f"Best hand so far: {rules.hand_type(best)}"
         else:
-            label.config(bg=CARD_BG)
+            text = ""
+        self.hand_label.config(text=text)
 
-    def refresh(self):
-        self.status_label.config(
-            text=f"Round {self.round_number}    Your HP: {max(self.player_hp, 0)}    "
-                 f"Enemy HP: {max(self.enemy_hp, 0)}    Points: {self.points}")
-
-        for button, troop_type in zip(self.troop_buttons, rules.TROOP_TYPES):
-            can_buy = self.points >= troop_type["cost"] and not self.game_over
-            button.config(state="normal" if can_buy else "disabled")
-
-        if self.troops:
-            lines = [f"{t.name:<13} hp {t.hp:>2}  charge {t.charge}/{t.cooldown}"
-                     for t in self.troops]
-            self.army_label.config(text="Your army:\n" + "\n".join(lines))
+    def update_buttons(self):
+        hand = self.hand
+        your_turn = self.phase == "betting" and hand.to_act == "you"
+        if hand.can_check("you"):
+            self.call_button.config(text="Check")
+            self.raise_button.config(text=f"Bet {hand.bet_size()}")
         else:
-            self.army_label.config(text="Your army: (empty)")
+            self.call_button.config(text=f"Call {hand.to_call('you')}")
+            self.raise_button.config(text=f"Raise {hand.bet_size()}")
+
+        set_enabled(self.fold_button, your_turn)
+        set_enabled(self.call_button, your_turn)
+        set_enabled(self.raise_button, your_turn and hand.can_raise("you"))
+        set_enabled(self.confirm_button, self.phase == "build" and self.selected)
+        set_enabled(self.fight_button, self.phase == "buy")
+        for button, unit_type in zip(self.unit_buttons, units.PLAYER_UNITS):
+            set_enabled(button, self.phase == "buy" and self.points >= unit_type["cost"])
+
+    # ---------- The field ----------
+
+    def draw_field(self):
+        canvas = self.field
+        canvas.delete("all")
+        per_row = 5
+        biggest = max(len(self.army), len(self.enemy_army))
+        rows = (biggest + per_row - 1) // per_row
+        height = max(FIELD_H, 20 + rows * (UNIT_SIZE + 26))  # grow if an army is huge
+        canvas.config(height=height)
+        canvas.create_rectangle(0, 0, FIELD_W, height, fill="#7cb342", width=0)  # grass
+        canvas.create_line(MIDDLE, 0, MIDDLE, height, fill="#558b2f", width=3, dash=(8, 6))
+
+        self.draw_player_hero(canvas, 15, 40)
+        self.draw_enemy_hero(canvas, FIELD_W - 130, 30)
+
+        # The front of each army stands nearest the middle line
+        step = UNIT_SIZE + 10
+        for i, unit in enumerate(self.army):
+            row, col = divmod(i, per_row)
+            x = MIDDLE - 20 - UNIT_SIZE - col * step
+            self.draw_unit(canvas, unit, x, 15 + row * (UNIT_SIZE + 26))
+        for i, unit in enumerate(self.enemy_army):
+            row, col = divmod(i, per_row)
+            x = MIDDLE + 20 + col * step
+            self.draw_unit(canvas, unit, x, 15 + row * (UNIT_SIZE + 26))
+
+    def draw_unit(self, canvas, unit, x, y):
+        colour, letter, shape = UNIT_LOOKS[unit.name]
+        x2, y2 = x + UNIT_SIZE, y + UNIT_SIZE
+        if shape == "circle":
+            canvas.create_oval(x, y, x2, y2, fill=colour, width=2)
+        elif shape == "square":
+            canvas.create_rectangle(x, y, x2, y2, fill=colour, width=2)
+        else:
+            canvas.create_polygon(x + UNIT_SIZE / 2, y, x2, y2, x, y2,
+                                  fill=colour, outline="black", width=2)
+        text_y = y + UNIT_SIZE * (0.65 if shape == "triangle" else 0.5)
+        canvas.create_text(x + UNIT_SIZE / 2, text_y, text=letter, font=("Arial", 14, "bold"))
+
+        # Small HP bar under the unit
+        canvas.create_rectangle(x, y2 + 4, x2, y2 + 9, fill="#333", width=0)
+        hp_width = UNIT_SIZE * max(unit.hp, 0) / unit.max_hp
+        canvas.create_rectangle(x, y2 + 4, x + hp_width, y2 + 9, fill="#e53935", width=0)
+
+        # Charge dots: one per round of cooldown, yellow once charged
+        for dot in range(unit.cooldown):
+            dx = x + dot * 9
+            fill = "yellow" if dot < unit.charge else "#555"
+            canvas.create_oval(dx, y2 + 12, dx + 6, y2 + 18, fill=fill, width=0)
+
+    def draw_player_hero(self, canvas, x, y):
+        canvas.create_oval(x + 25, y, x + 65, y + 40, fill="#ffcc80", width=2)        # head
+        canvas.create_rectangle(x + 20, y + 42, x + 70, y + 110, fill="#1e88e5", width=2)  # body
+        canvas.create_polygon(x + 20, y, x + 45, y - 30, x + 70, y,
+                              fill="#1565c0", outline="black", width=2)            # silly hat
+        canvas.create_text(x + 45, y + 130, text="YOU", fill="white",
+                           font=("Arial", 12, "bold"))
+
+    def draw_enemy_hero(self, canvas, x, y):
+        canvas.create_oval(x, y, x + 110, y + 130, fill="#8e24aa", width=3)  # body
+        for eye_x in (x + 25, x + 65):
+            canvas.create_oval(eye_x, y + 35, eye_x + 20, y + 55, fill="white")
+            canvas.create_oval(eye_x + 4, y + 42, eye_x + 12, y + 50, fill="black")  # looks left
+        canvas.create_arc(x + 25, y + 75, x + 85, y + 115, start=20, extent=140,
+                          style="arc", width=3)  # grumpy mouth
+        canvas.create_text(x + 55, y + 150, text="THE ENEMY", fill="white",
+                           font=("Arial", 12, "bold"))
+
+    # ---------- Message log ----------
 
     def write_log(self, lines):
         self.log_box.config(state="normal")
         for line in lines:
+            row = int(self.log_box.index("end-1c").split(".")[0])  # the line we write on
             self.log_box.insert("end", line + "\n")
+            # Colour every piece of the line that matches one of the styles
+            for tag, pattern, _ in LOG_STYLES:
+                for match in re.finditer(pattern, line, re.IGNORECASE):
+                    self.log_box.tag_add(tag, f"{row}.{match.start()}", f"{row}.{match.end()}")
         self.log_box.see("end")  # scroll to the newest line
         self.log_box.config(state="disabled")
 
@@ -196,6 +464,10 @@ class GameWindow:
         self.log_box.config(state="normal")
         self.log_box.delete("1.0", "end")
         self.log_box.config(state="disabled")
+
+
+def set_enabled(button, enabled):
+    button.config(state="normal" if enabled else "disabled")
 
 
 if __name__ == "__main__":

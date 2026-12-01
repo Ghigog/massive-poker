@@ -69,7 +69,9 @@ def hand_type(hand):
     # How many times each rank appears, biggest first. e.g. full house -> [3, 2]
     counts = sorted([ranks.count(r) for r in set(ranks)], reverse=True)
     is_flush = len(set(card[1] for card in hand)) == 1
-    is_straight = len(set(ranks)) == 5 and ranks[-1] - ranks[0] == 4  # ignores A-2-3-4-5 for now
+    is_straight = len(set(ranks)) == 5 and ranks[-1] - ranks[0] == 4
+    if ranks == [2, 3, 4, 5, 14]:  # ace can also be low: A-2-3-4-5
+        is_straight = True
 
     if is_straight and is_flush:
         return "straight flush"
