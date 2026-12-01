@@ -2,156 +2,266 @@
 
 No print() or input(): messages go into a `log` list, like rules.py.
 
-Rock-paper-scissors:
-  Goblins swarm the Dragon     <->  the Dragon's breath burns groups of Goblins
-  Knights crush Gnomes         <->  Trebuchets smash Knights
-  Phoenixes dive on Trebuchets      (Gnomes are just cheap)
+Each army has a front row and a back row:
+  - Front-row units hit the enemy front row. Once it's empty, they reach the back row,
+    and once both rows are empty, the hero.
+  - Back-row units hit the enemy back row first, then the front row,
+    but they never hit the hero.
+  - A unit with a favourite target ("prefers") goes for it first, in either row,
+    and deals double damage to it.
+
+Your army:                         The Goblin King's army:
+  Gnome        x2 vs Goblins         Inebriated Goblin: cheap, sometimes too drunk to hit
+  Elven Archer x2 vs the Kondor      Mr Skelly: rolls a wheel over your whole front row
+  Phoenix      x2 vs Mr Skelly       Bulbous Kondor: a support, but while it lives
+                                       - it throws a Goblin straight at your face
+                                       - Mr Skelly's wheel rolls down its back, over your
+                                         front row and into your back row, for big damage
+                                       - every 4 rounds it bites your priciest unit
+                                         (any row), or you if you have no units
 """
 import random
 
 # ---------- Settings (placeholder numbers, tune later) ----------
 
-SWARM_BONUS = 0.10     # each extra Goblin adds +15% damage to every Goblin...
-SWARM_MAX = 1.0        # ...up to +100% (reached at 10 Goblins)
-AOE_TARGETS = 3        # the Dragon's breath hits this many units
 REBIRTH_CHANCE = 30    # % chance a fallen Phoenix is reborn with half its hp
 BONUS_MULTIPLIER = 2   # damage against the unit you're strong against
 HERO_RETALIATION = 2   # hero fights back so units don't survive indefinitely
 FOLD_DAMAGE = 2        # if you fold, you suffer a soft damage to units on your battlefield. stops permafolding if ahead.
 
+DRUNK_MISS = 10        # % chance an Inebriated Goblin misses
+THROW_MULTIPLIER = 3   # a thrown Goblin hits your hero for 3x its attack (and dies)
+WHEEL_COMBO = 3        # the wheel rolled down a Kondor's back hits 3x harder
+
+# rows: where the unit may stand. The first one is the default.
+# key: the name used by shop upgrades (e.g. "archer_attack")
 # Optional keys (a unit without them just doesn't have that trick):
-#   ability: "swarm"   - stronger the more Goblins are in the army
-#            "aoe"     - hits several units at once
-#            "rebirth" - may come back to life with half hp
-#   prefers: the unit it attacks first
-#   bonus:   True if it also deals double damage to the unit it prefers
-#   dodge:   % chance to dodge each hit
+#   ability: "rebirth" - may come back to life with half hp
+#            "drunk"   - may miss its target
+#            "wheel"   - hits every unit in a row (see the top of this file)
+#            "support" - doesn't attack normally, makes the other units better
+#   bite, bite_cooldown: a heavy attack on its own, slower timer (the Kondor)
+#   prefers: the unit it attacks first, for double damage
+#   essence: % chance to drop 1 essence when killed by your units (enemy units only)
 PLAYER_UNITS = [
-    {"name": "Goblin", "cost": 25, "attack": 3, "hp": 6, "cooldown": 1,
-     "ability": "swarm", "prefers": "Dragon"},
-    {"name": "Knight", "cost": 75, "attack": 8, "hp": 22, "cooldown": 2,
-     "prefers": "Gnome", "bonus": True},
-    {"name": "Phoenix", "cost": 225, "attack": 30, "hp": 40, "cooldown": 3,
-     "ability": "rebirth", "prefers": "Trebuchet", "bonus": True},
+    {"name": "Gnome", "key": "gnome", "cost": 30, "attack": 3, "hp": 12, "cooldown": 1,
+     "rows": ["front"], "prefers": "Inebriated Goblin"},
+    {"name": "Elven Archer", "key": "archer", "cost": 70, "attack": 9, "hp": 12, "cooldown": 2,
+     "rows": ["back"], "prefers": "Bulbous Kondor"},
+    {"name": "Phoenix", "key": "phoenix", "cost": 140, "attack": 22, "hp": 35, "cooldown": 3,
+     "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly"},
 ]
 
 ENEMY_UNITS = [
-    {"name": "Gnome", "cost": 20, "attack": 3, "hp": 5, "cooldown": 1},
-    {"name": "Trebuchet", "cost": 70, "attack": 7, "hp": 18, "cooldown": 3,
-     "dodge": 40, "prefers": "Knight", "bonus": True},
-    {"name": "Dragon", "cost": 250, "attack": 12, "hp": 60, "cooldown": 3,
-     "ability": "aoe", "prefers": "Goblin"},
+    {"name": "Inebriated Goblin", "cost": 15, "attack": 3, "hp": 6, "cooldown": 1,
+     "rows": ["front"], "ability": "drunk", "essence": 5},
+    {"name": "Mr Skelly", "cost": 60, "attack": 3, "hp": 14, "cooldown": 3,
+     "rows": ["back"], "ability": "wheel", "essence": 10},
+    {"name": "Bulbous Kondor", "cost": 100, "attack": 0, "hp": 50, "cooldown": 2,
+     "rows": ["front"], "ability": "support", "bite": 18, "bite_cooldown": 4, "essence": 15},
 ]
+GOBLIN, SKELLY, KONDOR = ENEMY_UNITS
 
 # One-line descriptions for the buy buttons
 SPECIALS = {
-    "Goblin": "swarm: +15% per Goblin (max +100%)",
-    "Knight": "x2 vs Gnomes",
-    "Phoenix": "50% rebirth, x2 vs Trebuchets",
-    "Gnome": "cheap",
-    "Trebuchet": "40% dodge, x2 vs Knights",
-    "Dragon": "breath hits 3, hunts Goblins",
+    "Gnome": "front | x2 vs Goblins",
+    "Elven Archer": "back | x2 vs Kondor",
+    "Phoenix": "front or back | 30% rebirth, x2 vs Skelly",
+    "Inebriated Goblin": f"front | {DRUNK_MISS}% miss",
+    "Mr Skelly": "back | wheel hits your whole front row",
+    "Bulbous Kondor": "front | throws Goblins at you, rolls the wheel "
+                      "into your back row, bites 18 every 4 rnd",
+}
+
+# What each row means for a unit that can choose (shown in the placement popup)
+ROW_HELP = {
+    "front": "Front row: fights in the open and can hit the enemy hero.",
+    "back": "Back row: safe until your front row falls, hits the enemy back row first, "
+            "but never the enemy hero.",
 }
 
 
 class Unit:
-    def __init__(self, unit_type):
+    def __init__(self, unit_type, row=None):
         self.name = unit_type["name"]
         self.cost = unit_type["cost"]
         self.attack = unit_type["attack"]
         self.hp = unit_type["hp"]
         self.max_hp = unit_type["hp"]
         self.cooldown = unit_type["cooldown"]
+        self.row = row or unit_type["rows"][0]  # "front" or "back"
         self.ability = unit_type.get("ability")  # .get gives None if the key is missing
         self.prefers = unit_type.get("prefers")
-        self.bonus = unit_type.get("bonus", False)
-        self.dodge = unit_type.get("dodge", 0)
+        self.rebirth = unit_type.get("rebirth", REBIRTH_CHANCE)  # shop upgrades can raise it
+        self.essence = unit_type.get("essence", 0)  # % chance to drop essence
         self.charge = self.cooldown  # newly recruited units are ready immediately
+        self.bite = unit_type.get("bite", 0)
+        self.bite_cooldown = unit_type.get("bite_cooldown", 0)
+        self.bite_charge = 0  # has to work up an appetite first
 
 
-def buy_unit(unit_type, army, points, log, owner):
+def buy_unit(unit_type, army, points, log, owner, row=None):
     if points < unit_type["cost"]:
         log.append("Not enough points.")
         return points
-    army.append(Unit(unit_type))
-    log.append(f"{owner} recruits a {unit_type['name']}!")
+    unit = Unit(unit_type, row)
+    army.append(unit)
+    log.append(f"{owner} recruits a {unit.name} ({unit.row} row)!")
     return points - unit_type["cost"]
+
+
+def row_of(army, row):
+    return [unit for unit in army if unit.row == row]
+
+
+def has_kondor(army):
+    return any(unit.ability == "support" for unit in army)
 
 
 # ---------- Fighting ----------
 
-def army_attack(attackers, defenders, hero_hp, hero_name, log,
-                points=0, pay_each_attack=False):
-    """Every charged attacker strikes. If no defenders are left, the hero gets hit."""
-    for unit in  list(attackers):
+def army_attack(attackers, defenders, hero_hp, hero_name, log):
+    """Every charged attacker acts. Front-row units hit the hero once no defenders are left.
+    Returns (hero hp, essence dropped by defenders that died)."""
+    essence = 0
+    for unit in list(attackers):
+        if unit not in attackers:
+            continue  # thrown by a Kondor earlier this round
+        if unit.bite:
+            hero_hp, dropped = kondor_bite(unit, defenders, hero_hp, hero_name, log)
+            essence += dropped
         unit.charge += 1
         if unit.charge < unit.cooldown:
             continue
-        if pay_each_attack:
-            if points < unit.cost:
-                log.append(f"{unit.name} is ready but you can't pay {unit.cost}.")
-                continue
-            points -= unit.cost
         unit.charge = 0
 
-        targets = pick_targets(unit, defenders)
-        if not targets:
-            damage = attack_damage(unit, None, attackers)
-            hero_hp -= damage
-            log.append(f"{unit.name} hits {hero_name} for {damage} damage!")
-            unit.hp -= HERO_RETALIATION
-            log.append(f"{hero_name} fights back for {HERO_RETALIATION} damage!")
-        if unit.hp <= 0:
-            log.append(f"{unit.name} has fallen!")
-            attackers.remove(unit)
-        for target in targets:
-            hit(unit, target, attackers, defenders, log)
-    return hero_hp, points
+        if unit.ability == "support":
+            hero_hp = kondor_throw(unit, attackers, hero_hp, hero_name, log)
+        elif unit.ability == "wheel":
+            essence += wheel_attack(unit, attackers, defenders, log)
+        else:
+            target = pick_target(unit, defenders)
+            if target is not None:
+                essence += hit(unit, target, unit.attack, defenders, log)
+            elif unit.row == "front":  # back-row units never hit the hero
+                hero_hp = hit_hero(unit, attackers, hero_hp, hero_name, log)
+    return hero_hp, essence
 
 
-def pick_targets(unit, defenders):
-    """Favourite targets first, then whoever is at the front of the line."""
+def pick_target(unit, defenders):
+    """Favourite target first (any row), then the row the unit can reach."""
     favourites = [d for d in defenders if d.name == unit.prefers]
-    others = [d for d in defenders if d.name != unit.prefers]
-    count = AOE_TARGETS if unit.ability == "aoe" else 1
-    return (favourites + others)[:count]
+    if favourites:
+        return favourites[0]
+    first, second = ("back", "front") if unit.row == "back" else ("front", "back")
+    reachable = row_of(defenders, first) or row_of(defenders, second)
+    return reachable[0] if reachable else None
 
 
-def attack_damage(unit, target, army):
-    damage = unit.attack
-    if unit.ability == "swarm":
-        swarm_size = sum(1 for u in army if u.ability == "swarm")
-        damage *= 1 + min(SWARM_BONUS * (swarm_size - 1), SWARM_MAX)
-    if target is not None and unit.bonus and target.name == unit.prefers:
+def is_drunk_miss(unit, log):
+    if unit.ability != "drunk":
+        return False
+    roll = random.randint(1, 100)
+    if roll > DRUNK_MISS:
+        return False
+    log.append(f"{unit.name} hiccups and swings at thin air! (rolled {roll})")
+    return True
+
+
+def hit_hero(unit, army, hero_hp, hero_name, log):
+    if is_drunk_miss(unit, log):
+        return hero_hp
+    hero_hp -= unit.attack
+    log.append(f"{unit.name} hits {hero_name} for {unit.attack} damage!")
+    unit.hp -= HERO_RETALIATION
+    log.append(f"{hero_name} fights back for {HERO_RETALIATION} damage!")
+    if unit.hp <= 0:
+        log.append(f"{unit.name} has fallen!")
+        army.remove(unit)
+    return hero_hp
+
+
+def kondor_throw(kondor, army, hero_hp, hero_name, log):
+    """The Kondor hurls one Goblin over the battle, straight at the hero. Goodbye, Goblin."""
+    goblins = [u for u in army if u.ability == "drunk"]
+    if not goblins:
+        return hero_hp
+    goblin = goblins[0]
+    damage = goblin.attack * THROW_MULTIPLIER
+    army.remove(goblin)
+    log.append(f"{kondor.name} throws an {goblin.name} at {hero_name} for {damage} damage! "
+               f"The Goblin did not survive.")
+    return hero_hp - damage
+
+
+def kondor_bite(kondor, defenders, hero_hp, hero_name, log):
+    """Every few rounds the Kondor bites the juiciest target: your priciest unit
+    in any row, or you if you have no units. Returns (hero hp, essence dropped)."""
+    kondor.bite_charge += 1
+    if kondor.bite_charge < kondor.bite_cooldown:
+        return hero_hp, 0
+    kondor.bite_charge = 0
+    if not defenders:
+        log.append(f"{kondor.name} bites {hero_name} for {kondor.bite} damage! Chomp!")
+        return hero_hp - kondor.bite, 0
+    target = max(defenders, key=lambda unit: unit.cost)
+    log.append(f"{kondor.name} lunges across the battlefield, jaws wide open!")
+    return hero_hp, hit(kondor, target, kondor.bite, defenders, log)
+
+
+def wheel_attack(skelly, army, defenders, log):
+    """Hits every unit in the front row. With a Kondor around, the wheel rolls down its
+    back, over the front row and into the back row, much harder."""
+    damage = skelly.attack
+    targets = row_of(defenders, "front") or row_of(defenders, "back")
+    if has_kondor(army) and row_of(defenders, "back"):
+        damage *= WHEEL_COMBO
+        targets = row_of(defenders, "back")
+        log.append(f"{skelly.name} rolls the wheel down the Kondor's back!")
+    elif targets:
+        log.append(f"{skelly.name} launches the wheel!")
+    essence = 0
+    for target in targets:
+        essence += hit(skelly, target, damage, defenders, log)
+    return essence
+
+
+def hit(unit, target, damage, defenders, log):
+    """One unit hits another. Returns 1 if the target died and dropped essence, else 0."""
+    if is_drunk_miss(unit, log):
+        return 0
+    effective = ""
+    if target.name == unit.prefers:
         damage *= BONUS_MULTIPLIER
-    return round(damage)
-
-
-def hit(unit, target, army, defenders, log):
-    if target.dodge:
-        roll = random.randint(1, 100)
-        if roll <= target.dodge:
-            log.append(f"{target.name} dodges the {unit.name}! "
-                       f"(rolled {roll}, dodges on {target.dodge} or less)")
-            return
-
-    damage = attack_damage(unit, target, army)
+        effective = " Super effective!"
     target.hp -= damage
-    effective = " Super effective!" if unit.bonus and target.name == unit.prefers else ""
     log.append(f"{unit.name} hits {target.name} for {damage} damage.{effective}")
     if target.hp > 0:
-        return
+        return 0
 
     if target.ability == "rebirth":
         roll = random.randint(1, 100)
-        if roll <= REBIRTH_CHANCE:
+        if roll <= target.rebirth:
             target.hp = target.max_hp // 2
             log.append(f"{target.name} rises from the ashes with {target.hp} hp! "
-                       f"(rolled {roll}, needed {REBIRTH_CHANCE} or less)")
-            return
+                       f"(rolled {roll}, needed {target.rebirth} or less)")
+            return 0
         log.append(f"{target.name} stays in the ashes. (rolled {roll})")
     log.append(f"{target.name} has fallen!")
     defenders.remove(target)
+    return drop_essence(target, log)
+
+
+def drop_essence(unit, log):
+    """Only called when your units kill an enemy, so folds and retaliation never drop any."""
+    if not unit.essence:
+        return 0
+    roll = random.randint(1, 100)
+    if roll > unit.essence:
+        return 0
+    log.append(f"The {unit.name} drops 1 essence! (rolled {roll}, needed {unit.essence} or less)")
+    return 1
+
 
 def fold_penalty(army, log):
     for unit in list(army):
@@ -161,31 +271,30 @@ def fold_penalty(army, log):
             log.append(f"{unit.name} has fallen!")
             army.remove(unit)
 
+
 # ---------- Enemy shopping ----------
 
 def enemy_shopping(points, enemy_army, player_army, log):
-    """Buy the counter to the player's army. Save up if it's nearly affordable."""
-    gnome = ENEMY_UNITS[0]
+    """Buy what the Goblin King wants most. Save up if it's nearly affordable."""
     while True:
-        wish = enemy_wish(points, player_army)
+        wish = enemy_wish(enemy_army, player_army)
         if points >= wish["cost"]:
-            points = buy_unit(wish, enemy_army, points, log, "The enemy")
+            points = buy_unit(wish, enemy_army, points, log, "The Goblin King")
         elif points >= wish["cost"] // 2:
-            log.append(f"The enemy is saving up for a {wish['name']}...")
+            log.append(f"The Goblin King is saving up for a {wish['name']}...")
             return points
-        elif points >= gnome["cost"]:
-            points = buy_unit(gnome, enemy_army, points, log, "The enemy")
+        elif points >= GOBLIN["cost"]:
+            points = buy_unit(GOBLIN, enemy_army, points, log, "The Goblin King")
         else:
             return points
 
 
-def enemy_wish(points, player_army):
-    names = [unit.name for unit in player_army]
-    if names.count("Goblin") >= 3 or "Phoenix" in names:
-        return ENEMY_UNITS[2]  # Dragon
-    if "Knight" in names:
-        return ENEMY_UNITS[1]  # Trebuchet
-    for unit_type in reversed(ENEMY_UNITS):  # nothing to counter: best it can afford
-        if points >= unit_type["cost"]:
-            return unit_type
-    return ENEMY_UNITS[0]
+def enemy_wish(enemy_army, player_army):
+    names = [unit.name for unit in enemy_army]
+    # A Kondor once there's an army for it to help
+    if "Bulbous Kondor" not in names and len(enemy_army) >= 3:
+        return KONDOR
+    # About one Skelly for every 3 of your units
+    if names.count("Mr Skelly") < max(1, len(player_army) // 3):
+        return SKELLY
+    return GOBLIN

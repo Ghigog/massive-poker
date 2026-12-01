@@ -8,7 +8,6 @@ from itertools import combinations
 
 # ---------- Settings (placeholder numbers, tune later) ----------
 
-DECAY = 0.10              # 30% of unspent points are lost after each poker game
 PLAYER_HP = 300             # tuned in a sim: median ~11 poker games
 ENEMY_HP = 30
 
@@ -136,9 +135,3 @@ def best_scoring_hand(cards):
     """The pick of 1 to 5 cards worth the most points. The enemy uses this."""
     options = [list(c) for n in range(1, 6) for c in combinations(cards, n)]
     return max(options, key=lambda hand: score_hand(hand)[1])
-
-
-# ---------- End of round ----------
-
-def decay(points):
-    return int(points * (1 - DECAY))

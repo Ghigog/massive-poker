@@ -7,7 +7,7 @@ This file only draws things and reacts to clicks.
 Each poker game goes through phases:
   "betting" -> "build" (pick your scoring cards) -> "buy" (units) -> Fight!
 """
-from asyncio import log
+
 import re
 import tkinter as tk
 
@@ -19,45 +19,66 @@ import shop
 CARD_FONT = ("Arial", 18, "bold")
 CARD_BG = "white"
 HIGHLIGHT_BG = "gold"
+# The best cards get a warm gold border that slowly "breathes" through these colours
+GLOW_COLOURS = ["#ff8f00", "#ffa000", "#ffb300", "#ffca28", "#ffd54f", "#ffca28", "#ffb300", "#ffa000"]
+GLOW_SPEED = 110  # milliseconds between colour changes
 TABLE_GREEN = "#2e7d32"
 EMPTY_SLOT = "#1b5e20"
 BAR_W, BAR_H = 260, 18
-FIELD_W, FIELD_H = 880, 220
+FIELD_W, FIELD_H = 1260, 220
 UNIT_SIZE = 46
-MIDDLE = FIELD_W // 2 - 20  # the line between the two armies
+STEP = UNIT_SIZE + 10       # space between two units side by side
+MIDDLE = FIELD_W // 2       # the line between the two armies
+
+# The four areas of the field: (x of the edge nearest the middle, direction, columns).
+# Direction -1 means the area grows to the left (your side), +1 to the right (enemy side).
+ZONES = {
+    ("you", "front"): (MIDDLE - 20, -1, 5),
+    ("you", "back"): (MIDDLE - 330, -1, 3),
+    ("enemy", "front"): (MIDDLE + 20, 1, 5),
+    ("enemy", "back"): (MIDDLE + 330, 1, 3),
+}
+
+# The boss gets scarier as you go: purple, blue, teal, orange, red, then black
+BOSS_COLOURS = ["#8e24aa", "#3949ab", "#00897b", "#f4511e", "#c62828", "#212121"]
 
 # How each unit is drawn on the field: (colour, letter, shape)
 UNIT_LOOKS = {
-    "Goblin": ("#66bb6a", "G", "circle"),
-    "Knight": ("#b0bec5", "K", "square"),
+    "Gnome": ("#64b5f6", "G", "circle"),
+    "Elven Archer": ("#aed581", "A", "square"),
     "Phoenix": ("#ff7043", "P", "triangle"),
-    "Gnome": ("#f48fb1", "g", "circle"),
-    "Trebuchet": ("#a1887f", "T", "square"),
-    "Dragon": ("#c62828", "D", "triangle"),
+    "Inebriated Goblin": ("#66bb6a", "g", "circle"),
+    "Mr Skelly": ("#eeeeee", "S", "square"),
+    "Bulbous Kondor": ("#9575cd", "K", "triangle"),
 }
 
 # Colours for the message log: (tag name, pattern to find, how it looks).
 # The patterns are "regular expressions": a mini-language for finding text.
 # \d+ means "one or more digits", | means "or", \b means "edge of a word".
 HAND_NAMES = "|".join(rules.HAND_ORDER)
+YOUR_UNITS = "|".join(t["name"] for t in units.PLAYER_UNITS)
+ENEMY_NAMES = "|".join(t["name"] for t in units.ENEMY_UNITS) + "|Goblin King"
 LOG_STYLES = [
     ("header", r"^--- .* ---$", {"foreground": "white", "background": "#30363d",
                                  "font": ("Consolas", 10, "bold")}),
     ("hand", rf"\b({HAND_NAMES})\b", {"foreground": "#79c0ff",
                                       "font": ("Consolas", 10, "bold")}),
     ("red_card", r"(10|[2-9JQKA])[♥♦]", {"foreground": "#ff8a80"}),
-    ("you_unit", r"\b(Goblin|Knight|Phoenix)\b", {"foreground": "#56d364"}),
-    ("enemy_unit", r"\b(Gnome|Trebuchet|Dragon)\b", {"foreground": "#d2a8ff"}),
+    ("you_unit", rf"\b({YOUR_UNITS})\b", {"foreground": "#56d364"}),
+    ("enemy_unit", rf"\b({ENEMY_NAMES})\b", {"foreground": "#d2a8ff"}),
     ("chips", r"\d+ chips|pot of \d+|Blinds", {"foreground": "#e3b341"}),
-    ("points", r"\+\d+ points|\d+ unspent points decay", {"foreground": "#7ee787",
-                                                           "font": ("Consolas", 10, "bold")}),
+    ("points", r"\+\d+ points", {"foreground": "#7ee787",
+                                  "font": ("Consolas", 10, "bold")}),
     ("damage", r"\d+ damage", {"foreground": "#ff7b72", "font": ("Consolas", 10, "bold")}),
     ("roll", r"\(rolled [^)]*\)", {"foreground": "#f2cc60",
                                    "font": ("Consolas", 10, "italic")}),
-    ("special", r"Super effective!|rises from the ashes|dodges|has fallen!",
+    ("special", r"Super effective!|rises from the ashes|has fallen!|hiccups|"
+                r"launches the wheel!|rolls the wheel down the Kondor's back!|did not survive|"
+                r"lunges across the battlefield|Chomp!",
      {"foreground": "#ffa657", "font": ("Consolas", 10, "bold")}),
     ("result", r"You win!|Game over!", {"foreground": "black", "background": "gold",
                                         "font": ("Consolas", 12, "bold")}),
+    ("essence", r"\d+ essence", {"foreground": "#18ffff", "font": ("Consolas", 10, "bold")}),
     ("shop", r"\bshop\b", {"foreground": "#e3b341", "font": ("Consolas", 10, "bold")}),
 ]
 
@@ -66,8 +87,11 @@ class GameWindow:
     def __init__(self, root):
         self.root = root
         root.title("Massive Poker - prototype")
-        self.pay_each_attack = tk.BooleanVar(value=False)  # linked to the checkbox
         self.build_layout()
+        self.best_cards = []   # the cards that make your best hand right now
+        self.glow_frames = []  # their borders, which pulse() keeps recolouring
+        self.glow_step = 0
+        self.pulse()
         self.new_game()
 
     # ---------- Layout (built once) ----------
@@ -82,7 +106,7 @@ class GameWindow:
         # Enemy: name, HP bar, chips and points, hidden cards
         enemy_row = tk.Frame(self.root)
         enemy_row.pack(pady=2)
-        tk.Label(enemy_row, text="Enemy", font=("Arial", 12, "bold"), width=6).pack(side="left")
+        tk.Label(enemy_row, text="Goblin King", font=("Arial", 12, "bold"), width=11).pack(side="left")
         self.enemy_bar = self.make_bar(enemy_row)
         self.enemy_info = tk.Label(enemy_row, width=24)
         self.enemy_info.pack(side="left")
@@ -98,14 +122,14 @@ class GameWindow:
         self.field.pack(pady=(4, 0))
         enemy_help = "   ".join(f"{t['name']} ({t['cost']}): {units.SPECIALS[t['name']]}"
                                for t in units.ENEMY_UNITS)
-        tk.Label(self.root, text="Enemy units:   " + enemy_help, fg="#6a1b9a").pack()
+        tk.Label(self.root, text="Goblin King's units:   " + enemy_help, fg="#6a1b9a").pack()
 
         # You: name, HP bar, chips and points, your 2 cards
         player_row = tk.Frame(self.root)
         player_row.pack(pady=2)
-        tk.Label(player_row, text="You", font=("Arial", 12, "bold"), width=6).pack(side="left")
+        tk.Label(player_row, text="You", font=("Arial", 12, "bold"), width=11).pack(side="left")
         self.player_bar = self.make_bar(player_row)
-        self.player_info = tk.Label(player_row, width=24)
+        self.player_info = tk.Label(player_row, width=36)
         self.player_info.pack(side="left")
         self.player_cards = tk.Frame(player_row)
         self.player_cards.pack(side="left", padx=10)
@@ -141,8 +165,6 @@ class GameWindow:
 
         controls = tk.Frame(self.root)
         controls.pack(pady=2)
-        tk.Checkbutton(controls, text="Pay unit cost every attack",
-                       variable=self.pay_each_attack).pack(side="left", padx=8)
         tk.Button(controls, text="New game", width=12, command=self.new_game).pack(side="left")
 
         log_frame = tk.Frame(self.root)
@@ -168,39 +190,32 @@ class GameWindow:
         self.shop_window = tk.Toplevel(self.root)
         self.shop_window.title(f"Shop - Boss {self.boss_level}")
         self.shop_window.grab_set()
-        tk.Label(
-            self.shop_window,
-            text=f"You have {self.chips['you']} chips",
-            font=("Arial", 12, "bold")
-        ).pack(pady=8)
+        # Closing the window with the X works like "Continue" (otherwise the game gets stuck)
+        self.shop_window.protocol("WM_DELETE_WINDOW", self.leave_shop)
+        self.shop_essence_label = tk.Label(self.shop_window, font=("Arial", 12, "bold"))
+        self.shop_essence_label.pack(pady=8)
 
+        self.shop_buttons = []  # (button, item) pairs, so we can enable/disable them later
         for item in shop.SHOP_ITEMS:
-            text = (
-                f"{item['name']} ({item['cost']} chips)\n"
-                f"{item['description']}"
-            )
-
-            button = tk.Button(self.shop_window, text=text, width=40, command=lambda i=item: self.buy_upgrade(i))
-
-            if self.chips["you"] < item["cost"]:
-                button.config(state="normal" if self.chips["you"] >= item["cost"] else "disabled")
-
+            text = f"{item['name']} ({item['cost']} essence)\n{item['description']}"
+            button = tk.Button(self.shop_window, text=text, width=40,
+                               command=lambda i=item: self.buy_upgrade(i))
             button.pack(padx=10, pady=3)
+            self.shop_buttons.append((button, item))
 
-        tk.Button(
-            self.shop_window,
-            text="Continue to next boss",
-            command=self.leave_shop
-        ).pack(pady=10)
+        tk.Button(self.shop_window, text="Continue to next boss",
+                  command=self.leave_shop).pack(pady=10)
 
+        self.update_shop()
         self.refresh()
 
-    def hide_shop(self):
-        if hasattr(self, "shop_window"):
-            self.shop_window.destroy()
+    def update_shop(self):
+        self.shop_essence_label.config(text=f"You have {self.essence} essence")
+        for button, item in self.shop_buttons:
+            set_enabled(button, self.essence >= item["cost"])
 
     def leave_shop(self):
-        self.hide_shop()
+        self.shop_window.destroy()
         self.boss_level += 1
         self.start_next_boss()
 
@@ -211,19 +226,10 @@ class GameWindow:
 
     def buy_upgrade(self, item):
         log = []
-        self.chips["you"] = shop.buy_upgrade(item, self.chips["you"], self.upgrades, log)
+        self.essence = shop.buy_upgrade(item, self.essence, self.upgrades, log)
         self.write_log(log)
         self.refresh()
-        for widget in self.shop_window.winfo_children():
-            if isinstance(widget, tk.Button):
-                text = widget.cget("text")
-                for item in shop.SHOP_ITEMS:
-                    if text.startswith(item["name"]):
-                        widget.config(
-                        state="normal"
-                        if self.chips["you"] >= item["cost"]
-                        else "disabled"
-                    )
+        self.update_shop()
 
     def update_upgrade_display(self):
         active = []
@@ -239,28 +245,18 @@ class GameWindow:
     # ---------- Game flow ----------
 
     def new_game(self):
-        self.chips = {"you": poker.STARTING_CHIPS, "enemy": poker.STARTING_CHIPS}
-        self.player_hp = rules.PLAYER_HP
         self.boss_level = 1
+        self.chips = {"you": poker.STARTING_CHIPS, "enemy": shop.boss_chips(self.boss_level)}
+        self.essence = 0  # rare resource, spent in the shop
+        self.player_hp = rules.PLAYER_HP
         self.enemy_hp = shop.boss_hp(self.boss_level)
         self.points = 0
-        self.enemy_points = 0
+        self.enemy_points = shop.enemy_starting_points(self.boss_level)
         self.army = []        # your units
         self.enemy_army = []  # the enemy's units
         self.game_number = 0
-        self.upgrades = {
-                    "point_bonus": 0,
-                    "max_hp": 0,
-        
-                    "goblin_attack": 0,
-                    "goblin_hp": 0,
-        
-                    "knight_attack": 0,
-                    "knight_hp": 0,
-        
-                    "phoenix_attack": 0,
-                    "phoenix_rebirth": 0,
-                }
+        # Every upgrade starts at 0 (keys like "gnome_attack" come from shop.py)
+        self.upgrades = {item["key"]: 0 for item in shop.SHOP_ITEMS}
         self.dealer = "enemy"  # swaps before every poker game, so you deal first
         self.clear_log()
         self.start_poker_game()
@@ -271,10 +267,6 @@ class GameWindow:
         self.selected = []  # the cards you clicked to build your hand
         log = [f"--- Poker game {self.game_number} ---"]
         self.hand = poker.PokerGame(self.chips, self.dealer, log)
-        if self.game_number == 1:
-            self.enemy_points = shop.enemy_starting_points(
-                self.boss_level
-            )
         self.phase = "betting"
         self.enemy_turns(log)
         self.write_log(log)
@@ -309,24 +301,23 @@ class GameWindow:
             units.fold_penalty(self.enemy_army, log)
         
         if self.hand.folded is not None:
-            log.append("The hand ended with a fold: no points this game.")
+            log.append("A fold ended the hand: no points this game.")
             self.phase = "buy"
         else:
             log.append("Click your cards and table cards to build a hand, then Confirm.")
             self.phase = "build"
 
     def enemy_scores_and_shops(self, log):
-        if self.hand.folded is not None:
-            log.append("A fold ended the hand: no points are awarded.")
-            return
-        cards = rules.best_scoring_hand(self.hand.hole["enemy"] + self.hand.board)
-        name, score = rules.score_hand(cards)
-        if self.hand.winner == "enemy":
-            bonus = self.hand.final_pot // 10
-            score += bonus
-            self.write_log([f"The enemy won the poker hand: +{bonus} bonus points."])
-        self.enemy_points += score
-        log.append(f"The enemy scores a {name}: +{score} points.")
+        # After a fold nobody scores, but the enemy can still spend points it saved
+        if self.hand.folded is None:
+            cards = rules.best_scoring_hand(self.hand.hole["enemy"] + self.hand.board)
+            name, score = rules.score_hand(cards)
+            if self.hand.winner == "enemy":
+                bonus = self.hand.final_pot // 10
+                score += bonus
+                log.append(f"The Goblin King won the poker hand: +{bonus} bonus points.")
+            self.enemy_points += score
+            log.append(f"The Goblin King scores a {name}: +{score} points.")
         self.enemy_points = units.enemy_shopping(self.enemy_points, self.enemy_army,
                                                  self.army, log)
 
@@ -353,27 +344,57 @@ class GameWindow:
         self.refresh()
 
     def buy(self, unit_type):
+        if len(unit_type["rows"]) > 1:
+            self.ask_row(unit_type)  # e.g. the Phoenix: front or back?
+        else:
+            self.buy_in_row(unit_type, unit_type["rows"][0])
+
+    def ask_row(self, unit_type):
+        """A small popup: pick the row for a unit that can stand in either.
+        Closing it with the X cancels the purchase."""
+        popup = tk.Toplevel(self.root)
+        popup.title(f"Place your {unit_type['name']}")
+        popup.grab_set()  # the main window waits until you choose
+        tk.Label(popup, text=f"Where should your {unit_type['name']} stand?",
+                 font=("Arial", 12, "bold")).pack(pady=8)
+
+        def choose(row):
+            popup.destroy()
+            self.buy_in_row(unit_type, row)
+
+        for row in unit_type["rows"]:
+            tk.Button(popup, text=units.ROW_HELP[row], width=50, wraplength=360,
+                      command=lambda r=row: choose(r)).pack(padx=10, pady=4)
+
+    def buy_in_row(self, unit_type, row):
         log = []
-        self.points = units.buy_unit(unit_type, self.army, self.points, log, "You")
+        self.points = units.buy_unit(self.upgraded(unit_type), self.army, self.points,
+                                     log, "You", row)
         self.write_log(log)
         self.refresh()
+
+    def upgraded(self, unit_type):
+        """A copy of the unit type with your shop upgrades added (e.g. gnome_attack)."""
+        boosted = dict(unit_type)  # a copy, so the original numbers stay untouched
+        prefix = unit_type["key"]
+        boosted["attack"] += self.upgrades.get(prefix + "_attack", 0)
+        boosted["hp"] += self.upgrades.get(prefix + "_hp", 0)
+        if unit_type.get("ability") == "rebirth":
+            boosted["rebirth"] = units.REBIRTH_CHANCE + self.upgrades.get(prefix + "_rebirth", 0)
+        return boosted
 
     def fight(self):
         log = []
         # 1. Your army attacks (the enemy only gets hit once its army is gone)
-        self.enemy_hp, self.points = units.army_attack(
-            self.army, self.enemy_army, self.enemy_hp, "the Enemy", log,
-            self.points, self.pay_each_attack.get())
-        
-        if self.enemy_hp <= 0:
-            reward = 100 + self.boss_level * 25
-            self.chips["you"] += reward
-            log.append(f"Boss {self.boss_level} defeated!")
-            log.append("The boss drops a suspicious sack of loot.")
-            log.append(f"You loot {reward} chips.")
-            log.append("Visit the shop to buy questionable upgrades.")
-            self.write_log(log)
-            self.show_shop()
+        self.enemy_hp, essence = units.army_attack(
+            self.army, self.enemy_army, self.enemy_hp, "the Goblin King", log)
+        self.essence += essence
+
+        # The boss is beaten at 0 HP, or when it has no chips left to bet
+        if self.enemy_hp <= 0 or self.chips["enemy"] == 0:
+            if self.enemy_hp > 0:
+                log.append("The Goblin King is out of chips!")
+            self.boss_defeated(log)
             return
 
         # 2. The enemy's army strikes back
@@ -383,33 +404,33 @@ class GameWindow:
             self.finish(log + ["You have been defeated. Game over!"])
             return
 
-        # 3. Unspent points decay, for both sides
-        before = self.points
-        self.points = rules.decay(self.points)
-        self.enemy_points = rules.decay(self.enemy_points)
-        if before > self.points:
-            log.append(f"{before - self.points} unspent points decay.")
-
-        # 4. Out of chips means out of the game
+        # 3. Out of chips means out of the game
         if self.chips["you"] == 0:
             self.finish(log + ["You're out of chips. Game over!"])
-            return
-        if self.chips["enemy"] == 0:
-            self.finish(log + ["The enemy is out of chips. You win!"])
             return
 
         self.write_log(log)
         self.start_poker_game()
 
 
+    def boss_defeated(self, log):
+        self.essence += shop.BOSS_ESSENCE
+        log.append(f"Boss {self.boss_level} defeated!")
+        log.append("The boss drops a suspicious sack of loot.")
+        log.append(f"You loot {shop.BOSS_ESSENCE} essence.")
+        log.append("Visit the shop to buy questionable upgrades.")
+        self.write_log(log)
+        self.show_shop()
+
     def start_next_boss(self):
         self.army.clear()
         self.enemy_army.clear()
         self.points = 0
-        self.enemy_points = 0
-        self.player_hp = (rules.PLAYER_HP + self.upgrades["max_hp"])
+        self.enemy_points = shop.enemy_starting_points(self.boss_level)
+        self.player_hp = rules.PLAYER_HP + self.upgrades["max_hp"]
         self.enemy_hp = shop.boss_hp(self.boss_level)
-        self.write_log([f"Boss {self.boss_level} appears!"])
+        self.chips["enemy"] = shop.boss_chips(self.boss_level)  # each boss brings more chips
+        self.write_log([f"Boss {self.boss_level} appears with {self.chips['enemy']} chips!"])
         self.start_poker_game()
 
 
@@ -427,11 +448,12 @@ class GameWindow:
         self.status_label.config(
             text=f"Boss {self.boss_level}   |   Poker game {self.game_number}   |   {phase_text}   |   Pot: {hand.pot}")
 
-        self.draw_bar(self.enemy_bar, self.enemy_hp, self.boss_level)
+        self.draw_bar(self.enemy_bar, self.enemy_hp, shop.boss_hp(self.boss_level))
         self.draw_bar(self.player_bar, self.player_hp, rules.PLAYER_HP + self.upgrades["max_hp"])
         self.enemy_info.config(text=f"Chips: {self.chips['enemy']}    "
                                     f"Points: {self.enemy_points}")
-        self.player_info.config(text=f"Chips: {self.chips['you']}    Points: {self.points}")
+        self.player_info.config(text=f"Chips: {self.chips['you']}    Points: {self.points}    "
+                                     f"Essence: {self.essence}")
 
         self.show_cards()
         self.update_hand_label()
@@ -456,6 +478,9 @@ class GameWindow:
         for frame in (self.enemy_cards, self.board_frame, self.player_cards):
             for widget in frame.winfo_children():
                 widget.destroy()
+        # Your best pick of cards (most points) gets the glowing border
+        self.best_cards = rules.best_scoring_hand(self.hand.hole["you"] + self.hand.board)
+        self.glow_frames = []
 
         # Enemy cards stay hidden unless there was a showdown
         reveal = self.hand.betting_done and not self.hand.folded
@@ -479,12 +504,28 @@ class GameWindow:
             bg = HIGHLIGHT_BG if card in self.selected else CARD_BG
         else:
             text, colour, bg = "?", "grey", CARD_BG
-        label = tk.Label(parent, text=text, fg=colour, bg=bg, font=CARD_FONT,
+        # Each card sits in a thin frame: invisible, or gold for the best cards
+        glowing = card is not None and face_up and card in self.best_cards
+        border = tk.Frame(parent, bg=GLOW_COLOURS[0] if glowing else parent.cget("bg"),
+                          padx=3, pady=3)
+        border.pack(side="left", padx=1)
+        if glowing:
+            self.glow_frames.append(border)
+        label = tk.Label(border, text=text, fg=colour, bg=bg, font=CARD_FONT,
                          width=4, height=2, relief="raised", borderwidth=3)
-        label.pack(side="left", padx=4)
+        label.pack()
         if card is not None and clickable:
             # c=card freezes this card into the click handler
             label.bind("<Button-1>", lambda event, c=card: self.toggle_card(c))
+
+    def pulse(self):
+        """Every GLOW_SPEED ms, move the best cards' borders to the next gold colour."""
+        colour = GLOW_COLOURS[self.glow_step % len(GLOW_COLOURS)]
+        for frame in self.glow_frames:
+            if frame.winfo_exists():
+                frame.config(bg=colour)
+        self.glow_step += 1
+        self.root.after(GLOW_SPEED, self.pulse)
 
     def update_hand_label(self):
         if self.phase == "build":
@@ -524,27 +565,41 @@ class GameWindow:
     def draw_field(self):
         canvas = self.field
         canvas.delete("all")
-        per_row = 5
-        biggest = max(len(self.army), len(self.enemy_army))
-        rows = (biggest + per_row - 1) // per_row
-        height = max(FIELD_H, 20 + rows * (UNIT_SIZE + 26))  # grow if an army is huge
+        armies = {"you": self.army, "enemy": self.enemy_army}
+
+        # Grow the field if one area holds more units than fit in one line
+        lines = 1
+        for (side, row), (_, _, columns) in ZONES.items():
+            count = len(units.row_of(armies[side], row))
+            lines = max(lines, (count + columns - 1) // columns)
+        height = max(FIELD_H, 40 + lines * (UNIT_SIZE + 26))
         canvas.config(height=height)
         canvas.create_rectangle(0, 0, FIELD_W, height, fill="#7cb342", width=0)  # grass
         canvas.create_line(MIDDLE, 0, MIDDLE, height, fill="#558b2f", width=3, dash=(8, 6))
 
         self.draw_player_hero(canvas, 15, 40)
-        self.draw_enemy_hero(canvas, FIELD_W - 130, 30)
+        self.draw_enemy_hero(canvas, FIELD_W - 121, 30)
 
-        # The front of each army stands nearest the middle line
-        step = UNIT_SIZE + 10
-        for i, unit in enumerate(self.army):
-            row, col = divmod(i, per_row)
-            x = MIDDLE - 20 - UNIT_SIZE - col * step
-            self.draw_unit(canvas, unit, x, 15 + row * (UNIT_SIZE + 26))
-        for i, unit in enumerate(self.enemy_army):
-            row, col = divmod(i, per_row)
-            x = MIDDLE + 20 + col * step
-            self.draw_unit(canvas, unit, x, 15 + row * (UNIT_SIZE + 26))
+        for (side, row), zone in ZONES.items():
+            self.draw_zone(canvas, units.row_of(armies[side], row), zone, row, height)
+
+    def draw_zone(self, canvas, zone_units, zone, row, height):
+        """One area of the field (e.g. your back row) and the units standing in it."""
+        near_x, direction, columns = zone
+        width = columns * STEP
+        left = near_x - width if direction < 0 else near_x
+        canvas.create_rectangle(left, 6, left + width, height - 6, fill="#8bc34a",
+                                outline="#558b2f", dash=(4, 4))
+        canvas.create_text(left + width / 2, 16, text=row.upper() + " ROW",
+                           fill="#33691e", font=("Arial", 9, "bold"))
+        # The first unit stands nearest the middle line
+        for i, unit in enumerate(zone_units):
+            line, col = divmod(i, columns)
+            if direction < 0:
+                x = near_x - 5 - UNIT_SIZE - col * STEP
+            else:
+                x = near_x + 5 + col * STEP
+            self.draw_unit(canvas, unit, x, 30 + line * (UNIT_SIZE + 26))
 
     def draw_unit(self, canvas, unit, x, y):
         colour, letter, shape = UNIT_LOOKS[unit.name]
@@ -569,6 +624,11 @@ class GameWindow:
             dx = x + dot * 9
             fill = "yellow" if dot < unit.charge else "#555"
             canvas.create_oval(dx, y2 + 12, dx + 6, y2 + 18, fill=fill, width=0)
+        # The Kondor's bite has its own timer: smaller red dots after the yellow ones
+        for dot in range(unit.bite_cooldown):
+            dx = x + unit.cooldown * 9 + 3 + dot * 7
+            fill = "#ff1744" if dot < unit.bite_charge else "#555"
+            canvas.create_oval(dx, y2 + 13, dx + 5, y2 + 18, fill=fill, width=0)
 
     def draw_player_hero(self, canvas, x, y):
         canvas.create_oval(x + 25, y, x + 65, y + 40, fill="#ffcc80", width=2)        # head
@@ -579,13 +639,17 @@ class GameWindow:
                            font=("Arial", 12, "bold"))
 
     def draw_enemy_hero(self, canvas, x, y):
-        canvas.create_oval(x, y, x + 110, y + 130, fill="#8e24aa", width=3)  # body
+        level = min(self.boss_level, len(BOSS_COLOURS)) - 1  # past the last colour, stay black
+        canvas.create_oval(x, y, x + 110, y + 130, fill=BOSS_COLOURS[level], width=3)  # body
         for eye_x in (x + 25, x + 65):
             canvas.create_oval(eye_x, y + 35, eye_x + 20, y + 55, fill="white")
             canvas.create_oval(eye_x + 4, y + 42, eye_x + 12, y + 50, fill="black")  # looks left
         canvas.create_arc(x + 25, y + 75, x + 85, y + 115, start=20, extent=140,
                           style="arc", width=3)  # grumpy mouth
-        canvas.create_text(x + 55, y + 150, text="THE ENEMY", fill="white",
+        canvas.create_polygon(x + 25, y + 12, x + 25, y - 18, x + 40, y - 2, x + 55, y - 22,
+                              x + 70, y - 2, x + 85, y - 18, x + 85, y + 12,
+                              fill="gold", outline="black", width=2)  # wonky crown
+        canvas.create_text(x + 55, y + 150, text="GOBLIN KING", fill="white",
                            font=("Arial", 12, "bold"))
 
     # ---------- Message log ----------

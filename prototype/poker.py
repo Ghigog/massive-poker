@@ -13,8 +13,8 @@ import rules
 
 # ---------- Chip settings ----------
 # Worst case per game: 2 bets on each street = 20 + 20 + 40 + 40 = 120 chips.
-# 1000 / 120 = 8.3, so even losing every game at the maximum lasts 8 games.
-STARTING_CHIPS = 1000
+# 800 / 120 = 6.7, so even losing every game at the maximum lasts 6 games.
+STARTING_CHIPS = 800
 SMALL_BLIND = 5
 BIG_BLIND = 10
 SMALL_BET = 10            # bet size pre-flop and on the flop
@@ -28,7 +28,7 @@ OTHER = {"you": "enemy", "enemy": "you"}
 
 class PokerGame:
     def __init__(self, chips, dealer, log):
-        self.chips = chips      # {"you": 1500, "enemy": 1500}, shared with the window
+        self.chips = chips      # {"you": 800, "enemy": 800}, shared with the window
         self.dealer = dealer    # the dealer posts the small blind
         self.deck = rules.make_deck()
         random.shuffle(self.deck)
