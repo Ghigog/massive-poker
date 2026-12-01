@@ -11,11 +11,13 @@ import random
 
 # ---------- Settings (placeholder numbers, tune later) ----------
 
-SWARM_BONUS = 0.15     # each extra Goblin adds +15% damage to every Goblin...
-SWARM_MAX = 1.0        # ...up to +100% (reached at 8 Goblins)
+SWARM_BONUS = 0.10     # each extra Goblin adds +15% damage to every Goblin...
+SWARM_MAX = 1.0        # ...up to +100% (reached at 10 Goblins)
 AOE_TARGETS = 3        # the Dragon's breath hits this many units
-REBIRTH_CHANCE = 50    # % chance a fallen Phoenix is reborn with half its hp
+REBIRTH_CHANCE = 30    # % chance a fallen Phoenix is reborn with half its hp
 BONUS_MULTIPLIER = 2   # damage against the unit you're strong against
+HERO_RETALIATION = 2   # hero fights back so units don't survive indefinitely
+FOLD_DAMAGE = 2        # if you fold, you suffer a soft damage to units on your battlefield. stops permafolding if ahead.
 
 # Optional keys (a unit without them just doesn't have that trick):
 #   ability: "swarm"   - stronger the more Goblins are in the army
@@ -25,19 +27,19 @@ BONUS_MULTIPLIER = 2   # damage against the unit you're strong against
 #   bonus:   True if it also deals double damage to the unit it prefers
 #   dodge:   % chance to dodge each hit
 PLAYER_UNITS = [
-    {"name": "Goblin", "cost": 15, "attack": 3, "hp": 6, "cooldown": 1,
+    {"name": "Goblin", "cost": 25, "attack": 3, "hp": 6, "cooldown": 1,
      "ability": "swarm", "prefers": "Dragon"},
-    {"name": "Knight", "cost": 45, "attack": 8, "hp": 22, "cooldown": 2,
+    {"name": "Knight", "cost": 75, "attack": 8, "hp": 22, "cooldown": 2,
      "prefers": "Gnome", "bonus": True},
-    {"name": "Phoenix", "cost": 140, "attack": 30, "hp": 40, "cooldown": 3,
+    {"name": "Phoenix", "cost": 225, "attack": 30, "hp": 40, "cooldown": 3,
      "ability": "rebirth", "prefers": "Trebuchet", "bonus": True},
 ]
 
 ENEMY_UNITS = [
-    {"name": "Gnome", "cost": 10, "attack": 3, "hp": 5, "cooldown": 1},
-    {"name": "Trebuchet", "cost": 50, "attack": 14, "hp": 18, "cooldown": 3,
+    {"name": "Gnome", "cost": 20, "attack": 3, "hp": 5, "cooldown": 1},
+    {"name": "Trebuchet", "cost": 70, "attack": 7, "hp": 18, "cooldown": 3,
      "dodge": 40, "prefers": "Knight", "bonus": True},
-    {"name": "Dragon", "cost": 150, "attack": 12, "hp": 60, "cooldown": 3,
+    {"name": "Dragon", "cost": 250, "attack": 12, "hp": 60, "cooldown": 3,
      "ability": "aoe", "prefers": "Goblin"},
 ]
 
@@ -64,7 +66,7 @@ class Unit:
         self.prefers = unit_type.get("prefers")
         self.bonus = unit_type.get("bonus", False)
         self.dodge = unit_type.get("dodge", 0)
-        self.charge = 0  # goes up by 1 each fight; attacks when it reaches cooldown
+        self.charge = self.cooldown  # newly recruited units are ready immediately
 
 
 def buy_unit(unit_type, army, points, log, owner):
@@ -81,7 +83,7 @@ def buy_unit(unit_type, army, points, log, owner):
 def army_attack(attackers, defenders, hero_hp, hero_name, log,
                 points=0, pay_each_attack=False):
     """Every charged attacker strikes. If no defenders are left, the hero gets hit."""
-    for unit in attackers:
+    for unit in  list(attackers):
         unit.charge += 1
         if unit.charge < unit.cooldown:
             continue
@@ -97,6 +99,11 @@ def army_attack(attackers, defenders, hero_hp, hero_name, log,
             damage = attack_damage(unit, None, attackers)
             hero_hp -= damage
             log.append(f"{unit.name} hits {hero_name} for {damage} damage!")
+            unit.hp -= HERO_RETALIATION
+            log.append(f"{hero_name} fights back for {HERO_RETALIATION} damage!")
+        if unit.hp <= 0:
+            log.append(f"{unit.name} has fallen!")
+            attackers.remove(unit)
         for target in targets:
             hit(unit, target, attackers, defenders, log)
     return hero_hp, points
@@ -146,6 +153,13 @@ def hit(unit, target, army, defenders, log):
     log.append(f"{target.name} has fallen!")
     defenders.remove(target)
 
+def fold_penalty(army, log):
+    for unit in list(army):
+        unit.hp -= FOLD_DAMAGE
+        log.append(f"{unit.name} suffers {FOLD_DAMAGE} damage while retreating.")
+        if unit.hp <= 0:
+            log.append(f"{unit.name} has fallen!")
+            army.remove(unit)
 
 # ---------- Enemy shopping ----------
 

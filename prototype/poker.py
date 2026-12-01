@@ -13,8 +13,8 @@ import rules
 
 # ---------- Chip settings ----------
 # Worst case per game: 2 bets on each street = 20 + 20 + 40 + 40 = 120 chips.
-# 1500 / 120 = 12.5, so even losing every game at the maximum lasts 12 games.
-STARTING_CHIPS = 1500
+# 1000 / 120 = 8.3, so even losing every game at the maximum lasts 8 games.
+STARTING_CHIPS = 1000
 SMALL_BLIND = 5
 BIG_BLIND = 10
 SMALL_BET = 10            # bet size pre-flop and on the flop
@@ -38,7 +38,8 @@ class PokerGame:
         self.street = 0         # index into STREETS
         self.folded = None      # "you" or "enemy" if someone folded
         self.betting_done = False
-
+        self.winner = None
+        self.final_pot = 0
         self.start_street()
         # Blinds: forced bets so there is something to play for
         self.put(dealer, SMALL_BLIND)
@@ -168,6 +169,8 @@ class PokerGame:
             self.chips[winner] += self.pot
             log.append(f"{who_name(winner)} win{'s' if winner == 'enemy' else ''} "
                        f"the pot of {self.pot} chips.")
+        self.final_pot = self.pot
+        self.winner = winner
         self.pot = 0
         return winner
 

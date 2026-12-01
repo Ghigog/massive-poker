@@ -7,6 +7,7 @@ This file only draws things and reacts to clicks.
 Each poker game goes through phases:
   "betting" -> "build" (pick your scoring cards) -> "buy" (units) -> Fight!
 """
+from asyncio import log
 import re
 import tkinter as tk
 
@@ -75,6 +76,9 @@ class GameWindow:
         self.status_label = tk.Label(self.root, font=("Arial", 13, "bold"))
         self.status_label.pack(pady=4)
 
+        self.upgrades_label = tk.Label(self.root, justify="left", anchor="w", font=("Consolas", 10))
+        self.upgrades_label.pack(fill="x", padx=6)
+
         # Enemy: name, HP bar, chips and points, hidden cards
         enemy_row = tk.Frame(self.root)
         enemy_row.pack(pady=2)
@@ -141,44 +145,59 @@ class GameWindow:
                        variable=self.pay_each_attack).pack(side="left", padx=8)
         tk.Button(controls, text="New game", width=12, command=self.new_game).pack(side="left")
 
-        self.log_box = tk.Text(self.root, width=110, height=10, state="disabled",
-                               bg="#0d1117", fg="#c9d1d9", font=("Consolas", 10))
-        self.log_box.pack(padx=8, pady=6)
+        log_frame = tk.Frame(self.root)
+        log_frame.pack(padx=8, pady=6)
+
+        self.log_box = tk.Text(log_frame, width=110, height=16, state="disabled",
+                            bg="#0d1117", fg="#c9d1d9", font=("Consolas", 12))
+
+        scrollbar = tk.Scrollbar(log_frame)
+
+        self.log_box.pack(side="left")
+        scrollbar.pack(side="right", fill="y")
+
+        self.log_box.config(yscrollcommand=scrollbar.set)
+        scrollbar.config(command=self.log_box.yview)
+
         for tag, _, style in LOG_STYLES:
             self.log_box.tag_configure(tag, **style)
-
-        self.shop_frame = tk.LabelFrame(self.root, text="Shop")
-        self.shop_frame.pack(pady=4)
-        self.shop_buttons = []
-        self.shop_frame.pack_forget()
-
-        for item in shop.SHOP_ITEMS:
-
-            text = (
-                f"{item['name']}\n"
-                f"{item['cost']} chips\n"
-                f"{item['description']}"
-            )
-            button = tk.Button(
-                self.shop_frame,
-                text=text,
-                width=25,
-                command=lambda i=item:
-                    self.buy_upgrade(i)
-            )
-            button.pack(side="left", padx=4)
-            self.shop_buttons.append(button)
-
-        self.continue_button = tk.Button(self.shop_frame, text="Continue to next boss", command=self.leave_shop)
-        self.continue_button.pack(side="left", padx=10)
         
     def show_shop(self):
+
         self.phase = "shop"
-        self.shop_frame.pack(pady=4)
+        self.shop_window = tk.Toplevel(self.root)
+        self.shop_window.title(f"Shop - Boss {self.boss_level}")
+        self.shop_window.grab_set()
+        tk.Label(
+            self.shop_window,
+            text=f"You have {self.chips['you']} chips",
+            font=("Arial", 12, "bold")
+        ).pack(pady=8)
+
+        for item in shop.SHOP_ITEMS:
+            text = (
+                f"{item['name']} ({item['cost']} chips)\n"
+                f"{item['description']}"
+            )
+
+            button = tk.Button(self.shop_window, text=text, width=40, command=lambda i=item: self.buy_upgrade(i))
+
+            if self.chips["you"] < item["cost"]:
+                button.config(state="normal" if self.chips["you"] >= item["cost"] else "disabled")
+
+            button.pack(padx=10, pady=3)
+
+        tk.Button(
+            self.shop_window,
+            text="Continue to next boss",
+            command=self.leave_shop
+        ).pack(pady=10)
+
         self.refresh()
 
     def hide_shop(self):
-        self.shop_frame.pack_forget()
+        if hasattr(self, "shop_window"):
+            self.shop_window.destroy()
 
     def leave_shop(self):
         self.hide_shop()
@@ -192,14 +211,30 @@ class GameWindow:
 
     def buy_upgrade(self, item):
         log = []
-        self.chips["you"] = shop.buy_upgrade(
-            item,
-            self.chips["you"],
-            self.upgrades,
-            log
-        )
+        self.chips["you"] = shop.buy_upgrade(item, self.chips["you"], self.upgrades, log)
         self.write_log(log)
         self.refresh()
+        for widget in self.shop_window.winfo_children():
+            if isinstance(widget, tk.Button):
+                text = widget.cget("text")
+                for item in shop.SHOP_ITEMS:
+                    if text.startswith(item["name"]):
+                        widget.config(
+                        state="normal"
+                        if self.chips["you"] >= item["cost"]
+                        else "disabled"
+                    )
+
+    def update_upgrade_display(self):
+        active = []
+        for key, value in self.upgrades.items():
+            if value:
+                active.append(f"{key}: {value}")
+        if not active:
+            text = "Upgrades: none"
+        else:
+            text = "Upgrades: " + " | ".join(active)
+        self.upgrades_label.config(text=text)
 
     # ---------- Game flow ----------
 
@@ -268,18 +303,28 @@ class GameWindow:
         self.hand.finish(log)
         self.enemy_scores_and_shops(log)
         if self.hand.folded == "you":
-            log.append("You folded: no points this game. Buy units if you can, then Fight!")
+            units.fold_penalty(self.army, log)
+
+        elif self.hand.folded == "enemy":
+            units.fold_penalty(self.enemy_army, log)
+        
+        if self.hand.folded is not None:
+            log.append("The hand ended with a fold: no points this game.")
             self.phase = "buy"
         else:
             log.append("Click your cards and table cards to build a hand, then Confirm.")
             self.phase = "build"
 
     def enemy_scores_and_shops(self, log):
-        if self.hand.folded == "enemy":
-            log.append("The enemy folded: no points for it this game.")
+        if self.hand.folded is not None:
+            log.append("A fold ended the hand: no points are awarded.")
             return
         cards = rules.best_scoring_hand(self.hand.hole["enemy"] + self.hand.board)
         name, score = rules.score_hand(cards)
+        if self.hand.winner == "enemy":
+            bonus = self.hand.final_pot // 10
+            score += bonus
+            self.write_log([f"The enemy won the poker hand: +{bonus} bonus points."])
         self.enemy_points += score
         log.append(f"The enemy scores a {name}: +{score} points.")
         self.enemy_points = units.enemy_shopping(self.enemy_points, self.enemy_army,
@@ -296,6 +341,11 @@ class GameWindow:
 
     def confirm_hand(self):
         name, score = rules.score_hand(self.selected)
+        if self.hand.winner == "you":
+            bonus = self.hand.final_pot // 10
+            score += bonus
+            self.write_log([f"You won the poker hand: +{bonus} bonus points."])
+
         score = int(score * (100 + self.upgrades["point_bonus"]) / 100)
         self.points += score
         self.write_log([f"You play a {name} ({rules.show(self.selected)}): +{score} points."])
@@ -377,8 +427,8 @@ class GameWindow:
         self.status_label.config(
             text=f"Boss {self.boss_level}   |   Poker game {self.game_number}   |   {phase_text}   |   Pot: {hand.pot}")
 
-        self.draw_bar(self.enemy_bar, self.enemy_hp, rules.ENEMY_HP)
-        self.draw_bar(self.player_bar, self.player_hp, rules.PLAYER_HP)
+        self.draw_bar(self.enemy_bar, self.enemy_hp, self.boss_level)
+        self.draw_bar(self.player_bar, self.player_hp, rules.PLAYER_HP + self.upgrades["max_hp"])
         self.enemy_info.config(text=f"Chips: {self.chips['enemy']}    "
                                     f"Points: {self.enemy_points}")
         self.player_info.config(text=f"Chips: {self.chips['you']}    Points: {self.points}")
@@ -386,6 +436,7 @@ class GameWindow:
         self.show_cards()
         self.update_hand_label()
         self.update_buttons()
+        self.update_upgrade_display()
         self.draw_field()
 
     def draw_bar(self, bar, value, maximum):
@@ -399,6 +450,7 @@ class GameWindow:
             colour = "#e53935"  # red
         bar.create_rectangle(0, 0, BAR_W * fraction, BAR_H, fill=colour, width=0)
         bar.create_rectangle(0, 0, BAR_W - 1, BAR_H - 1, outline="black")
+        bar.create_text(BAR_W // 2, BAR_H // 2, text=f"{max(value, 0)}/{maximum}", fill="white", font=("Arial", 9, "bold"))
 
     def show_cards(self):
         for frame in (self.enemy_cards, self.board_frame, self.player_cards):
@@ -466,10 +518,6 @@ class GameWindow:
         set_enabled(self.fight_button, self.phase == "buy")
         for button, unit_type in zip(self.unit_buttons, units.PLAYER_UNITS):
             set_enabled(button, self.phase == "buy" and self.points >= unit_type["cost"])
-
-        # SHOP BUTTONS
-        for button, item in zip(self.shop_buttons, shop.SHOP_ITEMS):
-            set_enabled(button, self.phase == "shop" and self.chips["you"] >= item["cost"])
 
     # ---------- The field ----------
 
