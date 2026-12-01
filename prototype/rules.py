@@ -10,6 +10,7 @@ from itertools import combinations
 
 PLAYER_HP = 300             # tuned in a sim: median ~11 poker games
 ENEMY_HP = 30
+FOLD_CONSOLATION = 10       # points for the player who did NOT fold (placeholder)
 
 # Each hand type gives: (base points, multiplier).
 # Points = (base + value of the scoring cards) x multiplier.
@@ -134,4 +135,12 @@ def best_hand(cards):
 def best_scoring_hand(cards):
     """The pick of 1 to 5 cards worth the most points. The enemy uses this."""
     options = [list(c) for n in range(1, 6) for c in combinations(cards, n)]
-    return max(options, key=lambda hand: score_hand(hand)[1])
+    return max(options, key=pick_order)
+
+
+def pick_order(hand):
+    """Most points first. On a tie (a J and a Q are both worth 10), the higher poker
+    hand wins (the Q), and then the pick with fewer cards."""
+    name, points = score_hand(hand)
+    ranks = sorted((card[0] for card in scoring_cards(hand, name)), reverse=True)
+    return (points, HAND_ORDER.index(name), ranks, -len(hand))

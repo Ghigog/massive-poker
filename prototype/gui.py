@@ -30,6 +30,7 @@ BUTTON_BG = "#3d434c"
 TURN_DELAY = 800    # ms between two units' turns
 FLOAT_TICK = 30     # ms between two steps of a floating number
 FLOAT_STEPS = 22    # steps it rises before disappearing (22 x 30 ms, under TURN_DELAY)
+FIGHT_SPEEDS = [1, 2, 5]  # the speed buttons; both delays above get divided by the speed
 TABLE_GREEN = "#2e7d32"
 EMPTY_SLOT = "#1b5e20"
 BAR_W, BAR_H = 260, 18
@@ -193,6 +194,13 @@ class GameWindow:
         controls = tk.Frame(self.root)
         controls.pack(pady=2)
         tk.Button(controls, text="New game", width=12, command=self.new_game).pack(side="left")
+        # Fight speed: x1, x2 or x5 (radio buttons drawn as toggle buttons)
+        tk.Label(controls, text="   Fight speed:").pack(side="left")
+        self.speed = tk.IntVar(value=1)
+        for speed in FIGHT_SPEEDS:
+            tk.Radiobutton(controls, text=f"x{speed}", value=speed, variable=self.speed,
+                           indicatoron=False, width=4, selectcolor="#6b7480"
+                           ).pack(side="left", padx=1)
 
         log_frame = tk.Frame(self.root)
         log_frame.pack(padx=8, pady=6)
@@ -286,6 +294,7 @@ class GameWindow:
         self.upgrades = {item["key"]: 0 for item in shop.SHOP_ITEMS}
         self.dealer = "enemy"  # swaps before every poker game, so you deal first
         self.fight_token += 1  # stops a fight that was still playing
+        self.fight_count = 0   # who strikes first alternates with every fight
         self.clear_log()
         self.start_poker_game()
 
@@ -327,9 +336,11 @@ class GameWindow:
 
         elif self.hand.folded == "enemy":
             units.fold_penalty(self.enemy_army, log)
-        
+            self.points += rules.FOLD_CONSOLATION
+            log.append(f"The Goblin King folded, so you get +{rules.FOLD_CONSOLATION} points.")
+
         if self.hand.folded is not None:
-            log.append("A fold ended the hand: no points this game.")
+            log.append("A fold ended the hand: no hand scoring this game.")
             self.phase = "buy"
         else:
             log.append("Click your cards and table cards to build a hand, then Confirm.")
@@ -337,6 +348,9 @@ class GameWindow:
 
     def enemy_scores_and_shops(self, log):
         # After a fold nobody scores, but the enemy can still spend points it saved
+        if self.hand.folded == "you":
+            self.enemy_points += rules.FOLD_CONSOLATION
+            log.append(f"You folded, so the Goblin King gets +{rules.FOLD_CONSOLATION} points.")
         if self.hand.folded is None:
             cards = rules.best_scoring_hand(self.hand.hole["enemy"] + self.hand.board)
             name, score = rules.score_hand(cards)
@@ -413,9 +427,13 @@ class GameWindow:
 
     def fight(self):
         """Units take turns one at a time: your 1st, their 1st, your 2nd, their 2nd..."""
-        self.turn_queue = units.turn_order(self.army, self.enemy_army)
+        # The side that strikes first alternates every fight (you start)
+        you_first = self.fight_count % 2 == 0
+        self.fight_count += 1
+        self.turn_queue = units.turn_order(self.army, self.enemy_army, you_first)
         self.phase = "fighting"
-        self.write_log(["--- Fight! ---"])
+        first = "You strike" if you_first else "The Goblin King strikes"
+        self.write_log(["--- Fight! ---", f"{first} first this time."])
         self.refresh()
         self.next_turn(self.fight_token)
 
@@ -428,7 +446,8 @@ class GameWindow:
         unit = self.turn_queue.pop(0)
         acted = self.take_turn(unit)
         # Units that are still charging up don't make you wait
-        self.root.after(TURN_DELAY if acted else 0, lambda: self.next_turn(token))
+        delay = TURN_DELAY // self.speed.get() if acted else 0
+        self.root.after(delay, lambda: self.next_turn(token))
 
     def take_turn(self, unit):
         """One unit's turn. Returns True if something happened worth watching."""
@@ -739,7 +758,8 @@ class GameWindow:
             self.field.delete(tag)
             return
         self.field.move(tag, 0, -2)  # does nothing if the field was redrawn meanwhile
-        self.root.after(FLOAT_TICK, lambda: self.rise(tag, steps_left - 1))
+        tick = FLOAT_TICK // self.speed.get()
+        self.root.after(tick, lambda: self.rise(tag, steps_left - 1))
 
     def draw_player_hero(self, canvas, x, y):
         canvas.create_oval(x + 25, y, x + 65, y + 40, fill="#ffcc80", width=2)        # head

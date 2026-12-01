@@ -121,20 +121,21 @@ def has_kondor(army):
 
 # ---------- Fighting ----------
 
-def turn_order(army, enemy_army):
-    """Units take turns: your 1st, their 1st, your 2nd, their 2nd... When one side runs
-    out, the other side's remaining units go one after another."""
+def turn_order(army, enemy_army, you_first=True):
+    """Units take turns: your 1st, their 1st, your 2nd, their 2nd... (or theirs first).
+    When one side runs out, the other side's remaining units go one after another."""
+    first, second = (army, enemy_army) if you_first else (enemy_army, army)
     order = []
-    for mine, theirs in zip_longest(army, enemy_army):
-        order += [unit for unit in (mine, theirs) if unit is not None]
+    for a, b in zip_longest(first, second):
+        order += [unit for unit in (a, b) if unit is not None]
     return order
 
 
-def fight_round(army, enemy_army, hp, boss_hp, log):
+def fight_round(army, enemy_army, hp, boss_hp, log, you_first=True):
     """A whole fight in alternating turns (used by the sim; the GUI plays the turns
     one by one). Stops as soon as a hero drops. Returns (your hp, boss hp, essence)."""
     essence = 0
-    for unit in turn_order(army, enemy_army):
+    for unit in turn_order(army, enemy_army, you_first):
         if hp <= 0 or boss_hp <= 0:
             break
         if unit in army:

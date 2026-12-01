@@ -92,7 +92,9 @@ def play(strategy, level):
         enemy_points += best_score(theirs + board)
         enemy_points = units.enemy_shopping(enemy_points, enemy, army, [])
         points = strategy(points + best_score(yours + board), army, enemy)
-        hp, boss_hp, _ = units.fight_round(army, enemy, hp, boss_hp, [])
+        # The side that strikes first alternates every fight (you start)
+        hp, boss_hp, _ = units.fight_round(army, enemy, hp, boss_hp, [],
+                                           you_first=game % 2 == 1)
         if boss_hp <= 0:
             return "win", game, hp
         if hp <= 0:

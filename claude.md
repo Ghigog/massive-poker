@@ -7,11 +7,11 @@ A poker-hand incremental card game with a silly, Munchkin-style tone. Small team
 - Heads-up Texas Hold'em against the AI. Each poker game uses a fresh 52-card deck: 2 hole cards each (enemy's hidden), then flop (3), turn (1), river (1) on the table.
 - 4 betting rounds per poker game (pre-flop, flop, turn, river). Fixed limit: blinds 5/10, bets 10 (pre-flop, flop) and 20 (turn, river), max one bet + one raise per round. You start with 800 chips (worst case loss is 120 per game, so at least 6 games); boss 1 has 800, +200 per later boss.
 - Chips and points are separate. Chips are only for betting; the pot goes to the best 7-card poker hand (or to whoever didn't fold).
-- After the betting, the player clicks 1-5 cards (own + table) to build a hand, then confirms to score points. Folding = no points that game. Your best-scoring cards always have a pulsing gold border.
+- After the betting, the player clicks 1-5 cards (own + table) to build a hand, then confirms to score points. Folding = no points that game; the other player gets a small consolation (10 points). Your best-scoring cards always have a pulsing gold border.
 - Points, Balatro-style: only the scoring cards count. (base + card values) x mult. Face cards 10, ace 11, numbers face value. High card = one card, value halved (1-5 pts), so it can't buy anything; a pair is the minimum for a Gnome.
 - Points are spent on troops. Unspent points carry over (no decay).
 - The enemy (the Goblin King) also scores its best hand each game and buys units with the points.
-- Fight: units take turns one at a time, alternating sides (your 1st, the King's 1st, your 2nd...). Two rows: front units hit the front row, then the back row, then the hero; back units hit the back row first and never the hero. A unit's favourite target is hit first (any row) for x2.
+- Fight: units take turns one at a time, alternating sides (your 1st, the King's 1st, your 2nd...). Who strikes first alternates every fight. Two rows: front units hit the front row, then the back row, then the hero; back units hit the back row first and never the hero. A unit's favourite target is hit first (any row) for x2.
 - Beat a boss: enemy HP 0 or enemy out of chips. Then the shop, then the next boss (more HP, more chips, a scarier colour). Lose: your HP 0 or you're out of chips.
 - Essence: rare shop currency (upgrades cost 1-5). Bosses drop 3. Enemy units killed by your units may drop 1 (Goblin 5%, Skelly 10%, Kondor 15%); fold penalties and hero retaliation never drop any.
 - Numbers are placeholders. Boss 1 HP 90 came from a sim with alternating turns (median ~11-14 poker games, target 9-12).
