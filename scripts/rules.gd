@@ -8,6 +8,8 @@ extends RefCounted
 const PLAYER_HP := 300
 const ENEMY_HP := 30
 const FOLD_CONSOLATION := 10  # points for the player who did NOT fold
+const STARTING_POOL := 40     # points to spend on troops before the first hand of each boss
+const POINTS_PER_HAND := 5    # guaranteed points every poker game, even after a fold
 
 # Each hand type gives [base points, multiplier].
 # Points = (base + value of the scoring cards) x multiplier.

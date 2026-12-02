@@ -15,6 +15,7 @@ import tkinter as tk
 import artefacts
 import poker
 import rules
+import sounds
 import units
 import shop
 
@@ -109,6 +110,7 @@ class GameWindow:
         self.unit_spots = {}   # unit -> (x, y) on the field, for the floating numbers
         self.fight_token = 0   # changes on New game, so an unfinished fight stops
         self.float_count = 0
+        self.sounds = sounds.Sounds(root)
         self.pulse()
         self.new_game()
 
@@ -215,6 +217,8 @@ class GameWindow:
         controls = tk.Frame(self.root)
         controls.pack(pady=2)
         tk.Button(controls, text="New game", width=12, command=self.new_game).pack(side="left")
+        self.sound_button = tk.Button(controls, text="Sound: on", width=10, command=self.toggle_sound)
+        self.sound_button.pack(side="left", padx=6)
         # Fight speed: x1, x2 or x5 (radio buttons drawn as toggle buttons)
         tk.Label(controls, text="   Fight speed:").pack(side="left")
         self.speed = tk.IntVar(value=1)
@@ -410,9 +414,15 @@ class GameWindow:
             return
         if card in self.selected:
             self.selected.remove(card)
+            self.sounds.play("card_deselect")
         elif len(self.selected) < 5:
             self.selected.append(card)
+            self.sounds.play("card_select")
         self.refresh()
+
+    def toggle_sound(self):
+        on = self.sounds.toggle()
+        self.sound_button.config(text="Sound: on" if on else "Sound: off")
 
     def confirm_hand(self):
         name, score = rules.score_hand(self.selected)
@@ -424,6 +434,7 @@ class GameWindow:
         score = int(score * (100 + self.upgrades["point_bonus"]) / 100)
         self.points += score
         self.write_log([f"You play a {name} ({rules.show(self.selected)}): +{score} points."])
+        self.sounds.play("hand_" + name.replace(" ", "_"))  # better hands climb higher
         self.phase = "buy"
         self.refresh()
 
@@ -904,6 +915,7 @@ class GameWindow:
                     self.log_box.tag_add(tag, f"1.{match.start()}", f"1.{match.end()}")
         self.log_box.see("1.0")  # scroll to the newest line
         self.log_box.config(state="disabled")
+        self.sounds.play_log(lines)
 
     def clear_log(self):
         self.log_box.config(state="normal")

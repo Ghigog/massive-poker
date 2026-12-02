@@ -36,8 +36,11 @@ const UNIT_LOOKS := {
 	"Bulbous Kondor": ["#9575cd", "K", "triangle"],
 }
 
+signal unit_clicked(unit: Unit)
+
 var game  # the main scene: army, enemy_army, boss_level
 var marked = null  # top-left of the unit whose turn it is (gold ring), or null
+var targets := []  # units an artefact can be used on: outlined, clickable
 var font := ThemeDB.fallback_font
 
 
@@ -81,7 +84,17 @@ func compute_spots() -> Dictionary:
 
 func refresh() -> void:
 	custom_minimum_size.y = field_height()
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not targets.is_empty() 			else Control.CURSOR_ARROW
 	queue_redraw()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var spots := compute_spots()
+		for unit in spots:
+			if Rect2(spots[unit], Vector2.ONE * UNIT_SIZE).has_point(event.position):
+				unit_clicked.emit(unit)
+				return
 
 
 # ---------- Drawing ----------
@@ -108,6 +121,12 @@ func _draw() -> void:
 	var spots := compute_spots()
 	for unit in spots:
 		draw_unit(unit, spots[unit])
+
+	# An artefact is waiting for a target: outline the troops it can be used on
+	for unit in targets:
+		if spots.has(unit):
+			draw_rect(Rect2(spots[unit] - Vector2(5, 5), Vector2.ONE * (UNIT_SIZE + 10)),
+					Color("#18ffff"), false, 2.0)
 
 	if marked != null:
 		draw_rect(Rect2(marked - Vector2(4, 4), Vector2.ONE * (UNIT_SIZE + 8)), Color.GOLD, false, 3.0)

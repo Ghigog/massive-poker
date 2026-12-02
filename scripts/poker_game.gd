@@ -5,13 +5,23 @@ extends RefCounted
 ##
 ## 4 betting rounds ("streets"): pre-flop -> flop (3 cards) -> turn (1) -> river (1)
 
-# Worst case per game: 20 + 20 + 40 + 40 = 120 chips, so 800 lasts at least 6 games.
+# Bets come in sizes (see BET_OPTIONS), so one all-in can decide a lot of chips.
 const STARTING_CHIPS := 800
 const SMALL_BLIND := 5
 const BIG_BLIND := 10
-const SMALL_BET := 10           # bet size pre-flop and on the flop
-const BIG_BET := 20             # bet size on the turn and river
+const SMALL_BET := 10           # minimum bet pre-flop and on the flop
+const BIG_BET := 20             # minimum bet on the turn and river
 const MAX_BETS_PER_STREET := 2  # a bet and one raise (the big blind counts as the first bet)
+
+# The bet buttons. A raise is always at least the minimum bet.
+const BET_OPTIONS := ["min", "half pot", "pot", "all-in"]
+
+# Enemy AI
+const BLUFF_CHANCE := 0.08      # chance to bet big with a weak hand, hoping you fold
+const HERO_CALL_CHANCE := 0.10  # chance to call anyway when the price looks too high
+# Rough chance to win for each hand strength (0 weak .. 3 monster). The enemy calls
+# when this is at least the share of the pot it has to pay ("pot odds").
+const EQUITY := [0.2, 0.45, 0.7, 0.9]
 
 const STREETS := ["pre-flop", "flop", "turn", "river"]
 const NEW_TABLE_CARDS := {"flop": 3, "turn": 1, "river": 1}
@@ -91,6 +101,17 @@ func all_in() -> bool:
 	return chips["you"] == 0 or chips["enemy"] == 0
 
 
+func raise_amount(who: String, option: String) -> int:
+	# Chips added on top of the call for one of the BET_OPTIONS.
+	var call := to_call(who)
+	var pot_after_call := pot + call
+	var sizes := {"min": bet_size(), "half pot": pot_after_call / 2, "pot": pot_after_call,
+		"all-in": chips[who]}
+	var amount: int = max(sizes[option], bet_size())
+	# Never more than you have, or more than the other player could match
+	return min(amount, chips[who] - call, chips[OTHER[who]])
+
+
 # ---------- Betting ----------
 
 func start_street() -> void:
@@ -100,8 +121,8 @@ func start_street() -> void:
 	to_act = OTHER[dealer]  # after the flop, the big blind acts first
 
 
-func act(who: String, action: String, log: Array) -> void:
-	# action is "fold", "check", "call" or "raise".
+func act(who: String, action: String, log: Array, option := "min") -> void:
+	# action is "fold", "check", "call" or "raise" (option: one of BET_OPTIONS).
 	var name := who_name(who)
 	var s := "s" if who == "enemy" else ""
 	if action == "fold":
@@ -118,9 +139,11 @@ func act(who: String, action: String, log: Array) -> void:
 			log.append("%s call%s %d." % [name, s, amount])
 	elif action == "raise":
 		var word := "bet" if to_call(who) == 0 else "raise"
-		put(who, to_call(who) + bet_size())
+		var amount := raise_amount(who, option)
+		put(who, to_call(who) + amount)
 		bets_made += 1
-		log.append("%s %s%s %d." % [name, word, s, bet_size()])
+		var all_in_text := " (all-in!)" if chips[who] == 0 else ""
+		log.append("%s %s%s %d.%s" % [name, word, s, amount, all_in_text])
 	acted[who] = true
 	after_action(who, log)
 
@@ -194,32 +217,55 @@ func finish(log: Array) -> String:
 
 # ---------- Enemy brain ----------
 
-func enemy_choice() -> String:
-	# A simple AI: bet good hands, call okay ones, give up on bad ones.
-	var strength := enemy_hand_strength()  # 0 = weak, 1 = okay, 2 = strong
-	var roll := randf()
-	var can_raise_now := can_raise("enemy")
-	if can_raise_now and (strength == 2 or (strength == 1 and roll < 0.2) or roll < 0.08):
-		return "raise"  # the last part is an occasional bluff
-	if can_check("enemy"):
-		return "check"
-	if strength >= 1 or roll < 0.5:
-		return "call"
-	return "fold"
+func enemy_choice() -> Array:
+	# Returns [action, bet option]. Bets from hand strength, calls when the pot odds
+	# are good enough, and now and then bluffs big to push you into folding.
+	var strength := enemy_hand_strength()  # 0 weak, 1 okay, 2 strong, 3 monster
+	var call := to_call("enemy")
+	if can_raise("enemy"):
+		var roll := randf()
+		if strength == 3:
+			return ["raise", "all-in" if street == 3 else "pot"]
+		if strength == 2 and roll < 0.7:
+			return ["raise", "pot" if roll < 0.3 else "half pot"]
+		if strength == 1 and call == 0 and roll < 0.25:
+			return ["raise", "min"]
+		if randf() < BLUFF_CHANCE:
+			return ["raise", ["half pot", "pot"].pick_random()]  # big enough to scare
+	if call <= 0:
+		return ["check", "min"]
+	var price := call / float(pot + call)  # the share of the final pot it has to pay
+	if EQUITY[strength] >= price or randf() < HERO_CALL_CHANCE:
+		return ["call", "min"]
+	return ["fold", "min"]
 
 
 func enemy_hand_strength() -> int:
+	# 0 weak, 1 okay, 2 strong, 3 monster. Judged from its own 2 cards and the table.
 	var cards: Array = hole["enemy"]
 	if board.is_empty():  # pre-flop: judge the two cards only
+		var pair: bool = cards[0].x == cards[1].x
 		var low: int = min(cards[0].x, cards[1].x)
 		var high: int = max(cards[0].x, cards[1].x)
-		if cards[0].x == cards[1].x or low >= 12:
-			return 2  # a pair, or two big cards
+		if pair and cards[0].x >= 10:
+			return 3
+		if pair or low >= 12:
+			return 2  # a small pair, or two big cards
 		if high >= 11:
 			return 1
 		return 0
-	var hand_name := Rules.hand_type(Rules.best_hand(cards + board))
-	return min(Rules.HAND_ORDER.find(hand_name), 2)  # high card 0, pair 1, two pair+ 2
+	var level := Rules.HAND_ORDER.find(Rules.hand_type(Rules.best_hand(cards + board)))
+	var table_level := Rules.HAND_ORDER.find(Rules.hand_type(board))
+	if level <= table_level:
+		return 0  # its cards add nothing: everyone has the table's hand
+	var strength: int = [0, 1, 2, 2, 3, 3, 3, 3, 3][level]
+	# A scary table: 3+ cards of one suit, and it doesn't hold the flush itself
+	var suits := board.map(func(card): return card.y)
+	for suit in 4:
+		if suits.count(suit) >= 3 and level < Rules.HAND_ORDER.find("flush"):
+			strength = max(strength - 1, 0)
+			break
+	return strength
 
 
 static func who_name(who: String) -> String:

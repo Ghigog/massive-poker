@@ -3,22 +3,40 @@ extends Control
 ## The rules live in rules.gd, the betting in poker_game.gd, units in units.gd.
 ## This script only builds the UI (in code, no scene editing needed) and reacts to clicks.
 ##
-## Each poker game goes through phases:
-##   "betting" -> "build" (pick your scoring cards) -> "buy" (units) -> "fighting"
+## Each boss starts with "deploy" (spend the starting pool before any cards are dealt).
+## Then each poker game goes through phases:
+##   "dealing" -> "betting" -> "build" (pick your scoring cards) -> "buy" (units) -> "fighting"
 ## plus "shop" between bosses and "over" at the end.
+##
+## Cards on screen are CardView nodes (card_view.gd). The game logic changes first, then
+## present() writes the log and animates the cards to match, and only then does the game
+## go on. While that happens `busy` is true and the buttons wait.
+## Sounds (sfx.gd) are played right where things happen on screen.
 
-const CARD_BG := Color.WHITE
-const HIGHLIGHT_BG := Color.GOLD
-const GLOW_COLOURS := [Color("#ff8f00"), Color("#ffa000"), Color("#ffb300"), Color("#ffca28"),
-	Color("#ffd54f"), Color("#ffca28"), Color("#ffb300"), Color("#ffa000")]
-const GLOW_SPEED := 0.24       # seconds between glow colour changes
+# Card animations: slow on purpose, so every step is easy to follow
+const DEAL_TIME := 0.5      # a card flying from the deck to its spot
+const DEAL_GAP := 0.25      # between two cards leaving the deck
+const FLIP_TIME := 0.35     # turning a card over
+const CLEAR_TIME := 0.4     # old cards fading away before the next deal
+const ENEMY_THINK := 0.6    # the Goblin King's pause before each betting action
 const WINDOW_BG := Color("#2b2f36")
-const BUTTON_BG := Color("#3d434c")
 const TABLE_GREEN := Color("#2e7d32")
 const EMPTY_SLOT := Color("#1b5e20")
-const NO_BORDER := Color(0, 0, 0, 0)
-const TURN_DELAY := 0.8        # seconds between two units' turns (divided by the speed)
+const TURN_DELAY := 0.8     # seconds between two units' turns (divided by the speed)
 const FIGHT_SPEEDS := [1, 2, 5]
+const MAX_LOG_LINES := 400
+
+# The sound of a unit's turn: the first pattern found in its log lines. [pattern, sound]
+const TURN_SOUNDS := [
+	["throws an", "throw"], ["lunges across|Chomp!", "bite"],
+	["rolls the wheel down", "wheel_combo"], ["launches the wheel", "wheel"],
+	["hiccups", "miss"], ["hits (you|the Goblin King) for", "hero_hit"],
+	["Super effective!", "hit_super"], [" hits ", "hit"],
+]
+# ...and what came of it, played a moment later
+const OUTCOME_SOUNDS := [
+	["rises from the ashes", "rebirth"], ["drops 1 essence", "essence"], ["has fallen!", "death"],
+]
 
 # ---------- Game state ----------
 var boss_level := 1
@@ -35,52 +53,60 @@ var upgrades := {}
 var dealer := "enemy"
 var fight_token := 0   # changes on New game, so an unfinished fight stops
 var fight_count := 0   # who strikes first alternates with every fight
-var hand: PokerGame
-var phase := "betting"
+var hand: PokerGame    # null during deployment
+var phase := "deploy"
 var selected := []     # the cards you clicked to build your hand
 var best_cards := []   # the cards that make your best hand right now
 var speed := 1
 var turn_queue := []
-var glow_time := 0.0
+var busy := false      # true while cards animate: the buttons wait
+var artefacts := []    # your unused Artefacts
+var pending_artefact = null  # an artefact waiting for you to click a troop
 
 # ---------- UI nodes ----------
+var sfx: Sfx
 var status_label: Label
 var upgrades_label: Label
 var enemy_bar: HpBar
 var player_bar: HpBar
 var enemy_info: Label
 var player_info: Label
-var enemy_slots := []
-var board_slots := []
-var player_slots := []
+var enemy_views := []   # CardView nodes: the enemy's 2 cards
+var board_views := []   # the 5 table cards
+var player_views := []  # your 2 cards
+var deck: Control       # the pile the cards fly out of
 var field: BattleField
+var artefact_row: HBoxContainer
 var hand_label: Label
 var fold_button: Button
 var call_button: Button
-var raise_button: Button
+var bet_buttons := {}   # bet option -> Button
 var confirm_button: Button
+var deal_button: Button
 var fight_button: Button
+var new_game_button: Button
+var sound_button: Button
 var unit_buttons := []
 var log_box: RichTextLabel
+var log_lines := []     # coloured lines, newest first
 var log_styles := []
+var turn_sounds := []   # TURN_SOUNDS and OUTCOME_SOUNDS with compiled patterns
+var outcome_sounds := []
 var overlay: ColorRect
 var popup_box: VBoxContainer
 
 
 func _ready() -> void:
+	sfx = Sfx.new()
+	add_child(sfx)
 	build_layout()
 	build_overlay()
 	setup_log_styles()
+	for pair in TURN_SOUNDS:
+		turn_sounds.append([RegEx.create_from_string(pair[0]), pair[1]])
+	for pair in OUTCOME_SOUNDS:
+		outcome_sounds.append([RegEx.create_from_string(pair[0]), pair[1]])
 	new_game()
-
-
-func _process(delta: float) -> void:
-	# The best cards' borders slowly "breathe" through the gold colours
-	glow_time += delta
-	var colour: Color = GLOW_COLOURS[int(glow_time / GLOW_SPEED) % GLOW_COLOURS.size()]
-	for slot in enemy_slots + board_slots + player_slots:
-		if slot["glow"]:
-			slot["style"].border_color = colour
 
 
 # ---------- Layout (built once) ----------
@@ -113,9 +139,9 @@ func build_layout() -> void:
 	enemy_info = make_label(enemy_row, 14)
 	enemy_info.custom_minimum_size.x = 220
 	for i in 2:
-		enemy_slots.append(make_slot(enemy_row))
+		enemy_views.append(make_slot(enemy_row))
 
-	# The table: 5 shared cards on green felt
+	# The table: the deck and 5 shared cards on green felt
 	var table := PanelContainer.new()
 	table.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var felt := StyleBoxFlat.new()
@@ -125,14 +151,30 @@ func build_layout() -> void:
 	table.add_theme_stylebox_override("panel", felt)
 	page.add_child(table)
 	var board_row := HBoxContainer.new()
+	board_row.add_theme_constant_override("separation", 8)
 	table.add_child(board_row)
+	deck = make_deck(board_row)
+	var gap := Control.new()
+	gap.custom_minimum_size.x = 24
+	board_row.add_child(gap)
 	for i in 5:
-		board_slots.append(make_slot(board_row))
+		board_views.append(make_slot(board_row))
 
 	# The field of play
 	field = BattleField.new()
 	field.game = self
+	field.unit_clicked.connect(click_unit)
 	page.add_child(field)
+
+	# Under the field: your artefacts (left) and the gamble pile (right, not built yet)
+	var extras := HBoxContainer.new()
+	page.add_child(extras)
+	artefact_row = HBoxContainer.new()
+	artefact_row.add_theme_constant_override("separation", 6)
+	artefact_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	extras.add_child(artefact_row)
+	extras.add_child(make_gamble_pile())
+
 	var enemy_help := PackedStringArray()
 	for t in Units.ENEMY_UNITS:
 		enemy_help.append("%s (%d): %s" % [t["name"], t["cost"], Units.SPECIALS[t["name"]]])
@@ -149,15 +191,19 @@ func build_layout() -> void:
 	player_info = make_label(player_row, 14)
 	player_info.custom_minimum_size.x = 340
 	for i in 2:
-		player_slots.append(make_slot(player_row))
+		player_views.append(make_slot(player_row))
 
 	hand_label = make_label(page, 17, true)
 
 	var actions := make_row(page)
 	fold_button = make_button(actions, "Fold", func(): player_bet("fold"))
 	call_button = make_button(actions, "Check", func(): player_bet("call"))
-	raise_button = make_button(actions, "Bet", func(): player_bet("raise"))
+	for option in PokerGame.BET_OPTIONS:  # min, half pot, pot, all-in
+		var button := make_button(actions, "", func(): player_bet("raise", option))
+		button.custom_minimum_size = Vector2(96, 44)
+		bet_buttons[option] = button
 	confirm_button = make_button(actions, "Confirm hand", confirm_hand)
+	deal_button = make_button(actions, "Deal cards", start_poker_game)
 	fight_button = make_button(actions, "Fight!", fight)
 
 	var unit_row := make_row(page)
@@ -170,7 +216,8 @@ func build_layout() -> void:
 		unit_buttons.append(button)
 
 	var controls := make_row(page)
-	make_button(controls, "New game", new_game)
+	new_game_button = make_button(controls, "New game", new_game)
+	sound_button = make_button(controls, "Sound: on", toggle_sound)
 	make_label(controls, 14, false, "   Fight speed:")
 	var group := ButtonGroup.new()
 	for s in FIGHT_SPEEDS:
@@ -182,10 +229,9 @@ func build_layout() -> void:
 
 	log_box = RichTextLabel.new()
 	log_box.bbcode_enabled = true
-	log_box.scroll_following = true
 	log_box.selection_enabled = true
 	log_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	log_box.custom_minimum_size = Vector2(0, 150)
+	log_box.custom_minimum_size = Vector2(0, 120)
 	var mono := SystemFont.new()
 	mono.font_names = PackedStringArray(["Consolas", "Courier New", "monospace"])
 	var mono_bold := SystemFont.new()
@@ -235,22 +281,52 @@ func make_button(parent: Control, text: String, on_press: Callable) -> Button:
 	return button
 
 
-func make_slot(parent: Control) -> Dictionary:
-	# One card. The 9 cards are made once and only updated afterwards.
-	var button := Button.new()
-	button.custom_minimum_size = Vector2(58, 78)
-	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", 22)
+func make_slot(parent: Control) -> CardView:
+	# An empty spot (dark green) with a card on top of it that can come and go.
+	var spot := Panel.new()
+	spot.custom_minimum_size = CardView.CARD_SIZE
 	var style := StyleBoxFlat.new()
-	style.set_border_width_all(4)
+	style.bg_color = EMPTY_SLOT
+	style.set_corner_radius_all(7)
+	spot.add_theme_stylebox_override("panel", style)
+	parent.add_child(spot)
+	var view := CardView.new()
+	spot.add_child(view)
+	view.clicked.connect(click_card)
+	return view
+
+
+func make_deck(parent: Control) -> Control:
+	# A small pile of face-down cards on the table. New cards fly out of it.
+	var pile := Control.new()
+	pile.custom_minimum_size = CardView.CARD_SIZE + Vector2(6, 6)
+	for i in 3:
+		var back := CardView.new()
+		back.position = Vector2(i * 3, i * 3)
+		back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		back.show()
+		pile.add_child(back)
+	parent.add_child(pile)
+	return pile
+
+
+func make_gamble_pile() -> Control:
+	# "Look for Trouble": only a placeholder for now. Later a comeback deck of good and
+	# bad cards.
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#3a2f45")
 	style.set_corner_radius_all(6)
-	style.border_color = NO_BORDER
-	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
-		button.add_theme_stylebox_override(state, style)
-	parent.add_child(button)
-	var slot := {"button": button, "style": style, "card": null, "clickable": false, "glow": false}
-	button.pressed.connect(func(): click_slot(slot))
-	return slot
+	style.set_content_margin_all(6)
+	panel.add_theme_stylebox_override("panel", style)
+	var row := HBoxContainer.new()
+	panel.add_child(row)
+	var card := make_label(row, 20, true, "?")
+	card.custom_minimum_size = Vector2(30, 40)
+	card.add_theme_color_override("font_color", Color("#b39ddb"))
+	var text := make_label(row, 12, false, "Look for Trouble\n(gamble pile, coming soon)")
+	text.add_theme_color_override("font_color", Color("#b39ddb"))
+	return panel
 
 
 func build_overlay() -> void:
@@ -290,6 +366,10 @@ func close_popup() -> void:
 	overlay.hide()
 
 
+func toggle_sound() -> void:
+	sound_button.text = "Sound: on" if sfx.toggle() else "Sound: off"
+
+
 # ---------- Shop ----------
 
 func show_shop() -> void:
@@ -306,7 +386,10 @@ func show_shop() -> void:
 
 func buy_upgrade(item: Dictionary) -> void:
 	var log := []
+	var before := essence
 	essence = Shop.buy_upgrade(item, essence, upgrades, log)
+	if essence < before:
+		sfx.play("shop_buy")
 	write_log(log)
 	show_shop()  # rebuild, so the buttons match the essence left
 
@@ -337,46 +420,108 @@ func new_game() -> void:
 	dealer = "enemy"  # swaps before every poker game, so you deal first
 	fight_token += 1  # stops a fight that was still playing
 	fight_count = 0
+	artefacts = []
 	field.marked = null
-	log_box.clear()
-	start_poker_game()
+	log_lines.clear()
+	start_deployment()
+
+
+func start_deployment() -> void:
+	# Before the first hand of each boss: a pool of points and the troop shop.
+	busy = true
+	phase = "deploy"
+	selected = []
+	pending_artefact = null
+	refresh()
+	await clear_cards()
+	hand = null
+	points += Rules.STARTING_POOL
+	artefacts += Artefact.new_artefacts()
+	sfx.play("boss_appear")
+	var names := PackedStringArray(artefacts.map(func(a): return a.name))
+	write_log(["--- Deployment: boss %d ---" % boss_level,
+		"You get +%d points to recruit troops before the cards are dealt." % Rules.STARTING_POOL,
+		"Your artefacts: " + ", ".join(names),
+		"Buy troops, then press Deal cards."])
+	busy = false
+	refresh()
 
 
 func start_poker_game() -> void:
+	busy = true
 	game_number += 1
 	dealer = PokerGame.OTHER[dealer]
 	selected = []
+	pending_artefact = null
+	phase = "dealing"
+	refresh()
+	await clear_cards()
 	var log := ["--- Poker game %d ---" % game_number]
 	hand = PokerGame.new(chips, dealer, log)
 	phase = "betting"
-	enemy_turns(log)
-	write_log(log)
+	await present(log)
+	await enemy_turns()
+	busy = false
 	refresh()
 
 
-func player_bet(action: String) -> void:
+func player_bet(action: String, option := "min") -> void:
+	busy = true
 	var log := []
-	hand.act("you", action, log)
-	enemy_turns(log)
-	write_log(log)
+	var to_call := hand.to_call("you")
+	hand.act("you", action, log, option)
+	play_bet_sound("you", action, to_call)
+	await present(log)
+	await enemy_turns()
+	busy = false
 	refresh()
 
 
-func enemy_turns(log: Array) -> void:
-	# Let the enemy act until it's your turn or the betting is over.
+func enemy_turns() -> void:
+	# The enemy acts, with a short pause each time, until it's your turn or betting ends.
 	while not hand.betting_done:
 		var who := hand.to_act
+		var log := []
 		if chips[who] == 0:
 			hand.act(who, "call", log)  # all-in: nothing left to decide
 		elif who == "enemy":
-			hand.act("enemy", hand.enemy_choice(), log)
+			await wait(ENEMY_THINK)
+			var choice := hand.enemy_choice()
+			var to_call := hand.to_call("enemy")
+			hand.act("enemy", choice[0], log, choice[1])
+			play_bet_sound("enemy", choice[0], to_call)
 		else:
 			return  # your turn: wait for a button click
-	after_betting(log)
+		await present(log)
+	var results := []
+	var enemy_units := enemy_army.size()
+	after_betting(results)
+	await present(results)  # at a showdown, the enemy's cards turn over
+	if hand.winner == "you":
+		sfx.play("pot_win")
+	elif hand.winner == "enemy":
+		sfx.play("pot_lose")
+	if enemy_army.size() > enemy_units:
+		sfx.play("enemy_recruit", 0.7)
+
+
+func play_bet_sound(who: String, action: String, to_call: int) -> void:
+	# to_call: what the player had to pay before acting (0 means a call was a check)
+	if action == "fold":
+		sfx.play("fold")
+	elif chips[who] == 0:
+		sfx.play("chips_big")  # all-in
+	elif action == "raise" or to_call > 0:
+		sfx.play("chips")
+	else:
+		sfx.play("check")
 
 
 func after_betting(log: Array) -> void:
 	hand.finish(log)
+	if Rules.POINTS_PER_HAND:
+		points += Rules.POINTS_PER_HAND
+		log.append("Your troops forage between hands: +%d points." % Rules.POINTS_PER_HAND)
 	enemy_scores_and_shops(log)
 	if hand.folded == "you":
 		Units.fold_penalty(army, log)
@@ -411,9 +556,9 @@ func enemy_scores_and_shops(log: Array) -> void:
 	enemy_points = Units.enemy_shopping(enemy_points, enemy_army, army, log)
 
 
-func click_slot(slot: Dictionary) -> void:
-	if slot["card"] != null and slot["clickable"]:
-		toggle_card(slot["card"])
+func click_card(view: CardView) -> void:
+	if view.clickable:
+		toggle_card(view.card)
 
 
 func toggle_card(card: Vector2i) -> void:
@@ -421,8 +566,10 @@ func toggle_card(card: Vector2i) -> void:
 		return
 	if card in selected:
 		selected.erase(card)
+		sfx.play("card_deselect")
 	elif selected.size() < 5:
 		selected.append(card)
+		sfx.play("card_select")
 	refresh()
 
 
@@ -436,6 +583,7 @@ func confirm_hand() -> void:
 	score = int(score * (100 + upgrades["point_bonus"]) / 100.0)
 	points += score
 	write_log(["You play a %s (%s): +%d points." % [scored[0], Rules.cards_text(selected), score]])
+	sfx.play("hand_" + scored[0].replace(" ", "_"))  # better hands climb higher
 	phase = "buy"
 	refresh()
 
@@ -461,7 +609,10 @@ func ask_row(unit_type: Dictionary) -> void:
 
 func buy_in_row(unit_type: Dictionary, row: String) -> void:
 	var log := []
+	var before := points
 	points = Units.buy_unit(upgraded(unit_type), army, points, log, "You", row)
+	if points < before:
+		sfx.play("recruit")
 	write_log(log)
 	refresh()
 
@@ -477,16 +628,69 @@ func upgraded(unit_type: Dictionary) -> Dictionary:
 	return boosted
 
 
+# ---------- Artefacts ----------
+
+func choose_artefact(artefact: Artefact) -> void:
+	# Click an artefact, then a troop. Clicking the artefact again cancels.
+	if pending_artefact == artefact:
+		pending_artefact = null
+	else:
+		pending_artefact = artefact
+		write_log(["%s: %s Click the troop (or the artefact again to cancel)." % [artefact.name,
+				artefact.description]])
+	refresh()
+
+
+func click_unit(unit: Unit) -> void:
+	if pending_artefact == null or not unit in army or not phase in ["deploy", "buy"]:
+		return
+	var log := []
+	if pending_artefact.play(unit, army, log):
+		artefacts.erase(pending_artefact)  # used up: it vanishes
+		pending_artefact = null
+		sfx.play("artefact")
+	write_log(log)
+	refresh()
+
+
+func update_artefacts() -> void:
+	# The row of artefact cards under the field (rebuilt on every refresh: it's tiny).
+	for child in artefact_row.get_children():
+		artefact_row.remove_child(child)
+		child.queue_free()
+	make_label(artefact_row, 14, true, "Artefacts:")
+	if artefacts.is_empty():
+		make_label(artefact_row, 13, false, "none")
+	var usable := phase in ["deploy", "buy"] and not busy
+	for artefact in artefacts:
+		var button := make_button(artefact_row, "%s\n%s" % [artefact.name, artefact.target],
+				func(): choose_artefact(artefact))
+		button.custom_minimum_size = Vector2(140, 40)
+		button.disabled = not usable
+		if artefact == pending_artefact:
+			button.modulate = Color(1.4, 1.2, 0.5)  # glows while waiting for a target
+	var targets := []
+	if pending_artefact != null:
+		targets = army.filter(func(unit): return pending_artefact.can_target(unit))
+	field.targets = targets
+
+
+# ---------- Fighting ----------
+
 func fight() -> void:
 	# Units take turns one at a time: your 1st, their 1st, your 2nd, their 2nd...
 	var you_first := fight_count % 2 == 0  # who strikes first alternates every fight
 	fight_count += 1
 	turn_queue = Units.turn_order(army, enemy_army, you_first)
 	phase = "fighting"
+	pending_artefact = null
 	var first := "You strike" if you_first else "The Goblin King strikes"
 	write_log(["--- Fight! ---", "%s first this time." % first])
+	sfx.play("fight_start")
 	refresh()
-	play_turns(fight_token)
+	var token := fight_token  # New game during the pause below cancels this fight
+	await wait(0.6)
+	play_turns(token)
 
 
 func play_turns(token: int) -> void:
@@ -529,6 +733,7 @@ func take_turn(unit: Unit) -> bool:
 		return false
 
 	write_log(log)
+	play_turn_sounds(log)
 	field.marked = spots[unit]
 	for other in old_hp:
 		if other.hp < old_hp[other]:
@@ -540,18 +745,33 @@ func take_turn(unit: Unit) -> bool:
 	return true
 
 
+func play_turn_sounds(log: Array) -> void:
+	# At most two sounds per turn: the action (hit, wheel, throw...), then what came of it.
+	var text := "\n".join(PackedStringArray(log))
+	for pair in turn_sounds:
+		if pair[0].search(text):
+			sfx.play(pair[1])
+			break
+	for pair in outcome_sounds:
+		if pair[0].search(text):
+			sfx.play(pair[1], 0.3 / speed)
+			break
+
+
 func end_fight() -> void:
 	field.marked = null
+	# Out of chips ends the run even if the boss fell in the same fight:
+	# you couldn't post the blinds against the next boss
+	if chips["you"] == 0:
+		finish(["You're out of chips. Game over!"])
 	# The boss is beaten at 0 HP, or when it has no chips left to bet
-	if enemy_hp <= 0 or chips["enemy"] == 0:
+	elif enemy_hp <= 0 or chips["enemy"] == 0:
 		var log := []
 		if enemy_hp > 0:
 			log.append("The Goblin King is out of chips!")
 		boss_defeated(log)
 	elif player_hp <= 0:
 		finish(["You have been defeated. Game over!"])
-	elif chips["you"] == 0:
-		finish(["You're out of chips. Game over!"])
 	else:
 		start_poker_game()
 
@@ -563,6 +783,8 @@ func boss_defeated(log: Array) -> void:
 	log.append("You loot %d essence." % Shop.BOSS_ESSENCE)
 	log.append("Visit the shop to buy questionable upgrades.")
 	write_log(log)
+	sfx.play("boss_defeated")
+	sfx.play("essence", 1.2)
 	show_shop()
 
 
@@ -575,33 +797,36 @@ func start_next_boss() -> void:
 	enemy_hp = Shop.boss_hp(boss_level)
 	chips["enemy"] = Shop.boss_chips(boss_level)  # each boss brings more chips
 	write_log(["Boss %d appears with %d chips!" % [boss_level, chips["enemy"]]])
-	start_poker_game()
+	start_deployment()
 
 
 func finish(log: Array) -> void:
 	phase = "over"
 	write_log(log)
+	sfx.play("game_over")
 	refresh()
 
 
 # ---------- Drawing ----------
 
 func refresh() -> void:
-	var phase_text: String = {"betting": hand.street_name().capitalize(), "build": "Build your hand",
-		"buy": "Buy units, then Fight!", "fighting": "Fight!", "shop": "Visit the Shop",
-		"over": "Game over"}[phase]
+	var phase_text: String = {"deploy": "Deploy your troops, then Deal cards",
+		"dealing": "Dealing...", "betting": hand.street_name().capitalize() if hand else "",
+		"build": "Build your hand", "buy": "Buy units, then Fight!", "fighting": "Fight!",
+		"shop": "Visit the Shop", "over": "Game over"}[phase]
 	status_label.text = "Boss %d   |   Poker game %d   |   %s   |   Pot: %d" % [boss_level,
-			game_number, phase_text, hand.pot]
+			game_number, phase_text, hand.pot if hand else 0]
 
 	enemy_bar.set_hp(enemy_hp, Shop.boss_hp(boss_level))
 	player_bar.set_hp(player_hp, Rules.PLAYER_HP + upgrades["max_hp"])
 	enemy_info.text = "Chips: %d    Points: %d" % [chips["enemy"], enemy_points]
 	player_info.text = "Chips: %d    Points: %d    Essence: %d" % [chips["you"], points, essence]
 
-	show_cards()
+	update_card_flags()
 	update_hand_label()
 	update_buttons()
 	update_upgrade_display()
+	update_artefacts()
 	field.refresh()
 
 
@@ -613,81 +838,138 @@ func update_upgrade_display() -> void:
 	upgrades_label.text = "Upgrades: " + (" | ".join(active) if not active.is_empty() else "none")
 
 
-func show_cards() -> void:
-	# Your best pick of cards (most points) gets the glowing border
-	best_cards = Rules.best_scoring_hand(hand.hole["you"] + hand.board)
-	# Enemy cards stay hidden unless there was a showdown
-	var reveal := hand.betting_done and hand.folded == null
+# ---------- Cards on screen ----------
+
+func wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func all_views() -> Array:
+	return enemy_views + board_views + player_views
+
+
+func deck_spot() -> Vector2:
+	return deck.global_position + Vector2(3, 3)
+
+
+func shown_cards() -> Array:
+	# Your cards and the table cards that are face up on screen right now
+	# (the game may already know the next card while it's still flying in).
+	var cards := []
+	for view in player_views + board_views:
+		if view.card != null and view.face_up:
+			cards.append(view.card)
+	return cards
+
+
+func present(log: Array) -> void:
+	# Shows what just happened: the log lines first, then the cards catch up.
+	write_log(log)
+	log.clear()
+	refresh()
+	await animate_cards()
+
+
+func wanted_cards() -> Array:
+	# What each spot should show now: [view, card, face up], in dealing order.
+	var reveal := hand.betting_done and hand.folded == null  # showdown
+	var wanted := []
 	for i in 2:
-		set_card(enemy_slots[i], hand.hole["enemy"][i], reveal, false)
-	# Table slots that haven't been dealt yet are shown empty
+		wanted.append([player_views[i], hand.hole["you"][i], true])
+		wanted.append([enemy_views[i], hand.hole["enemy"][i], reveal])
 	for i in 5:
-		set_card(board_slots[i], hand.board[i] if i < hand.board.size() else null)
-	for i in 2:
-		set_card(player_slots[i], hand.hole["you"][i])
+		wanted.append([board_views[i], hand.board[i] if i < hand.board.size() else null, true])
+	return wanted
 
 
-func set_card(slot: Dictionary, card, face_up := true, clickable := true) -> void:
-	var text := ""
-	var colour := Color.BLACK
-	var bg := EMPTY_SLOT
-	if card != null and face_up:
-		text = Rules.card_name(card)
-		colour = Color("#d32f2f") if Rules.is_red(card) else Color.BLACK
-		bg = HIGHLIGHT_BG if card in selected else CARD_BG
-	elif card != null:
-		text = "?"
-		colour = Color.GRAY
-		bg = CARD_BG
-	slot["card"] = card
-	slot["clickable"] = clickable
-	var button: Button = slot["button"]
-	button.text = text
-	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color",
-			"font_focus_color"]:
-		button.add_theme_color_override(state, colour)
-	var style: StyleBoxFlat = slot["style"]
-	style.bg_color = bg
+func animate_cards() -> void:
+	# Makes the screen match the game, one step at a time: new cards fly in from the
+	# deck face down, one after another, then the ones you may see turn over.
+	var arriving := []
+	for want in wanted_cards():
+		var view: CardView = want[0]
+		if want[1] != null and view.card == null:
+			view.card = want[1]
+			arriving.append(view)
+	for view in arriving:
+		view.fly_in(deck_spot(), DEAL_TIME)
+		sfx.play("card_deal")
+		await wait(DEAL_GAP)
+	if not arriving.is_empty():
+		await wait(DEAL_TIME - DEAL_GAP)  # the last card lands
+	for want in wanted_cards():
+		var view: CardView = want[0]
+		if view.card != null and view.face_up != want[2]:
+			sfx.play("card_flip")
+			await view.flip(want[2], FLIP_TIME)
+	update_card_flags()
+	update_hand_label()
 
-	var glowing: bool = card != null and face_up and card in best_cards
-	if not glowing:
-		style.border_color = NO_BORDER
-	elif not slot["glow"]:
-		style.border_color = GLOW_COLOURS[0]  # _process keeps it pulsing
-	slot["glow"] = glowing
+
+func clear_cards() -> void:
+	# The last poker game's cards fade away before the next deal.
+	var any := false
+	for view in all_views():
+		if view.card != null:
+			view.clear_away(CLEAR_TIME)
+			any = true
+	if any:
+		await wait(CLEAR_TIME + 0.1)
+
+
+func update_card_flags() -> void:
+	# Selection, glow and clicking follow the game (the cards themselves don't move here).
+	best_cards = Rules.best_scoring_hand(shown_cards()) if not shown_cards().is_empty() else []
+	var can_pick := phase == "build" and not busy
+	for view in all_views():
+		var mine: bool = not view in enemy_views
+		var has_card: bool = view.card != null and view.face_up
+		view.set_selected(has_card and view.card in selected)
+		view.glow = has_card and mine and view.card in best_cards
+		view.set_clickable(can_pick and mine and has_card)
+		view.queue_redraw()
 
 
 func update_hand_label() -> void:
 	var text := ""
-	if phase == "build":
+	if pending_artefact != null:
+		text = "%s: click one of your back-row troops" % pending_artefact.name
+	elif phase == "deploy":
+		text = "Spend your starting points on troops, then Deal cards"
+	elif phase == "build":
 		if selected.is_empty():
 			text = "Click 1 to 5 cards to build your hand"
 		else:
 			var scored := Rules.score_hand(selected)
 			text = "%s: +%d points" % [scored[0].capitalize(), scored[1]]
 	elif phase == "betting":
-		var cards: Array = hand.hole["you"] + hand.board
-		var best := Rules.best_hand(cards) if cards.size() >= 5 else cards
-		text = "Best hand so far: %s" % Rules.hand_type(best)
+		var cards := shown_cards()
+		if not cards.is_empty():
+			var best := Rules.best_hand(cards) if cards.size() >= 5 else cards
+			text = "Best hand so far: %s" % Rules.hand_type(best)
 	hand_label.text = text
 
 
 func update_buttons() -> void:
-	var your_turn := phase == "betting" and hand.to_act == "you"
-	if hand.can_check("you"):
-		call_button.text = "Check"
-		raise_button.text = "Bet %d" % hand.bet_size()
-	else:
-		call_button.text = "Call %d" % hand.to_call("you")
-		raise_button.text = "Raise %d" % hand.bet_size()
+	var your_turn := phase == "betting" and hand != null and hand.to_act == "you" and not busy
+	var can_raise := your_turn and hand.can_raise("you")
+	var can_check := hand == null or hand.can_check("you")
+	call_button.text = "Check" if can_check else "Call %d" % hand.to_call("you")
+	var word := "Bet" if can_check else "Raise"
+	for option in bet_buttons:
+		var amount := " %d" % hand.raise_amount("you", option) if can_raise else ""
+		bet_buttons[option].text = "%s\n%s%s" % [option.capitalize(), word, amount]
+		bet_buttons[option].disabled = not can_raise
 	fold_button.disabled = not your_turn
 	call_button.disabled = not your_turn
-	raise_button.disabled = not (your_turn and hand.can_raise("you"))
-	confirm_button.disabled = not (phase == "build" and not selected.is_empty())
-	fight_button.disabled = phase != "buy"
+	confirm_button.disabled = busy or not (phase == "build" and not selected.is_empty())
+	deal_button.disabled = busy or phase != "deploy"
+	fight_button.disabled = busy or phase != "buy"
+	new_game_button.disabled = busy
+	var shopping := phase in ["buy", "deploy"] and not busy
 	for i in unit_buttons.size():
 		var cost: int = Units.PLAYER_UNITS[i]["cost"]
-		unit_buttons[i].disabled = not (phase == "buy" and points >= cost)
+		unit_buttons[i].disabled = not (shopping and points >= cost)
 
 
 # ---------- Message log ----------
@@ -712,7 +994,7 @@ func setup_log_styles() -> void:
 		["\\(rolled [^)]*\\)", "#f2cc60", false, ""],
 		["Super effective!|rises from the ashes|has fallen!|hiccups|launches the wheel!|" +
 			"rolls the wheel down the Kondor's back!|did not survive|" +
-			"lunges across the battlefield|Chomp!", "#ffa657", true, ""],
+			"lunges across the battlefield|Chomp!|Forward March!", "#ffa657", true, ""],
 		["You win!|Game over!", "#000000", true, "#ffd700"],
 		["\\d+ essence", "#18ffff", true, ""],
 		["\\bshop\\b", "#e3b341", true, ""],
@@ -724,8 +1006,14 @@ func setup_log_styles() -> void:
 
 
 func write_log(lines: Array) -> void:
+	# Newest line at the top: every line goes above the previous ones.
+	if lines.is_empty():
+		return
 	for line in lines:
-		log_box.append_text(colour_line(line) + "\n")
+		log_lines.push_front(colour_line(line))
+	log_lines.resize(min(log_lines.size(), MAX_LOG_LINES))
+	log_box.text = "\n".join(PackedStringArray(log_lines))
+	log_box.scroll_to_line(0)
 
 
 func colour_line(line: String) -> String:
