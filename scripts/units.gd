@@ -22,7 +22,7 @@ const WHEEL_COMBO := 3        # the wheel rolled down a Kondor's back hits 3x ha
 # rows: where the unit may stand. The first one is the default.
 # key: the name used by shop upgrades (e.g. "archer_attack")
 const PLAYER_UNITS := [
-	{"name": "Gnome", "key": "gnome", "cost": 30, "attack": 3, "hp": 12, "cooldown": 1,
+	{"name": "Gnome", "key": "gnome", "cost": 25, "attack": 3, "hp": 12, "cooldown": 1,
 		"rows": ["front"], "prefers": "Inebriated Goblin"},
 	{"name": "Elven Archer", "key": "archer", "cost": 70, "attack": 9, "hp": 12, "cooldown": 2,
 		"rows": ["back"], "prefers": "Bulbous Kondor"},
@@ -37,16 +37,6 @@ const SKELLY := {"name": "Mr Skelly", "cost": 60, "attack": 3, "hp": 14, "cooldo
 const KONDOR := {"name": "Bulbous Kondor", "cost": 100, "attack": 0, "hp": 50, "cooldown": 2,
 	"rows": ["front"], "ability": "support", "bite": 18, "bite_cooldown": 4, "essence": 15}
 const ENEMY_UNITS := [GOBLIN, SKELLY, KONDOR]
-
-# One-line descriptions for the buy buttons
-const SPECIALS := {
-	"Gnome": "front | x2 vs Goblins",
-	"Elven Archer": "back | x2 vs Kondor",
-	"Phoenix": "front or back | 30% rebirth, x2 vs Skelly",
-	"Inebriated Goblin": "front | 10% miss",
-	"Mr Skelly": "back | wheel hits your whole front row",
-	"Bulbous Kondor": "front | throws Goblins at you, rolls the wheel into your back row, bites 18 every 4 rnd",
-}
 
 # What each row means for a unit that can choose (shown in the placement popup)
 const ROW_HELP := {
@@ -88,24 +78,6 @@ static func turn_order(army: Array, enemy_army: Array, you_first := true) -> Arr
 		if i < second.size():
 			order.append(second[i])
 	return order
-
-
-static func fight_round(army: Array, enemy_army: Array, hp: int, boss_hp: int, log: Array,
-		you_first := true) -> Array:
-	# A whole fight at once (for a sim; the game plays the turns one by one).
-	# Returns [your hp, boss hp, essence].
-	var essence := 0
-	for unit in turn_order(army, enemy_army, you_first):
-		if hp <= 0 or boss_hp <= 0:
-			break
-		if unit in army:
-			var result := unit_turn(unit, army, enemy_army, boss_hp, "the Goblin King", log)
-			boss_hp = result[0]
-			essence += result[1]
-		elif unit in enemy_army:
-			hp = unit_turn(unit, enemy_army, army, hp, "you", log)[0]
-		# else: it died (or got thrown) before its turn
-	return [hp, boss_hp, essence]
 
 
 static func unit_turn(unit: Unit, attackers: Array, defenders: Array, hero_hp: int,

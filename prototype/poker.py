@@ -12,14 +12,26 @@ import random
 import rules
 
 # ---------- Chip settings ----------
-# Worst case per game: 2 bets on each street = 20 + 20 + 40 + 40 = 120 chips.
-# 800 / 120 = 6.7, so even losing every game at the maximum lasts 6 games.
+# Bets come in sizes (see BET_OPTIONS), so one all-in can now decide a lot of chips.
 STARTING_CHIPS = 800
 SMALL_BLIND = 5
 BIG_BLIND = 10
-SMALL_BET = 10            # bet size pre-flop and on the flop
-BIG_BET = 20              # bet size on the turn and river
+SMALL_BET = 10            # minimum bet pre-flop and on the flop
+BIG_BET = 20              # minimum bet on the turn and river
 MAX_BETS_PER_STREET = 2   # a bet and one raise (the big blind counts as the first bet)
+
+# The bet buttons. A raise is always at least the minimum bet.
+BET_OPTIONS = ["min", "half pot", "pot", "all-in"]
+
+# ---------- Enemy AI settings ----------
+BLUFF_CHANCE = 0.08       # chance to bet big with a weak hand, hoping you fold
+HERO_CALL_CHANCE = 0.10   # chance to call anyway when the price looks too high
+# Rough chance to win for each hand strength (0 weak .. 3 monster). The enemy calls
+# when this is at least the share of the pot it has to pay ("pot odds").
+EQUITY = [0.2, 0.45, 0.7, 0.9]
+# A hurt boss hates folding when it's rich in chips (every fold feeds your troops), and
+# guards its chips when it's poor. Up to this much is added to (or taken from) its EQUITY.
+STUBBORN = 0.3
 
 STREETS = ["pre-flop", "flop", "turn", "river"]
 NEW_TABLE_CARDS = {"flop": 3, "turn": 1, "river": 1}
@@ -40,6 +52,7 @@ class PokerGame:
         self.betting_done = False
         self.winner = None
         self.final_pot = 0
+        self.enemy_hp_share = 1.0  # boss HP left, 0 to 1: the window sets it each game
         self.start_street()
         # Blinds: forced bets so there is something to play for
         self.put(dealer, SMALL_BLIND)
@@ -81,6 +94,16 @@ class PokerGame:
     def all_in(self):
         return self.chips["you"] == 0 or self.chips["enemy"] == 0
 
+    def raise_amount(self, who, option):
+        """Chips added on top of the call for one of the BET_OPTIONS."""
+        call = self.to_call(who)
+        pot_after_call = self.pot + call
+        sizes = {"min": self.bet_size(), "half pot": pot_after_call // 2,
+                 "pot": pot_after_call, "all-in": self.chips[who]}
+        amount = max(sizes[option], self.bet_size())
+        # Never more than you have, or more than the other player could match
+        return min(amount, self.chips[who] - call, self.chips[OTHER[who]])
+
     # ---------- Betting ----------
 
     def start_street(self):
@@ -89,8 +112,8 @@ class PokerGame:
         self.acted = set()
         self.to_act = OTHER[self.dealer]  # after the flop, the big blind acts first
 
-    def act(self, who, action, log):
-        """action is "fold", "check", "call" or "raise"."""
+    def act(self, who, action, log, option="min"):
+        """action is "fold", "check", "call" or "raise" (option: one of BET_OPTIONS)."""
         name = who_name(who)
         if action == "fold":
             self.folded = who
@@ -106,9 +129,11 @@ class PokerGame:
                 log.append(f"{name} call{'s' if who == 'enemy' else ''} {amount}.")
         elif action == "raise":
             word = "bet" if self.to_call(who) == 0 else "raise"
-            self.put(who, self.to_call(who) + self.bet_size())
+            amount = self.raise_amount(who, option)
+            self.put(who, self.to_call(who) + amount)
             self.bets_made += 1
-            log.append(f"{name} {word}{'s' if who == 'enemy' else ''} {self.bet_size()}.")
+            all_in = " (all-in!)" if self.chips[who] == 0 else ""
+            log.append(f"{name} {word}{'s' if who == 'enemy' else ''} {amount}.{all_in}")
         self.acted.add(who)
         self.after_action(who, log)
 
@@ -177,31 +202,58 @@ class PokerGame:
     # ---------- Enemy brain ----------
 
     def enemy_choice(self):
-        """A simple AI: bet good hands, call okay ones, give up on bad ones."""
-        strength = self.enemy_hand_strength()  # 0 = weak, 1 = okay, 2 = strong
-        roll = random.random()
-        can_check = self.can_check("enemy")
-        can_raise = self.can_raise("enemy")
+        """Returns (action, bet option). Bets from hand strength, calls when the pot odds
+        are good enough, and now and then bluffs big to push you into folding."""
+        strength = self.enemy_hand_strength()  # 0 weak, 1 okay, 2 strong, 3 monster
+        call = self.to_call("enemy")
+        if self.can_raise("enemy"):
+            roll = random.random()
+            if strength == 3:
+                return "raise", "all-in" if self.street == 3 else "pot"
+            if strength == 2 and roll < 0.7:
+                return "raise", "pot" if roll < 0.3 else "half pot"
+            if strength == 1 and call == 0 and roll < 0.25:
+                return "raise", "min"
+            if random.random() < BLUFF_CHANCE:
+                return "raise", random.choice(["half pot", "pot"])  # big enough to scare
+        if call <= 0:
+            return "check", None
+        price = call / (self.pot + call)  # the share of the final pot it has to pay
+        if EQUITY[strength] + self.stubbornness() >= price or random.random() < HERO_CALL_CHANCE:
+            return "call", None
+        return "fold", None
 
-        if can_raise and (strength == 2 or (strength == 1 and roll < 0.2) or roll < 0.08):
-            return "raise"  # the last part is an occasional bluff
-        if can_check:
-            return "check"
-        if strength >= 1 or roll < 0.5:
-            return "call"
-        return "fold"
+    def stubbornness(self):
+        """How much less the boss wants to fold: up to +STUBBORN when it's nearly dead
+        but has most of the chips, down to -STUBBORN when it's nearly dead and poor.
+        A healthy boss plays normally (0)."""
+        danger = 1 - self.enemy_hp_share
+        chip_share = self.chips["enemy"] / max(1, self.chips["enemy"] + self.chips["you"])
+        return STUBBORN * danger * (chip_share - 0.5) * 2
 
     def enemy_hand_strength(self):
+        """0 weak, 1 okay, 2 strong, 3 monster. Judged from its own 2 cards and the table."""
         hole = self.hole["enemy"]
         if not self.board:  # pre-flop: judge the two cards only
-            if hole[0][0] == hole[1][0] or min(hole)[0] >= 12:
-                return 2  # a pair, or two big cards
+            pair = hole[0][0] == hole[1][0]
+            if pair and hole[0][0] >= 10:
+                return 3
+            if pair or min(hole)[0] >= 12:
+                return 2  # a small pair, or two big cards
             if max(hole)[0] >= 11:
                 return 1
             return 0
-        name = rules.hand_type(rules.best_hand(hole + self.board))
-        level = rules.HAND_ORDER.index(name)
-        return min(level, 2)  # high card 0, pair 1, two pair or better 2
+        level = rules.HAND_ORDER.index(rules.hand_type(rules.best_hand(hole + self.board)
+                                                       if len(self.board) >= 3 else hole))
+        table_level = rules.HAND_ORDER.index(rules.hand_type(self.board))
+        if level <= table_level:
+            return 0  # its cards don't add anything: everyone has the table's hand
+        strength = [0, 1, 2, 2, 3, 3, 3, 3, 3][level]
+        # A scary table: 3+ cards of one suit, and it doesn't hold the flush itself
+        suits = [card[1] for card in self.board]
+        if max(suits.count(suit) for suit in suits) >= 3 and level < rules.HAND_ORDER.index("flush"):
+            strength = max(strength - 1, 0)
+        return strength
 
 
 def who_name(who):
