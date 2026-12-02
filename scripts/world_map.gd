@@ -4,9 +4,10 @@ extends Control
 ## You start in the village. Click a glowing waypoint and your hero walks there, then
 ## the boss fight starts. After each boss (and the shop) the road forks in two, but both
 ## waypoints lead to the next Goblin King level: for now the choice is only scenery.
+## From boss 2 on, the road passes a Dwarf Shop (unit upgrades) after every boss.
 ## Crude placeholder drawing (circles and triangles) until real map art arrives.
 ##
-## Step 0 of the journey is the village, step N is boss level N.
+## The journey: village, boss 1, boss 2 (fork), Dwarf Shop, boss 3 (fork), Dwarf Shop, ...
 
 signal waypoint_chosen(waypoint: Dictionary)
 
@@ -16,6 +17,8 @@ const MIDDLE_Y := 560.0       # the journey runs along this line
 const FORK_Y := 165.0         # how far the two waypoints of a fork sit from the middle
 const WALK_TIME := 1.4        # seconds the hero takes to walk to a waypoint
 const ARRIVE_PAUSE := 0.5     # a short look around before the fight starts
+const SHOP_NAMES := ["Ironbeard's Forge", "Stonehammer Smithy", "Anvil Hall"]
+# Place names per boss level (level 0 is where you start)
 const PLACES := [["Gnome Village"], ["Goblin Camp"], ["Mushroom Swamp", "Old Forest"],
 	["Troll Bridge", "Cursed Mine"], ["Haunted Ruins", "Frozen Pass"],
 	["Dragon's Teeth", "Bog of Regret"], ["Goblin Throne", "Goblin Palace"]]
@@ -23,7 +26,7 @@ const GROUND := Color("#8fbf5a")
 const ROAD := Color("#c8a165")
 const ROAD_EDGE := Color("#8d6e3f")
 
-var steps := []        # steps[n] = the waypoints of step n: [{name, level, pos, step}]
+var steps := []        # steps[n] = the waypoints of step n: [{name, kind, level, pos, step}]
 var decor := []        # trees, rocks, ponds, mountains: [kind, position, size]
 var current: Dictionary
 var visited := []      # waypoints walked through, in order
@@ -67,7 +70,8 @@ func make_steps(count: int) -> void:
 	# Adds steps until there are `count` of them, plus scenery around the new ones.
 	while steps.size() < count:
 		var n := steps.size()
-		var names: Array = PLACES[n] if n < PLACES.size() else ["Wilds %d" % n, "Badlands %d" % n]
+		var plan := step_plan(n)
+		var names: Array = plan["names"]
 		var rng := RandomNumberGenerator.new()
 		rng.seed = n * 101  # the same map every game
 		var step := []
@@ -76,10 +80,26 @@ func make_steps(count: int) -> void:
 			if names.size() == 2:
 				y += -FORK_Y if i == 0 else FORK_Y
 			var pos := Vector2(FIRST_X + n * STEP_GAP + rng.randf_range(-20, 20), y + rng.randf_range(-35, 35))
-			step.append({"name": names[i], "level": n, "pos": pos, "step": n})
+			step.append({"name": names[i], "kind": plan["kind"], "level": plan["level"], "pos": pos,
+					"step": n})
 		steps.append(step)
 		if n > 0:
 			make_decor(n - 1)
+
+
+func step_plan(n: int) -> Dictionary:
+	# What step n of the journey is: the village, a boss (level), or a Dwarf Shop.
+	if n == 0:
+		return {"kind": "start", "level": 0, "names": PLACES[0]}
+	if n <= 2:
+		return {"kind": "boss", "level": n, "names": place_names(n)}
+	if n % 2 == 1:  # 3, 5, 7...: a Dwarf Shop after bosses 2, 3, 4...
+		return {"kind": "shop", "level": (n - 1) / 2, "names": [SHOP_NAMES[(n / 2 - 1) % SHOP_NAMES.size()]]}
+	return {"kind": "boss", "level": n / 2 + 1, "names": place_names(n / 2 + 1)}
+
+
+func place_names(level: int) -> Array:
+	return PLACES[level] if level < PLACES.size() else ["Wilds %d" % level, "Badlands %d" % level]
 
 
 func make_decor(n: int) -> void:
@@ -226,12 +246,13 @@ func draw_waypoint(waypoint: Dictionary) -> void:
 		var radius := 34.0 + 4.0 * pulse + (4.0 if waypoint == hovered else 0.0)
 		draw_circle(pos, radius, Color(1, 0.84, 0.2, 0.25 + 0.25 * pulse))
 		draw_arc(pos, radius, 0, TAU, 40, Color.GOLD, 3.0)
-	if waypoint["level"] == 0:
-		draw_village(pos)
-	else:
-		draw_camp(pos, waypoint["level"], done)
+	match waypoint["kind"]:
+		"start": draw_village(pos)
+		"shop": draw_forge(pos)
+		_: draw_camp(pos, waypoint["level"], done)
 	var title: String = waypoint["name"]
-	var sub := "Start" if waypoint["level"] == 0 else "Goblin King lvl %d" % waypoint["level"]
+	var sub: String = {"start": "Start", "shop": "Dwarf Shop"}.get(waypoint["kind"],
+			"Goblin King lvl %d" % waypoint["level"])
 	label(pos + Vector2(0, 48), title, 15, Color.WHITE)
 	label(pos + Vector2(0, 66), sub, 12, Color("#fff59d") if open else Color("#e0e0e0"))
 
@@ -243,6 +264,20 @@ func draw_village(pos: Vector2) -> void:
 		draw_colored_polygon(PackedVector2Array([base + Vector2(-13, -4), base + Vector2(0, -16),
 				base + Vector2(13, -4)]), Color("#c62828"))
 		draw_rect(Rect2(base + Vector2(-3, 4), Vector2(6, 8)), Color("#5d4037"))
+
+
+func draw_forge(pos: Vector2) -> void:
+	# A stout stone smithy with a smoking chimney and an anvil out front.
+	draw_rect(Rect2(pos + Vector2(-22, -10), Vector2(44, 28)), Color("#8d8d8d"))
+	draw_colored_polygon(PackedVector2Array([pos + Vector2(-26, -10), pos + Vector2(0, -28),
+			pos + Vector2(26, -10)]), Color("#5d4037"))
+	draw_rect(Rect2(pos + Vector2(10, -30), Vector2(7, 14)), Color("#616161"))   # chimney
+	for puff in 3:
+		draw_circle(pos + Vector2(14 + puff * 4, -36 - puff * 7), 4 + puff, Color(0.85, 0.85, 0.85, 0.7))
+	draw_rect(Rect2(pos + Vector2(-6, 2), Vector2(12, 16)), Color("#ff9800"))  # glowing door
+	draw_colored_polygon(PackedVector2Array([pos + Vector2(-30, 10), pos + Vector2(-16, 10),
+			pos + Vector2(-19, 14), pos + Vector2(-20, 20), pos + Vector2(-26, 20), pos + Vector2(-27, 14)]),
+			Color("#424242"))  # anvil
 
 
 func draw_camp(pos: Vector2, level: int, done: bool) -> void:
@@ -315,6 +350,8 @@ func draw_banner() -> void:
 		var options := choices()
 		var level: int = options[0]["level"]
 		hint = "Click the glowing waypoint to travel to Goblin King lvl %d." % level
-		if options.size() > 1:
+		if options[0]["kind"] == "shop":
+			hint = "The road passes a Dwarf Shop: stop in for unit upgrades."
+		elif options.size() > 1:
 			hint = "Pick a road: both lead to Goblin King lvl %d." % level
 	draw_string(font, Vector2(24, 62), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#e0e0e0"))

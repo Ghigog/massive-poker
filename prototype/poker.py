@@ -53,6 +53,7 @@ class PokerGame:
         self.winner = None
         self.final_pot = 0
         self.enemy_hp_share = 1.0  # boss HP left, 0 to 1: the window sets it each game
+        self.revealed = False      # the Lens of Truth showed you the table to come
         self.start_street()
         # Blinds: forced bets so there is something to play for
         self.put(dealer, SMALL_BLIND)
@@ -76,6 +77,10 @@ class PokerGame:
 
     def street_name(self):
         return STREETS[min(self.street, 3)]
+
+    def upcoming_board(self):
+        """The table cards still to come, in the order they'll be dealt (the Lens of Truth)."""
+        return [self.deck[-1 - i] for i in range(5 - len(self.board))]
 
     def bet_size(self):
         return SMALL_BET if self.street < 2 else BIG_BET

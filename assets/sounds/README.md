@@ -18,7 +18,7 @@ variants of `name`: the game picks one at random.
 | fold | a fold |
 | pot_win / pot_lose | you win / the enemy wins the pot |
 | hand_high_card ... hand_straight_flush | you confirm a scoring hand (better hands climb higher) |
-| recruit_gnome / recruit_archer / recruit_phoenix | you recruit that unit (made by `scripts/tools/make_unit_sounds.gd`) |
+| recruit_gnome / recruit_archer / recruit_phoenix / recruit_turtle | you recruit that unit (made by `scripts/tools/make_unit_sounds.gd`) |
 | recruit / enemy_recruit | fallback for other units / the Goblin King recruits a troop |
 | fight_start | a fight begins |
 | hit / hit_super | a unit hits a unit / a favourite target (x2) |

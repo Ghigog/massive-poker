@@ -13,7 +13,9 @@ Each army has a front row and a back row:
 Your army:                         The Goblin King's army:
   Gnome        x2 vs Goblins         Inebriated Goblin: cheap, sometimes too drunk to hit
   Elven Archer x2 vs the Kondor      Mr Skelly: rolls a wheel over your whole front row
-  Phoenix      x2 vs Mr Skelly       Bulbous Kondor: a support, but while it lives
+  Phoenix      x2 vs Mr Skelly       Harpy (boss 2+): insults Gnomes and Archers, who
+  Turtle (boss 2+): a tank whose       then take double damage for a while
+    shell blocks the wheel once      Bulbous Kondor: a support, but while it lives
                                        - it throws a Goblin straight at your face
                                        - Mr Skelly's wheel rolls down its back, over your
                                          front row and into your back row, for big damage
@@ -33,6 +35,9 @@ FOLD_DAMAGE = 2        # if you fold, you suffer a soft damage to units on your 
 DRUNK_MISS = 10        # % chance an Inebriated Goblin misses
 THROW_MULTIPLIER = 3   # a thrown Goblin hits your hero for 3x its attack (and dies)
 WHEEL_COMBO = 3        # the wheel rolled down a Kondor's back hits 3x harder
+WEAKENED_MULTIPLIER = 2  # an insulted (weakened) unit takes double damage...
+WEAKENED_FIGHTS = 2      # ...for the rest of this fight and the next 2
+INSULT_TARGETS = ("Gnome", "Elven Archer")  # who the Harpy's insults hurt
 
 # rows: where the unit may stand. The first one is the default.
 # key: the name used by shop upgrades (e.g. "archer_attack")
@@ -41,27 +46,39 @@ WHEEL_COMBO = 3        # the wheel rolled down a Kondor's back hits 3x harder
 #            "drunk"   - may miss its target
 #            "wheel"   - hits every unit in a row (see the top of this file)
 #            "support" - doesn't attack normally, makes the other units better
+#            "shell"   - the first wheel hit does nothing, but cracks the shell
+#            "insult"  - doesn't attack, weakens a Gnome or Archer instead
+#   from_boss: the first boss where the unit can be bought (default 1)
 #   bite, bite_cooldown: a heavy attack on its own, slower timer (the Kondor)
 #   prefers: the unit it attacks first, for double damage
 #   essence: % chance to drop 1 essence when killed by your units (enemy units only)
 PLAYER_UNITS = [
     {"name": "Gnome", "key": "gnome", "cost": 25, "attack": 3, "hp": 12, "cooldown": 1,
      "rows": ["front"], "prefers": "Inebriated Goblin"},
-    {"name": "Elven Archer", "key": "archer", "cost": 70, "attack": 9, "hp": 12, "cooldown": 2,
+    {"name": "Elven Archer", "key": "archer", "cost": 70, "attack": 9, "hp": 18, "cooldown": 2,
      "rows": ["back"], "prefers": "Bulbous Kondor"},
-    {"name": "Phoenix", "key": "phoenix", "cost": 140, "attack": 22, "hp": 35, "cooldown": 3,
+    {"name": "Phoenix", "key": "phoenix", "cost": 100, "attack": 22, "hp": 35, "cooldown": 3,
      "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly"},
+    {"name": "Turtle", "key": "turtle", "cost": 50, "attack": 1, "hp": 45, "cooldown": 1,
+     "rows": ["front"], "ability": "shell", "from_boss": 2},
 ]
 
 ENEMY_UNITS = [
-    {"name": "Inebriated Goblin", "cost": 15, "attack": 3, "hp": 6, "cooldown": 1,
+    {"name": "Inebriated Goblin", "cost": 20, "attack": 3, "hp": 6, "cooldown": 1,
      "rows": ["front"], "ability": "drunk", "essence": 5},
     {"name": "Mr Skelly", "cost": 60, "attack": 3, "hp": 14, "cooldown": 3,
      "rows": ["back"], "ability": "wheel", "essence": 10},
     {"name": "Bulbous Kondor", "cost": 100, "attack": 0, "hp": 50, "cooldown": 2,
      "rows": ["front"], "ability": "support", "bite": 18, "bite_cooldown": 4, "essence": 15},
+    {"name": "Harpy", "cost": 40, "attack": 0, "hp": 10, "cooldown": 2,
+     "rows": ["back"], "ability": "insult", "essence": 10, "from_boss": 2},
 ]
-GOBLIN, SKELLY, KONDOR = ENEMY_UNITS
+GOBLIN, SKELLY, KONDOR, HARPY = ENEMY_UNITS
+
+# The boss starts each fight with the same strength you can buy at deployment
+# (3 Gnomes, 2 Archers, 1 Phoenix), mirrored: 3 Goblins, 2 Skellies and a Kondor.
+# Whatever's left of its starting points it spends as usual.
+OPENING_ARMY = [GOBLIN, GOBLIN, GOBLIN, SKELLY, SKELLY, KONDOR]
 
 # One-line descriptions for the buy buttons
 SPECIALS = {
@@ -72,6 +89,8 @@ SPECIALS = {
     "Mr Skelly": "back | wheel hits your whole front row",
     "Bulbous Kondor": "front | throws Goblins at you, rolls the wheel "
                       "into your back row, bites 18 every 4 rnd",
+    "Turtle": "front | tank, shell blocks one wheel hit (boss 2+)",
+    "Harpy": "back | insults Gnomes/Archers: 2x damage taken (boss 2+)",
 }
 
 # What each row means for a unit that can choose (shown in the placement popup)
@@ -99,6 +118,14 @@ class Unit:
         self.bite = unit_type.get("bite", 0)
         self.bite_cooldown = unit_type.get("bite_cooldown", 0)
         self.bite_charge = 0  # has to work up an appetite first
+        self.shell = self.ability == "shell"  # the Turtle's shell, until the wheel cracks it
+        self.weakened = 0     # fights left of taking double damage (Harpy insults)
+        self.fresh = True     # placed since the last fight: acts first in the next one
+
+
+def available(unit_type, boss_level):
+    """Some units only turn up from a later boss on (the Turtle and the Harpy)."""
+    return boss_level >= unit_type.get("from_boss", 1)
 
 
 def buy_unit(unit_type, army, points, log, owner, row=None):
@@ -123,12 +150,26 @@ def has_kondor(army):
 
 def turn_order(army, enemy_army, you_first=True):
     """Units take turns: your 1st, their 1st, your 2nd, their 2nd... (or theirs first).
+    Units placed since the last fight go first on each side.
     When one side runs out, the other side's remaining units go one after another."""
+    army, enemy_army = fresh_first(army), fresh_first(enemy_army)
     first, second = (army, enemy_army) if you_first else (enemy_army, army)
     order = []
     for a, b in zip_longest(first, second):
         order += [unit for unit in (a, b) if unit is not None]
     return order
+
+
+def fresh_first(army):
+    return [u for u in army if u.fresh] + [u for u in army if not u.fresh]
+
+
+def end_of_fight(*armies):
+    """After every fight: nobody is new any more, and insults wear off a little."""
+    for army in armies:
+        for unit in army:
+            unit.fresh = False
+            unit.weakened = max(0, unit.weakened - 1)
 
 
 def fight_round(army, enemy_army, hp, boss_hp, log, you_first=True):
@@ -144,6 +185,7 @@ def fight_round(army, enemy_army, hp, boss_hp, log, you_first=True):
         elif unit in enemy_army:
             hp, _ = unit_turn(unit, enemy_army, army, hp, "you", log)
         # else: it died (or got thrown) before its turn
+    end_of_fight(army, enemy_army)
     return hp, boss_hp, essence
 
 
@@ -162,6 +204,8 @@ def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log):
         hero_hp = kondor_throw(unit, attackers, hero_hp, hero_name, log)
     elif unit.ability == "wheel":
         essence += wheel_attack(unit, attackers, defenders, log)
+    elif unit.ability == "insult":
+        insult(unit, defenders, log)
     else:
         target = pick_target(unit, defenders)
         if target is not None:
@@ -232,6 +276,19 @@ def kondor_bite(kondor, defenders, hero_hp, hero_name, log):
     return hero_hp, hit(kondor, target, kondor.bite, defenders, log)
 
 
+def insult(harpy, defenders, log):
+    """The Harpy screeches insults at a Gnome or Archer (one that isn't upset yet, if it
+    can find one). Weakened, it takes double damage for a while."""
+    targets = [d for d in defenders if d.name in INSULT_TARGETS]
+    calm = [d for d in targets if not d.weakened]
+    if not targets:
+        return
+    target = random.choice(calm or targets)
+    target.weakened = WEAKENED_FIGHTS + 1  # this fight counts too: it wears off at fight ends
+    log.append(f"{harpy.name} screeches insults at the {target.name}! "
+               f"It's weakened: double damage for {WEAKENED_FIGHTS} more fights.")
+
+
 def wheel_attack(skelly, army, defenders, log):
     """Hits every unit in the front row. With a Kondor around, the wheel rolls down its
     back, over the front row and into the back row, much harder."""
@@ -253,10 +310,17 @@ def hit(unit, target, damage, defenders, log):
     """One unit hits another. Returns 1 if the target died and dropped essence, else 0."""
     if is_drunk_miss(unit, log):
         return 0
+    if unit.ability == "wheel" and target.shell:
+        target.shell = False
+        log.append(f"The {target.name}'s shell blocks the wheel and cracks!")
+        return 0
     effective = ""
     if target.name == unit.prefers:
         damage *= BONUS_MULTIPLIER
         effective = " Super effective!"
+    if target.weakened:
+        damage *= WEAKENED_MULTIPLIER
+        effective += " (weakened)"
     target.hp -= damage
     log.append(f"{unit.name} hits {target.name} for {damage} damage.{effective}")
     if target.hp > 0:
@@ -297,10 +361,18 @@ def fold_penalty(army, log):
 
 # ---------- Enemy shopping ----------
 
-def enemy_shopping(points, enemy_army, player_army, log):
+def enemy_deploy(points, enemy_army, player_army, log, boss_level=1):
+    """The boss's opening army (OPENING_ARMY), then normal shopping with the rest."""
+    for unit_type in OPENING_ARMY:
+        if points >= unit_type["cost"]:
+            points = buy_unit(unit_type, enemy_army, points, log, "The Goblin King")
+    return enemy_shopping(points, enemy_army, player_army, log, boss_level)
+
+
+def enemy_shopping(points, enemy_army, player_army, log, boss_level=1):
     """Buy what the Goblin King wants most. Save up if it's nearly affordable."""
     while True:
-        wish = enemy_wish(enemy_army, player_army)
+        wish = enemy_wish(enemy_army, player_army, boss_level)
         if points >= wish["cost"]:
             points = buy_unit(wish, enemy_army, points, log, "The Goblin King")
         elif points >= wish["cost"] // 2:
@@ -312,12 +384,16 @@ def enemy_shopping(points, enemy_army, player_army, log):
             return points
 
 
-def enemy_wish(enemy_army, player_army):
+def enemy_wish(enemy_army, player_army, boss_level=1):
     names = [unit.name for unit in enemy_army]
+    insultable = sum(1 for unit in player_army if unit.name in INSULT_TARGETS)
     # A Kondor once there's an army for it to help
     if "Bulbous Kondor" not in names and len(enemy_army) >= 3:
         return KONDOR
     # About one Skelly for every 3 of your units
     if names.count("Mr Skelly") < max(1, len(player_army) // 3):
         return SKELLY
+    # From boss 2: a Harpy for every 3 Gnomes and Archers you have
+    if available(HARPY, boss_level) and names.count("Harpy") < insultable // 3:
+        return HARPY
     return GOBLIN
