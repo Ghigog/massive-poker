@@ -1,0 +1,146 @@
+"""Game rules for the poker-troop prototype.
+
+This file has no print() or input(). Functions that need to say something
+add text to a `log` list instead, and the window (gui.py) shows it.
+Betting (chips, pot, blinds) lives in poker.py, units and fighting in units.py.
+"""
+from itertools import combinations
+
+# ---------- Settings (placeholder numbers, tune later) ----------
+
+PLAYER_HP = 300             # tuned in a sim: median ~11 poker games
+ENEMY_HP = 30
+FOLD_CONSOLATION = 10       # points for the player who did NOT fold (placeholder)
+
+# Each hand type gives: (base points, multiplier).
+# Points = (base + value of the scoring cards) x multiplier.
+# Only the cards that make the hand score (a pair scores 2 cards, not 5).
+# The order here is also the poker ranking, weakest first.
+HAND_SCORING = {
+    "high card": (0, 1),       # 1 card, value halved -> 1 to 5 points: can't buy anything
+    "pair": (5, 2),            # 18 (pair of 2s) to 54 (pair of aces)
+    "two pair": (10, 2),
+    "three of a kind": (10, 3),
+    "straight": (15, 4),
+    "flush": (15, 4),
+    "full house": (20, 5),
+    "four of a kind": (30, 6),
+    "straight flush": (50, 8),
+}
+HAND_ORDER = list(HAND_SCORING)  # ["high card", "pair", ...]
+
+SUITS = ["S", "H", "D", "C"]  # spades, hearts, diamonds, clubs
+SUIT_SYMBOLS = {"S": "♠", "H": "♥", "D": "♦", "C": "♣"}
+RANK_NAMES = {11: "J", 12: "Q", 13: "K", 14: "A"}
+
+
+# ---------- Cards ----------
+
+def make_deck():
+    # A card is a tuple: (rank, suit). Ranks go 2..14, where 14 is the ace.
+    return [(rank, suit) for suit in SUITS for rank in range(2, 15)]
+
+
+def card_name(card):
+    rank, suit = card
+    return RANK_NAMES.get(rank, str(rank)) + SUIT_SYMBOLS[suit]
+
+
+def show(cards):
+    return " ".join(card_name(card) for card in cards)
+
+
+# ---------- Hand scoring ----------
+
+def card_value(card):
+    rank = card[0]
+    if rank == 14:
+        return 11  # ace (placeholder)
+    if rank >= 11:
+        return 10  # J, Q, K
+    return rank
+
+
+def hand_type(hand):
+    """Name of the poker hand made by 1 to 5 cards."""
+    ranks = sorted(card[0] for card in hand)
+    # How many times each rank appears, biggest first. e.g. full house -> [3, 2]
+    counts = sorted([ranks.count(r) for r in set(ranks)], reverse=True)
+    # Straights and flushes need all 5 cards
+    five_cards = len(hand) == 5
+    is_flush = five_cards and len(set(card[1] for card in hand)) == 1
+    is_straight = five_cards and len(set(ranks)) == 5 and ranks[-1] - ranks[0] == 4
+    if ranks == [2, 3, 4, 5, 14]:  # ace can also be low: A-2-3-4-5
+        is_straight = True
+
+    if is_straight and is_flush:
+        return "straight flush"
+    if counts[0] == 4:
+        return "four of a kind"
+    if counts[:2] == [3, 2]:
+        return "full house"
+    if is_flush:
+        return "flush"
+    if is_straight:
+        return "straight"
+    if counts[0] == 3:
+        return "three of a kind"
+    if counts[:2] == [2, 2]:
+        return "two pair"
+    if counts[0] == 2:
+        return "pair"
+    return "high card"
+
+
+def scoring_cards(hand, name):
+    """The cards that actually make the hand. Extra cards don't score."""
+    if name in ("straight", "flush", "full house", "straight flush"):
+        return list(hand)
+    if name == "high card":
+        return [max(hand)]  # the highest card only
+    ranks = [card[0] for card in hand]
+    return [card for card in hand if ranks.count(card[0]) >= 2]
+
+
+def score_hand(hand):
+    """Returns (hand name, points) for the cards the player picked."""
+    name = hand_type(hand)
+    base, mult = HAND_SCORING[name]
+    value = sum(card_value(card) for card in scoring_cards(hand, name))
+    if name == "high card":
+        value = value // 2
+    return name, (base + value) * mult
+
+
+# ---------- Showdown (who wins the pot) ----------
+
+def hand_strength(hand):
+    """A value you can compare with > : bigger means a better 5-card poker hand."""
+    name = hand_type(hand)
+    ranks = [card[0] for card in hand]
+    # Most common ranks first, then highest. Full house 9-9-3-3-3 -> [3, 9]
+    tiebreak = sorted(set(ranks), key=lambda r: (ranks.count(r), r), reverse=True)
+    if name in ("straight", "straight flush") and sorted(ranks) == [2, 3, 4, 5, 14]:
+        tiebreak = [5]  # A-2-3-4-5 is the lowest straight
+    return (HAND_ORDER.index(name), tiebreak)
+
+
+def best_hand(cards):
+    """Best 5-card poker hand out of 5 to 7 cards."""
+    return list(max(combinations(cards, 5), key=hand_strength))
+
+
+# ---------- Enemy scoring ----------
+
+def best_scoring_hand(cards):
+    """The pick of 1 to 5 cards worth the most points. The enemy uses this."""
+    options = [list(c) for n in range(1, 6) for c in combinations(cards, n)]
+    return max(options, key=pick_order)
+
+
+def pick_order(hand):
+    """Most points first. On a tie (a J and a Q are both worth 10), the higher poker
+    hand wins (the Q), and then the pick with fewer cards."""
+    name, points = score_hand(hand)
+    ranks = sorted((card[0] for card in scoring_cards(hand, name)), reverse=True)
+    return (points, HAND_ORDER.index(name), ranks, -len(hand))
