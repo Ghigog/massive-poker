@@ -42,6 +42,7 @@ var betting_done := false
 var winner = null
 var final_pot := 0
 var enemy_hp_share := 1.0  # boss HP left, 0 to 1: the main scene sets it each game
+var revealed := false      # the Lens of Truth showed you the table to come
 var street_bets: Dictionary
 var bets_made := 0
 var acted: Dictionary    # used as a set: who has acted this street
@@ -83,6 +84,14 @@ func put(who: String, amount: int) -> void:
 
 func street_name() -> String:
 	return STREETS[min(street, 3)]
+
+
+func upcoming_board() -> Array:
+	# The table cards still to come, in the order they'll be dealt (the Lens of Truth).
+	var cards := []
+	for i in 5 - board.size():
+		cards.append(deck[-1 - i])
+	return cards
 
 
 func bet_size() -> int:

@@ -16,6 +16,7 @@ const GLOW_COLOURS := [Color("#ff8f00"), Color("#ffa000"), Color("#ffb300"), Col
 const GLOW_SPEED := 0.24    # seconds per glow colour
 
 var card = null             # Vector2i(rank, suit) or null when the slot is empty
+var ghost = null            # a card still to come, shown faintly (the Lens of Truth)
 var face_up := false
 var selected := false
 var glow := false           # part of your best-scoring hand: pulsing gold border
@@ -69,6 +70,9 @@ func _gui_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	var rect := Rect2(Vector2(0, -lift), CARD_SIZE)
+	if card == null and ghost != null:
+		draw_ghost(rect)
+		return
 	# The shadow stays on the table, so a lifted card looks like it floats
 	draw_style_box(shadow_style, Rect2(Vector2(3, 4), CARD_SIZE))
 	if face_up and card != null:
@@ -85,10 +89,34 @@ func _draw() -> void:
 		draw_rect(rect.grow(2), GLOW_COLOURS[step], false, 4.0)
 
 
-func draw_face(rect: Rect2) -> void:
-	var colour := Color("#d32f2f") if Rules.is_red(card) else Color("#212121")
-	var rank: String = Rules.RANK_NAMES.get(card.x, str(card.x))
-	var suit: String = Rules.SUIT_SYMBOLS[card.y]
+func draw_ghost(rect: Rect2) -> void:
+	# A see-through card with a dashed cyan edge: what the Lens of Truth says is coming.
+	var faint := StyleBoxFlat.new()
+	faint.bg_color = Color(1, 1, 1, 0.35)
+	faint.set_corner_radius_all(7)
+	draw_style_box(faint, rect)
+	draw_face(rect, ghost, 0.55)
+	var corners := [rect.position, Vector2(rect.end.x, rect.position.y), rect.end,
+		Vector2(rect.position.x, rect.end.y)]
+	for i in 4:
+		draw_dashed_line(corners[i], corners[(i + 1) % 4], Color("#18ffff"), 2.0, 6.0)
+
+
+func set_ghost(new_ghost) -> void:
+	if new_ghost == ghost:
+		return
+	ghost = new_ghost
+	if card == null:
+		visible = ghost != null
+	queue_redraw()
+
+
+func draw_face(rect: Rect2, shown = null, alpha := 1.0) -> void:
+	var face = card if shown == null else shown
+	var colour := Color("#d32f2f") if Rules.is_red(face) else Color("#212121")
+	colour.a = alpha
+	var rank: String = Rules.RANK_NAMES.get(face.x, str(face.x))
+	var suit: String = Rules.SUIT_SYMBOLS[face.y]
 	# Rank in the corners, one big suit in the middle
 	draw_string(font, rect.position + Vector2(6, 20), rank, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, colour)
 	draw_string(font, rect.position + Vector2(0, 66), suit, HORIZONTAL_ALIGNMENT_CENTER,
@@ -120,6 +148,7 @@ func show_card(new_card, is_face_up: bool) -> void:
 func fly_in(from_global: Vector2, time: float) -> void:
 	# Slides the card (face down) from the deck to its spot, turning slightly on the way.
 	face_up = false
+	ghost = null  # the real card arrives
 	position = from_global - get_parent().global_position
 	rotation = -0.35
 	z_index = 20  # above everything else while flying
@@ -155,6 +184,7 @@ func clear_away(time: float) -> void:
 	modulate.a = 1.0
 	position = Vector2.ZERO
 	card = null
+	ghost = null
 	selected = false
 	glow = false
 	lift = 0.0

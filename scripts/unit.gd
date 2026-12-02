@@ -17,6 +17,9 @@ var charge: int
 var bite: int
 var bite_cooldown: int
 var bite_charge := 0      # has to work up an appetite first
+var shell: bool           # the Turtle's shell, until the wheel cracks it
+var weakened := 0         # fights left of taking double damage (Harpy insults)
+var fresh := true         # placed since the last fight: acts first in the next one
 
 
 func _init(unit_type: Dictionary, chosen_row := "") -> void:
@@ -34,3 +37,4 @@ func _init(unit_type: Dictionary, chosen_row := "") -> void:
 	charge = cooldown  # newly recruited units are ready immediately
 	bite = unit_type.get("bite", 0)
 	bite_cooldown = unit_type.get("bite_cooldown", 0)
+	shell = ability == "shell"

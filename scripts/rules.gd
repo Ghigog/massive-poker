@@ -5,10 +5,10 @@ extends RefCounted
 
 # ---------- Settings (placeholder numbers, tune later) ----------
 
-const PLAYER_HP := 300
+const PLAYER_HP := 50   # your hero's HP (boss HP is in shop.gd)
 const FOLD_CONSOLATION := 10  # points for the player who did NOT fold
 const STARTING_POOL := 355    # troops before the first hand of each boss, for you AND the boss:
-                              # 3 Gnomes + 2 Elven Archers + 1 Phoenix = 75 + 140 + 140
+                              # 3 Gnomes + 2 Elven Archers + 1 Phoenix = 75 + 140 + 100, and 40 spare
 const POINTS_PER_HAND := 5    # guaranteed points every poker game, even after a fold
 
 # Each hand type gives [base points, multiplier].

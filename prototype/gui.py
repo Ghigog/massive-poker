@@ -64,6 +64,8 @@ UNIT_LOOKS = {
     "Inebriated Goblin": ("#66bb6a", "g", "circle"),
     "Mr Skelly": ("#eeeeee", "S", "square"),
     "Bulbous Kondor": ("#9575cd", "K", "triangle"),
+    "Turtle": ("#26a69a", "T", "circle"),
+    "Harpy": ("#f06292", "H", "triangle"),
 }
 
 # Colours for the message log: (tag name, pattern to find, how it looks).
@@ -207,7 +209,7 @@ class GameWindow:
                     f"atk {unit_type['attack']} | hp {unit_type['hp']} | "
                     f"every {unit_type['cooldown']} rnd\n{units.SPECIALS[unit_type['name']]}")
             # t=unit_type freezes the current unit into this button's command
-            button = tk.Button(unit_frame, text=text, width=30,
+            button = tk.Button(unit_frame, text=text, width=24,
                                command=lambda t=unit_type: self.buy(t))
             button.pack(side="left", padx=4)
             self.unit_buttons.append(button)
@@ -252,7 +254,10 @@ class GameWindow:
         self.shop_essence_label.pack(pady=8)
 
         self.shop_buttons = []  # (button, item) pairs, so we can enable/disable them later
-        for item in shop.SHOP_ITEMS:
+        items = list(shop.ESSENCE_ITEMS)
+        if self.boss_level >= shop.DWARF_SHOP_FROM_BOSS:
+            items += shop.DWARF_ITEMS  # in Godot these are in the Dwarf Shop on the map
+        for item in items:
             text = f"{item['name']} ({item['cost']} essence)\n{item['description']}"
             button = tk.Button(self.shop_window, text=text, width=40,
                                command=lambda i=item: self.buy_upgrade(i))
@@ -316,7 +321,7 @@ class GameWindow:
         self.dealer = "enemy"  # swaps before every poker game, so you deal first
         self.fight_token += 1  # stops a fight that was still playing
         self.fight_count = 0   # who strikes first alternates with every fight
-        self.artefacts = []    # one-use cards, see artefacts.py
+        self.artefacts = artefacts.starting_artefacts()  # the Lens of Truth, see artefacts.py
         self.clear_log()
         self.start_deployment()
 
@@ -330,7 +335,8 @@ class GameWindow:
         self.phase = "deploy"
         log = [f"--- Deployment: boss {self.boss_level} ---"]
         self.enemy_points += rules.STARTING_POOL  # the boss gets the same pool
-        self.enemy_points = units.enemy_shopping(self.enemy_points, self.enemy_army, self.army, log)
+        self.enemy_points = units.enemy_deploy(self.enemy_points, self.enemy_army, self.army, log,
+                                               self.boss_level)
         self.write_log(log + [f"You get +{rules.STARTING_POOL} points to recruit troops before "
                         f"the cards are dealt.",
                         "Your artefacts: " + ", ".join(a.name for a in self.artefacts),
@@ -344,6 +350,8 @@ class GameWindow:
         self.pending_artefact = None
         log = [f"--- Poker game {self.game_number} ---"]
         self.hand = poker.PokerGame(self.chips, self.dealer, log)
+        for artefact in self.artefacts:
+            artefact.tick()  # recharging artefacts count poker games
         self.hand.enemy_hp_share = self.enemy_hp / shop.boss_hp(self.boss_level)
         self.phase = "betting"
         self.enemy_turns(log)
@@ -406,7 +414,7 @@ class GameWindow:
             self.enemy_points += score
             log.append(f"The Goblin King scores a {name}: +{score} points.")
         self.enemy_points = units.enemy_shopping(self.enemy_points, self.enemy_army,
-                                                 self.army, log)
+                                                 self.army, log, self.boss_level)
 
     def toggle_card(self, card):
         if self.phase != "build":
@@ -471,7 +479,14 @@ class GameWindow:
         return boosted
 
     def choose_artefact(self, artefact):
-        """Click an artefact, then a troop. Clicking the artefact again cancels."""
+        """Click an artefact, then a troop. Clicking the artefact again cancels.
+        Table artefacts (the Lens of Truth) work at once, during the betting."""
+        if artefact.target == "table":
+            log = []
+            artefact.play(self.hand, self.army, log)
+            self.write_log(log)
+            self.refresh()
+            return
         if self.pending_artefact is artefact:
             self.pending_artefact = None
         else:
@@ -488,7 +503,8 @@ class GameWindow:
             if unit in self.army and x <= event.x <= x + UNIT_SIZE and y <= event.y <= y + UNIT_SIZE:
                 log = []
                 if artefact.play(unit, self.army, log):
-                    self.artefacts.remove(artefact)  # used up: it vanishes
+                    if artefact.used:
+                        self.artefacts.remove(artefact)  # one-use: it vanishes
                     self.pending_artefact = None
                 self.write_log(log)
                 self.refresh()
@@ -557,6 +573,7 @@ class GameWindow:
         return True
 
     def end_fight(self):
+        units.end_of_fight(self.army, self.enemy_army)  # new troops settle in, insults fade
         # Out of chips ends the run even if the boss fell in the same fight:
         # you couldn't post the blinds against the next boss
         if self.chips["you"] == 0:
@@ -631,10 +648,14 @@ class GameWindow:
         tk.Label(self.artefact_frame, text="Artefacts:", font=("Arial", 11, "bold")).pack(side="left")
         if not self.artefacts:
             tk.Label(self.artefact_frame, text="none", fg="#7a808a").pack(side="left", padx=4)
-        usable = self.phase in ("deploy", "buy")
         for artefact in self.artefacts:
             chosen = artefact is self.pending_artefact
-            button = tk.Button(self.artefact_frame, text=f"{artefact.name}\n{artefact.target}",
+            if artefact.target == "table":
+                usable = self.phase == "betting" and artefact.ready()
+            else:
+                usable = self.phase in ("deploy", "buy")
+            status = f"ready in {artefact.charge}" if artefact.charge else artefact.target
+            button = tk.Button(self.artefact_frame, text=f"{artefact.name}\n{status}",
                                width=16, relief="sunken" if chosen else "raised",
                                bg="#b8860b" if chosen else "#5d4037",
                                command=lambda a=artefact: self.choose_artefact(a))
@@ -766,7 +787,8 @@ class GameWindow:
         set_enabled(self.fight_button, self.phase == "buy")
         shopping = self.phase in ("buy", "deploy")
         for button, unit_type in zip(self.unit_buttons, units.PLAYER_UNITS):
-            set_enabled(button, shopping and self.points >= unit_type["cost"])
+            set_enabled(button, shopping and self.points >= unit_type["cost"]
+                        and units.available(unit_type, self.boss_level))
 
     # ---------- The field ----------
 

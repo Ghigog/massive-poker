@@ -1,14 +1,19 @@
-"""Artefacts: free, one-use cards that vanish after being played.
+"""Artefacts: free cards with a special effect.
 
-You get one at the start of every boss (see ARTEFACTS_PER_BOSS). Unused ones carry over.
+Most are one-use and vanish after being played: you get one at the start of every boss
+(see ARTEFACTS_PER_BOSS), and unused ones carry over. Some recharge instead
+("recharge": poker games until it can be used again), like the Lens of Truth you start with.
 No print() or input(): messages go into a `log` list, like the other rule files.
 
 To add a new artefact: write an effect function and add an entry to ARTEFACT_TYPES.
-An effect gets (unit, army, log) and returns True if it worked.
-"target" says what the player has to click before the effect happens:
-  "back troop" - one of your back-row troops
+An effect gets (target, army, log) and returns True if it worked.
+"target" says what the effect works on:
+  "back troop" - one of your back-row troops (the player clicks it)
+  "table"      - the poker game being played (the target is the PokerGame)
 """
 import random
+
+import rules
 
 ARTEFACTS_PER_BOSS = 1
 
@@ -28,11 +33,26 @@ def forward_march(unit, army, log):
     return True
 
 
+def lens_of_truth(hand, army, log):
+    """Shows you every table card still to come this poker game."""
+    if hand is None or hand.betting_done or len(hand.board) == 5:
+        log.append("The Lens of Truth has nothing left to show.")
+        return False
+    hand.revealed = True
+    log.append("The Lens of Truth shows the table to come: " + rules.show(hand.upcoming_board()))
+    return True
+
+
 ARTEFACT_TYPES = [
     {"name": "Forward March!", "description": "Move one of your troops from the back row "
                                                "to the front row.",
      "target": "back troop", "effect": forward_march},
 ]
+
+
+LENS_OF_TRUTH = {"name": "Lens of Truth", "description": "Reveals every table card still to "
+                 "come this poker game. Recharges in 10 poker games.",
+                 "target": "table", "effect": lens_of_truth, "recharge": 10}
 
 
 class Artefact:
@@ -41,14 +61,31 @@ class Artefact:
         self.description = artefact_type["description"]
         self.target = artefact_type["target"]
         self.effect = artefact_type["effect"]
+        self.recharge = artefact_type.get("recharge", 0)  # 0: one use, then it vanishes
+        self.charge = 0      # poker games until it's ready again
         self.used = False
 
-    def play(self, unit, army, log):
-        """Uses the artefact on a unit. Returns True if it worked (and is now used up)."""
-        if self.used:
+    def ready(self):
+        return not self.used and self.charge == 0
+
+    def play(self, target, army, log):
+        """Uses the artefact. Returns True if it worked."""
+        if not self.ready() or not self.effect(target, army, log):
             return False
-        self.used = self.effect(unit, army, log)
-        return self.used
+        if self.recharge:
+            self.charge = self.recharge
+        else:
+            self.used = True  # one-use: it vanishes
+        return True
+
+    def tick(self):
+        """Called at the start of every poker game: recharging artefacts count down."""
+        self.charge = max(0, self.charge - 1)
+
+
+def starting_artefacts():
+    """What you have at the start of a run."""
+    return [Artefact(LENS_OF_TRUTH)]
 
 
 def new_artefacts(count=ARTEFACTS_PER_BOSS):

@@ -5,7 +5,8 @@ extends Control
 ## your shop upgrades. Opened with the book button in the top left corner.
 ## Click outside the book, the X, or press Escape to close it.
 
-const BOOK_SIZE := Vector2(1140, 800)
+const BOOK_SIZE := Vector2(1140, 940)
+const ENTRY_HEIGHT := 192
 const INK := Color("#3e2723")
 const FADED_INK := Color("#6d4c41")
 # Stat colours, the same in every entry
@@ -22,6 +23,8 @@ var descriptions := {
 	"Phoenix": "Stands front or back. When it falls it has a %d%% chance to rise again with half its HP. Double damage against Mr Skelly." % Units.REBIRTH_CHANCE,
 	"Inebriated Goblin": "Very cheap front-liner. %d%% chance to miss (hic!). A Kondor may throw it straight at you for %dx damage." % [Units.DRUNK_MISS, Units.THROW_MULTIPLIER],
 	"Mr Skelly": "Back row. Rolls his wheel over your whole front row. With a Kondor around, the wheel rolls down its back into your back row for %dx damage." % Units.WHEEL_COMBO,
+	"Turtle": "A monocled gentleman tank with a thick shell: it shrugs off the first wheel hit (then the shell cracks). Hits for only 1, but has a huge HP pool.",
+	"Harpy": "Back row. Doesn't attack: screeches insults at a Gnome or Elven Archer, who then takes double damage for the rest of the fight and the next %d." % Units.WEAKENED_FIGHTS,
 	"Bulbous Kondor": "Big, bulbous tank. Doesn't attack: it throws Goblins at you, and every %d rounds bites your priciest troop (or you) for %d." % [Units.KONDOR["bite_cooldown"], Units.KONDOR["bite"]],
 }
 
@@ -91,7 +94,7 @@ func draw_page(page: Rect2, title: String, unit_types: Array, yours: bool) -> vo
 	for unit_type in unit_types:
 		var stats: Dictionary = game.upgraded(unit_type) if yours and game else unit_type
 		draw_entry(Vector2(page.position.x + 20, y), page.size.x - 40, stats)
-		y += 200
+		y += ENTRY_HEIGHT
 	if yours and game:
 		draw_upgrades(Vector2(page.position.x + 24, page.end.y - 30))
 
@@ -107,7 +110,10 @@ func draw_entry(pos: Vector2, width: float, unit_type: Dictionary) -> void:
 	# Where it stands, next to the name
 	var rows := " or ".join(PackedStringArray(unit_type["rows"])) + " row"
 	var name_width := bold.get_string_size(unit_type["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
-	draw_string(font, Vector2(x + name_width + 12, pos.y + 24), "· " + rows, HORIZONTAL_ALIGNMENT_LEFT,
+	var where := "· " + rows
+	if unit_type.get("from_boss", 1) > 1:
+		where += "  · from boss %d" % unit_type["from_boss"]
+	draw_string(font, Vector2(x + name_width + 12, pos.y + 24), where, HORIZONTAL_ALIGNMENT_LEFT,
 			-1, 15, ROW_COLOUR)
 	# Stats, each in its own colour
 	var cooldown: int = unit_type["cooldown"]
@@ -120,7 +126,8 @@ func draw_entry(pos: Vector2, width: float, unit_type: Dictionary) -> void:
 		sx += bold.get_string_size(part[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 16
 	draw_multiline_string(font, Vector2(x, pos.y + 76), descriptions.get(unit_type["name"], ""),
 			HORIZONTAL_ALIGNMENT_LEFT, width - 114, 15, 5, INK)
-	draw_line(Vector2(pos.x, pos.y + 182), Vector2(pos.x + width, pos.y + 182), Color(FADED_INK, 0.3), 1)
+	draw_line(Vector2(pos.x, pos.y + ENTRY_HEIGHT - 14), Vector2(pos.x + width, pos.y + ENTRY_HEIGHT - 14),
+			Color(FADED_INK, 0.3), 1)
 
 
 func draw_upgrades(pos: Vector2) -> void:
