@@ -15,9 +15,10 @@ import rules
 import shop
 import units
 
-GNOME, ARCHER, PHOENIX = units.PLAYER_UNITS
+GNOME, ARCHER, PHOENIX, TURTLE = units.PLAYER_UNITS
 MAX_GAMES = 40   # a fight still going after this many poker games counts as a timeout
 RUNS = 500       # fights per strategy
+boss_level = 1   # the boss being simulated (some units only exist from boss 2)
 TUNE_RUNS = 200  # fights per setting in tune mode
 
 
@@ -72,7 +73,21 @@ def counter(points, army, enemy):
             return points
 
 
-STRATEGIES = {"gnomes only": gnomes_only, "phoenix only": phoenix_only,
+def turtle_wall(points, army, enemy):
+    """Like "mixed", but from boss 2 a Turtle in front for every 3 other troops."""
+    while True:
+        others = len(army) - count(army, "Turtle")
+        if (units.available(TURTLE, boss_level) and count(army, "Turtle") < (others + 2) // 3
+                and points >= TURTLE["cost"]):
+            points = buy(TURTLE, army, points)
+        else:
+            before = len(army)
+            points = mixed(points, army, enemy)
+            if len(army) == before:
+                return points
+
+
+STRATEGIES = {"gnomes only": gnomes_only, "phoenix only": phoenix_only, "turtle wall": turtle_wall,
               "mixed": mixed, "counter": counter}
 
 
@@ -85,11 +100,13 @@ def best_score(cards):
 def play(strategy, level):
     """Returns a dict: result, games (poker games played), hp (yours left) and
     buys: for every poker game, whether you bought at least one troop."""
+    global boss_level
+    boss_level = level
     hp, boss_hp = rules.PLAYER_HP, shop.boss_hp(level)
     enemy_points = shop.enemy_starting_points(level)
     army, enemy = [], []
     # Deployment: both sides spend the starting pool before any cards are dealt
-    enemy_points = units.enemy_shopping(enemy_points + rules.STARTING_POOL, enemy, army, [])
+    enemy_points = units.enemy_deploy(enemy_points + rules.STARTING_POOL, enemy, army, [], level)
     points = strategy(rules.STARTING_POOL, army, enemy)
     deployed = len(army) > 0
     buys = []
@@ -99,7 +116,7 @@ def play(strategy, level):
         random.shuffle(deck)
         yours, theirs, board = deck[0:2], deck[2:4], deck[4:9]
         enemy_points += best_score(theirs + board)
-        enemy_points = units.enemy_shopping(enemy_points, enemy, army, [])
+        enemy_points = units.enemy_shopping(enemy_points, enemy, army, [], level)
         before = len(army)
         points = strategy(points + best_score(yours + board) + rules.POINTS_PER_HAND,
                           army, enemy)

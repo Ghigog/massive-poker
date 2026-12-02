@@ -18,25 +18,40 @@ const FOLD_DAMAGE := 2        # folding hurts the folder's units a little
 const DRUNK_MISS := 10        # % chance an Inebriated Goblin misses
 const THROW_MULTIPLIER := 3   # a thrown Goblin hits your hero for 3x its attack (and dies)
 const WHEEL_COMBO := 3        # the wheel rolled down a Kondor's back hits 3x harder
+const WEAKENED_MULTIPLIER := 2  # an insulted (weakened) unit takes double damage...
+const WEAKENED_FIGHTS := 2      # ...for the rest of this fight and the next 2
+const INSULT_TARGETS := ["Gnome", "Elven Archer"]  # who the Harpy's insults hurt
 
 # rows: where the unit may stand. The first one is the default.
 # key: the name used by shop upgrades (e.g. "archer_attack")
+# from_boss: the first boss where the unit can be bought (default 1)
+# abilities: see units.py ("shell": the first wheel hit does nothing but cracks the shell,
+# "insult": doesn't attack, weakens a Gnome or Archer instead)
 const PLAYER_UNITS := [
 	{"name": "Gnome", "key": "gnome", "cost": 25, "attack": 3, "hp": 12, "cooldown": 1,
 		"rows": ["front"], "prefers": "Inebriated Goblin"},
-	{"name": "Elven Archer", "key": "archer", "cost": 70, "attack": 9, "hp": 12, "cooldown": 2,
+	{"name": "Elven Archer", "key": "archer", "cost": 70, "attack": 9, "hp": 18, "cooldown": 2,
 		"rows": ["back"], "prefers": "Bulbous Kondor"},
-	{"name": "Phoenix", "key": "phoenix", "cost": 140, "attack": 22, "hp": 35, "cooldown": 3,
+	{"name": "Phoenix", "key": "phoenix", "cost": 100, "attack": 22, "hp": 35, "cooldown": 3,
 		"rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly"},
+	{"name": "Turtle", "key": "turtle", "cost": 50, "attack": 1, "hp": 45, "cooldown": 1,
+		"rows": ["front"], "ability": "shell", "from_boss": 2},
 ]
 
-const GOBLIN := {"name": "Inebriated Goblin", "cost": 15, "attack": 3, "hp": 6, "cooldown": 1,
+const GOBLIN := {"name": "Inebriated Goblin", "cost": 20, "attack": 3, "hp": 6, "cooldown": 1,
 	"rows": ["front"], "ability": "drunk", "essence": 5}
 const SKELLY := {"name": "Mr Skelly", "cost": 60, "attack": 3, "hp": 14, "cooldown": 3,
 	"rows": ["back"], "ability": "wheel", "essence": 10}
 const KONDOR := {"name": "Bulbous Kondor", "cost": 100, "attack": 0, "hp": 50, "cooldown": 2,
 	"rows": ["front"], "ability": "support", "bite": 18, "bite_cooldown": 4, "essence": 15}
-const ENEMY_UNITS := [GOBLIN, SKELLY, KONDOR]
+const HARPY := {"name": "Harpy", "cost": 40, "attack": 0, "hp": 10, "cooldown": 2,
+	"rows": ["back"], "ability": "insult", "essence": 10, "from_boss": 2}
+const ENEMY_UNITS := [GOBLIN, SKELLY, KONDOR, HARPY]
+
+# The boss starts each fight with the same strength you can buy at deployment
+# (3 Gnomes, 2 Archers, 1 Phoenix), mirrored: 3 Goblins, 2 Skellies and a Kondor.
+# Whatever's left of its starting points it spends as usual.
+const OPENING_ARMY := [GOBLIN, GOBLIN, GOBLIN, SKELLY, SKELLY, KONDOR]
 
 # What each row means for a unit that can choose (shown in the placement popup)
 const ROW_HELP := {
@@ -56,6 +71,11 @@ static func buy_unit(unit_type: Dictionary, army: Array, points: int, log: Array
 	return points - unit_type["cost"]
 
 
+static func available(unit_type: Dictionary, boss_level: int) -> bool:
+	# Some units only turn up from a later boss on (the Turtle and the Harpy).
+	return boss_level >= unit_type.get("from_boss", 1)
+
+
 static func row_of(army: Array, row: String) -> Array:
 	return army.filter(func(unit): return unit.row == row)
 
@@ -68,9 +88,12 @@ static func has_kondor(army: Array) -> bool:
 
 static func turn_order(army: Array, enemy_army: Array, you_first := true) -> Array:
 	# Units take turns: your 1st, their 1st, your 2nd... (or theirs first).
+	# Units placed since the last fight go first on each side.
 	# When one side runs out, the other side's remaining units go one after another.
-	var first := army if you_first else enemy_army
-	var second := enemy_army if you_first else army
+	var mine := fresh_first(army)
+	var theirs := fresh_first(enemy_army)
+	var first := mine if you_first else theirs
+	var second := theirs if you_first else mine
 	var order := []
 	for i in max(first.size(), second.size()):
 		if i < first.size():
@@ -78,6 +101,17 @@ static func turn_order(army: Array, enemy_army: Array, you_first := true) -> Arr
 		if i < second.size():
 			order.append(second[i])
 	return order
+
+
+static func fresh_first(army: Array) -> Array:
+	return army.filter(func(u): return u.fresh) + army.filter(func(u): return not u.fresh)
+
+
+static func end_of_fight(army: Array, enemy_army: Array) -> void:
+	# After every fight: nobody is new any more, and insults wear off a little.
+	for unit in army + enemy_army:
+		unit.fresh = false
+		unit.weakened = max(0, unit.weakened - 1)
 
 
 static func unit_turn(unit: Unit, attackers: Array, defenders: Array, hero_hp: int,
@@ -98,6 +132,8 @@ static func unit_turn(unit: Unit, attackers: Array, defenders: Array, hero_hp: i
 		hero_hp = kondor_throw(unit, attackers, hero_hp, hero_name, log)
 	elif unit.ability == "wheel":
 		essence += wheel_attack(unit, attackers, defenders, log)
+	elif unit.ability == "insult":
+		insult(unit, defenders, log)
 	else:
 		var target = pick_target(unit, defenders)
 		if target != null:
@@ -175,6 +211,19 @@ static func kondor_bite(kondor: Unit, defenders: Array, hero_hp: int, hero_name:
 	return [hero_hp, hit(kondor, target, kondor.bite, defenders, log)]
 
 
+static func insult(harpy: Unit, defenders: Array, log: Array) -> void:
+	# The Harpy screeches insults at a Gnome or Archer (one that isn't upset yet, if it
+	# can find one). Weakened, it takes double damage for a while.
+	var targets := defenders.filter(func(d): return d.name in INSULT_TARGETS)
+	var calm := targets.filter(func(d): return d.weakened == 0)
+	if targets.is_empty():
+		return
+	var target: Unit = (calm if not calm.is_empty() else targets).pick_random()
+	target.weakened = WEAKENED_FIGHTS + 1  # this fight counts too: it wears off at fight ends
+	log.append("%s screeches insults at the %s! It's weakened: double damage for %d more fights."
+			% [harpy.name, target.name, WEAKENED_FIGHTS])
+
+
 static func wheel_attack(skelly: Unit, army: Array, defenders: Array, log: Array) -> int:
 	# Hits every unit in the front row. With a Kondor around, the wheel rolls down its
 	# back, over the front row and into the back row, much harder.
@@ -198,10 +247,17 @@ static func hit(unit: Unit, target: Unit, damage: int, defenders: Array, log: Ar
 	# One unit hits another. Returns 1 if the target died and dropped essence, else 0.
 	if is_drunk_miss(unit, log):
 		return 0
+	if unit.ability == "wheel" and target.shell:
+		target.shell = false
+		log.append("The %s's shell blocks the wheel and cracks!" % target.name)
+		return 0
 	var effective := ""
 	if target.name == unit.prefers:
 		damage *= BONUS_MULTIPLIER
 		effective = " Super effective!"
+	if target.weakened:
+		damage *= WEAKENED_MULTIPLIER
+		effective += " (weakened)"
 	target.hp -= damage
 	log.append("%s hits %s for %d damage.%s" % [unit.name, target.name, damage, effective])
 	if target.hp > 0:
@@ -242,10 +298,20 @@ static func fold_penalty(army: Array, log: Array) -> void:
 
 # ---------- Enemy shopping ----------
 
-static func enemy_shopping(points: int, enemy_army: Array, player_army: Array, log: Array) -> int:
+static func enemy_deploy(points: int, enemy_army: Array, player_army: Array, log: Array,
+		boss_level := 1) -> int:
+	# The boss's opening army (OPENING_ARMY), then normal shopping with the rest.
+	for unit_type in OPENING_ARMY:
+		if points >= unit_type["cost"]:
+			points = buy_unit(unit_type, enemy_army, points, log, "The Goblin King")
+	return enemy_shopping(points, enemy_army, player_army, log, boss_level)
+
+
+static func enemy_shopping(points: int, enemy_army: Array, player_army: Array, log: Array,
+		boss_level := 1) -> int:
 	# Buy what the Goblin King wants most. Save up if it's nearly affordable.
 	while true:
-		var wish := enemy_wish(enemy_army, player_army)
+		var wish := enemy_wish(enemy_army, player_army, boss_level)
 		if points >= wish["cost"]:
 			points = buy_unit(wish, enemy_army, points, log, "The Goblin King")
 		elif points >= wish["cost"] / 2:
@@ -258,12 +324,16 @@ static func enemy_shopping(points: int, enemy_army: Array, player_army: Array, l
 	return points
 
 
-static func enemy_wish(enemy_army: Array, player_army: Array) -> Dictionary:
+static func enemy_wish(enemy_army: Array, player_army: Array, boss_level := 1) -> Dictionary:
 	var names := enemy_army.map(func(unit): return unit.name)
+	var insultable := player_army.filter(func(unit): return unit.name in INSULT_TARGETS).size()
 	# A Kondor once there's an army for it to help
 	if not "Bulbous Kondor" in names and enemy_army.size() >= 3:
 		return KONDOR
 	# About one Skelly for every 3 of your units
 	if names.count("Mr Skelly") < max(1, player_army.size() / 3):
 		return SKELLY
+	# From boss 2: a Harpy for every 3 Gnomes and Archers you have
+	if available(HARPY, boss_level) and names.count("Harpy") < insultable / 3:
+		return HARPY
 	return GOBLIN

@@ -3,6 +3,7 @@ extends SceneTree
 ##   recruit_gnome   - a squeaky little "hup-hey!" and a jingle of his hat bell
 ##   recruit_archer  - the bow creaks, the string twangs, an arrow whooshes into wood
 ##   recruit_phoenix - a burst of crackling fire and a bird cry with an echo
+##   recruit_turtle  - two wooden knocks on his shell and a posh little "hm-hm"
 ## Run from the project folder:
 ##   Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://scripts/tools/make_unit_sounds.gd
 ## Writes assets/sounds/recruit_<unit key>.wav. Replace them with real sounds any time.
@@ -20,7 +21,8 @@ func _initialize() -> void:
 	save("recruit_gnome", gnome())
 	save("recruit_archer", archer())
 	save("recruit_phoenix", phoenix())
-	print("Wrote recruit_gnome, recruit_archer, recruit_phoenix to ", OUT)
+	save("recruit_turtle", turtle())
+	print("Wrote recruit_gnome, recruit_archer, recruit_phoenix, recruit_turtle to ", OUT)
 	quit()
 
 
@@ -230,4 +232,16 @@ func cry(seconds: float) -> PackedFloat32Array:
 		pitch *= 1.0 + 0.035 * sin(TAU * 26.0 * i / RATE)
 		phase = fmod(phase + pitch / RATE, 1.0)
 		out[i] = sin(TAU * phase) + 0.45 * sin(2 * TAU * phase) + 0.2 * sin(3 * TAU * phase)
+	return out
+
+
+func turtle() -> PackedFloat32Array:
+	var out := silence(1.0)
+	# Knock, knock: a hollow wooden shell
+	for start in [0.0, 0.16]:
+		add(out, fade(pluck(180, 0.2, 0.95), 0.001, 14.0), start, 1.0)
+		add(out, fade(filtered(noise(0.04), "lowpass", 700, 300, 1.0), 0.001, 50), start, 0.8)
+	# A low, posh "hm-hm" (a hummed "m": a deep buzz through a closed-mouth formant)
+	add(out, fade(voice(150, 140, 0.16, [[250, 1.0], [1000, 0.2]]), 0.02, 6), 0.42, 0.9)
+	add(out, fade(voice(140, 118, 0.26, [[250, 1.0], [1000, 0.2]], 5.0), 0.02, 4), 0.62, 0.9)
 	return out

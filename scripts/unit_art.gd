@@ -19,6 +19,8 @@ static func draw(ci: CanvasItem, unit_name: String, center: Vector2, size: float
 		"Gnome": gnome(ci, center, k)
 		"Elven Archer": archer(ci, center, k)
 		"Phoenix": phoenix(ci, center, k)
+		"Turtle": turtle(ci, center, k)
+		"Harpy": harpy(ci, center, k)
 		"Inebriated Goblin": goblin(ci, center, k)
 		"Mr Skelly": skelly(ci, center, k)
 		"Bulbous Kondor": kondor(ci, center, k)
@@ -102,6 +104,29 @@ static func phoenix(ci: CanvasItem, c: Vector2, k: float) -> void:
 	dot(ci, c, k, 2, -11, 1.3, Color.BLACK)
 
 
+static func turtle(ci: CanvasItem, c: Vector2, k: float) -> void:
+	# A distinguished turtle: thick domed shell, stubby legs, and a monocle.
+	for leg in [[-13, 15], [9, 15]]:
+		shape(ci, c, k, [[leg[0], leg[1]], [leg[0] + 5, leg[1]], [leg[0] + 5, leg[1] + 7],
+				[leg[0], leg[1] + 7]], Color("#9ccc65"))
+	ring(ci, c, k, 15, 2, 6.5, Color("#9ccc65"))                                     # head
+	ci.draw_colored_polygon(ellipse(c + Vector2(-3, 6) * k, 17 * k, 13 * k), Color("#6d4c41"))  # shell
+	ci.draw_colored_polygon(ellipse(c + Vector2(-3, 4) * k, 13 * k, 9 * k), Color("#8d6e63"))
+	for plate in [[-9, 3], [-3, 0], [3, 3], [-3, 8]]:                                 # shell plates
+		ci.draw_arc(c + Vector2(plate[0], plate[1]) * k, 3.5 * k, 0, TAU, 12, Color("#5d4037"), k)
+	dot(ci, c, k, 17, 0, 1.2, Color.BLACK)                                            # eye...
+	ci.draw_arc(c + Vector2(17, 0) * k, 3 * k, 0, TAU, 16, Color.GOLD, 1.2 * k)      # ...monocle
+	line(ci, c, k, [17, 3], [16, 10], Color.GOLD, 0.8)                                # its chain
+
+
+static func turtle_cracks(ci: CanvasItem, c: Vector2, k: float) -> void:
+	# Drawn over the Turtle once the wheel has broken its shell.
+	line(ci, c, k, [-12, -2], [-6, 4], Color.BLACK, 1.3)
+	line(ci, c, k, [-6, 4], [-9, 9], Color.BLACK, 1.3)
+	line(ci, c, k, [2, -3], [5, 3], Color.BLACK, 1.3)
+	line(ci, c, k, [5, 3], [1, 8], Color.BLACK, 1.3)
+
+
 # ---------- The Goblin King's units ----------
 
 static func goblin(ci: CanvasItem, c: Vector2, k: float) -> void:
@@ -119,6 +144,22 @@ static func goblin(ci: CanvasItem, c: Vector2, k: float) -> void:
 	shape(ci, c, k, [[13, -2], [15, -2], [15, 3], [13, 3]], Color("#388e3c"))
 	dot(ci, c, k, 15, -15, 2, Color(1, 1, 1, 0.7))                                   # hic! bubbles
 	dot(ci, c, k, 19, -19, 1.4, Color(1, 1, 1, 0.6))
+
+
+static func harpy(ci: CanvasItem, c: Vector2, k: float) -> void:
+	# A shrieking bird-woman with a big mouth for insults.
+	shape(ci, c, k, [[-4, -2], [-23, -12], [-18, 2], [-22, 8], [-5, 8]], Color("#ad1457"))  # wings
+	shape(ci, c, k, [[4, -2], [23, -12], [18, 2], [22, 8], [5, 8]], Color("#ad1457"))
+	ci.draw_colored_polygon(ellipse(c + Vector2(0, 7) * k, 8 * k, 11 * k), Color("#f06292"))  # body
+	line(ci, c, k, [-3, 17], [-5, 23], Color("#ffca28"), 2.0)                        # talons
+	line(ci, c, k, [3, 17], [5, 23], Color("#ffca28"), 2.0)
+	shape(ci, c, k, [[-8, -12], [-4, -22], [0, -14], [4, -22], [8, -12]], Color("#4a148c"))  # wild hair
+	ring(ci, c, k, 0, -8, 7, Color("#f8bbd0"))                                       # face
+	line(ci, c, k, [-5, -12], [-2, -10], Color.BLACK, 1.2)                           # angry brows
+	line(ci, c, k, [5, -12], [2, -10], Color.BLACK, 1.2)
+	ci.draw_colored_polygon(ellipse(c + Vector2(0, -4) * k, 3 * k, 2.2 * k), Color("#4a0e0e"))  # shouting mouth
+	shape(ci, c, k, [[9, -14], [15, -18], [13, -12]], Color.WHITE)                   # speech spikes:
+	shape(ci, c, k, [[10, -8], [17, -8], [12, -5]], Color.WHITE)                     # insults!
 
 
 static func skelly(ci: CanvasItem, c: Vector2, k: float) -> void:

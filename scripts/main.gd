@@ -40,6 +40,7 @@ const TURN_SOUNDS := [
 	["throws an", "throw"], ["lunges across|Chomp!", "bite"],
 	["rolls the wheel down", "wheel_combo"], ["launches the wheel", "wheel"],
 	["hiccups", "miss"], ["hits (you|the Goblin King) for", "hero_hit"],
+	["shell blocks the wheel", "hit_super"], ["screeches insults", "pot_lose"],
 	["Super effective!", "hit_super"], [" hits ", "hit"],
 ]
 # ...and what came of it, played a moment later
@@ -71,6 +72,7 @@ var turn_queue := []
 var busy := false      # true while cards animate: the buttons wait
 var artefacts := []    # your unused Artefacts
 var pending_artefact = null  # an artefact waiting for you to click a troop
+var shop_kind := ""    # which shop is open: "essence" or "dwarf"
 
 # ---------- UI nodes ----------
 var sfx: Sfx
@@ -258,6 +260,9 @@ func build_layout() -> void:
 		picture.draw.connect(func(): UnitArt.draw(picture, unit_type["name"], Vector2(28, 25), 40))
 		face.add_child(picture)
 		var text := make_label(face, 14, false, "%s\n%d points" % [unit_type["name"], unit_type["cost"]])
+		if unit_type.get("from_boss", 1) > 1:
+			text.set_meta("locked_text", "%s\nfrom boss %d" % [unit_type["name"], unit_type["from_boss"]])
+			text.set_meta("open_text", text.text)
 		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		unit_buttons.append(button)
@@ -442,25 +447,47 @@ func toggle_sound() -> void:
 # ---------- Shop ----------
 
 func show_shop() -> void:
+	# The essence shop, after every boss: upgrades for you, the hero.
 	phase = "shop"
-	open_popup("Shop - you have %d essence" % essence)
-	for item in Shop.SHOP_ITEMS:
-		var text := "%s (%d essence)\n%s" % [item["name"], item["cost"], item["description"]]
-		var button := make_button(popup_box, text, func(): buy_upgrade(item))
-		button.custom_minimum_size.x = 380
-		button.disabled = essence < item["cost"]
-	make_button(popup_box, "Continue to next boss", leave_shop)
+	shop_kind = "essence"
+	open_popup("Essence Shop - you have %d essence" % essence)
+	add_shop_items(Shop.ESSENCE_ITEMS, show_shop)
+	make_button(popup_box, "Continue", leave_shop)
 	refresh()
 
 
-func buy_upgrade(item: Dictionary) -> void:
+func show_dwarf_shop() -> void:
+	# The Dwarf Shop, a stop on the road from boss 2: upgrades for your units.
+	phase = "shop"
+	shop_kind = "dwarf"
+	open_popup("Dwarf Shop - you have %d essence" % essence)
+	make_label(popup_box, 13, false, "\"Finest dwarven craftsmanship! Sharper, tougher, shinier.\"")
+	add_shop_items(Shop.DWARF_ITEMS, show_dwarf_shop)
+	make_button(popup_box, "Back on the road", leave_dwarf_shop)
+	refresh()
+
+
+func add_shop_items(items: Array, reopen: Callable) -> void:
+	for item in items:
+		var text := "%s (%d essence)\n%s" % [item["name"], item["cost"], item["description"]]
+		var button := make_button(popup_box, text, func(): buy_upgrade(item, reopen))
+		button.custom_minimum_size.x = 380
+		button.disabled = essence < item["cost"]
+
+
+func buy_upgrade(item: Dictionary, reopen: Callable) -> void:
 	var log := []
 	var before := essence
 	essence = Shop.buy_upgrade(item, essence, upgrades, log)
 	if essence < before:
 		sfx.play("shop_buy")
 	write_log(log)
-	show_shop()  # rebuild, so the buttons match the essence left
+	reopen.call()  # rebuild, so the buttons match the essence left
+
+
+func leave_dwarf_shop() -> void:
+	close_popup()
+	show_map()
 
 
 func leave_shop() -> void:
@@ -489,7 +516,7 @@ func new_game() -> void:
 	dealer = "enemy"  # swaps before every poker game, so you deal first
 	fight_token += 1  # stops a fight that was still playing
 	fight_count = 0
-	artefacts = []
+	artefacts = Artefact.starting_artefacts()  # the Lens of Truth
 	field.marked = null
 	log_lines.clear()
 	world_map.reset()
@@ -505,7 +532,10 @@ func show_map() -> void:
 
 func on_waypoint_chosen(waypoint: Dictionary) -> void:
 	write_log(["You arrive at %s." % waypoint["name"]])
-	start_next_boss()
+	if waypoint["kind"] == "shop":
+		show_dwarf_shop()
+	else:
+		start_next_boss()
 
 
 func start_deployment() -> void:
@@ -522,7 +552,7 @@ func start_deployment() -> void:
 	sfx.play("boss_appear")
 	var log := ["--- Deployment: boss %d ---" % boss_level]
 	enemy_points += Rules.STARTING_POOL  # the boss gets the same pool
-	enemy_points = Units.enemy_shopping(enemy_points, enemy_army, army, log)
+	enemy_points = Units.enemy_deploy(enemy_points, enemy_army, army, log, boss_level)
 	log.append("You get +%d points to recruit troops." % Rules.STARTING_POOL)
 	write_log(log)
 	busy = false
@@ -541,6 +571,8 @@ func start_poker_game() -> void:
 	var log := ["--- Poker game %d ---" % game_number]
 	hand = PokerGame.new(chips, dealer, log)
 	hand.enemy_hp_share = enemy_hp / float(Shop.boss_hp(boss_level))
+	for artefact in artefacts:
+		artefact.tick()  # recharging artefacts (the Lens) count poker games
 	phase = "betting"
 	await present(log)
 	await enemy_turns()
@@ -635,7 +667,7 @@ func enemy_scores_and_shops(log: Array) -> void:
 			log.append("The Goblin King won the poker hand: +%d bonus points." % bonus)
 		enemy_points += score
 		log.append("The Goblin King scores a %s: +%d points." % [scored[0], score])
-	enemy_points = Units.enemy_shopping(enemy_points, enemy_army, army, log)
+	enemy_points = Units.enemy_shopping(enemy_points, enemy_army, army, log, boss_level)
 
 
 func click_card(view: CardView) -> void:
@@ -716,6 +748,14 @@ func upgraded(unit_type: Dictionary) -> Dictionary:
 
 func choose_artefact(artefact: Artefact) -> void:
 	# Click an artefact, then a troop. Clicking the artefact again cancels.
+	# Table artefacts (the Lens of Truth) work at once, during the betting.
+	if artefact.target == "table":
+		var log := []
+		if artefact.play(hand, army, log):
+			sfx.play("artefact")
+		write_log(log)
+		refresh()
+		return
 	if pending_artefact == artefact:
 		pending_artefact = null
 	else:
@@ -730,7 +770,8 @@ func click_unit(unit: Unit) -> void:
 		return
 	var log := []
 	if pending_artefact.play(unit, army, log):
-		artefacts.erase(pending_artefact)  # used up: it vanishes
+		if pending_artefact.used:
+			artefacts.erase(pending_artefact)  # one-use: it vanishes
 		pending_artefact = null
 		sfx.play("artefact")
 	write_log(log)
@@ -745,11 +786,14 @@ func update_artefacts() -> void:
 	make_label(artefact_row, 14, true, "Artefacts:")
 	if artefacts.is_empty():
 		make_label(artefact_row, 13, false, "none")
-	var usable := phase in ["deploy", "buy"] and not busy
 	for artefact in artefacts:
-		var button := make_button(artefact_row, "%s\n%s" % [artefact.name, artefact.target],
+		var usable: bool = phase in ["deploy", "buy"] and not busy
+		if artefact.target == "table":  # the Lens: during the betting, when it's charged
+			usable = phase == "betting" and not busy and artefact.ready() and not hand.revealed
+		var status: String = "ready in %d hands" % artefact.charge if artefact.charge else artefact.target
+		var button := make_button(artefact_row, "%s\n%s" % [artefact.name, status],
 				func(): choose_artefact(artefact))
-		button.custom_minimum_size = Vector2(140, 40)
+		button.custom_minimum_size = Vector2(150, 40)
 		button.disabled = not usable
 		if artefact == pending_artefact:
 			button.modulate = Color(1.4, 1.2, 0.5)  # glows while waiting for a target
@@ -844,6 +888,7 @@ func play_turn_sounds(log: Array) -> void:
 
 func end_fight() -> void:
 	field.marked = null
+	Units.end_of_fight(army, enemy_army)  # new troops settle in, insults wear off
 	# Out of chips ends the run even if the boss fell in the same fight:
 	# you couldn't post the blinds against the next boss
 	if chips["you"] == 0:
@@ -1009,6 +1054,11 @@ func update_card_flags() -> void:
 		view.glow = has_card and mine and view.card in best_cards
 		view.set_clickable(can_pick and mine and has_card)
 		view.queue_redraw()
+	var coming := hand.upcoming_board() if hand and hand.revealed and not hand.betting_done else []
+	for i in 5:
+		var view: CardView = board_views[i]
+		var shown := 5 - coming.size()
+		view.set_ghost(coming[i - shown] if i >= shown and view.card == null else null)
 
 
 func update_hand_label() -> void:
@@ -1053,8 +1103,12 @@ func update_buttons() -> void:
 	var shopping := phase in ["buy", "deploy"] and not busy
 	for i in unit_buttons.size():
 		var cost: int = Units.PLAYER_UNITS[i]["cost"]
-		unit_buttons[i].disabled = not (shopping and points >= cost)
+		var open := Units.available(Units.PLAYER_UNITS[i], boss_level)
+		unit_buttons[i].disabled = not (shopping and points >= cost and open)
 		unit_button_faces[i].modulate.a = 0.4 if unit_buttons[i].disabled else 1.0
+		var label: Label = unit_button_faces[i].get_child(1)
+		if label.has_meta("locked_text"):
+			label.text = label.get_meta("open_text") if open else label.get_meta("locked_text")
 
 
 # ---------- Message log ----------

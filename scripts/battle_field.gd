@@ -181,6 +181,11 @@ func draw_unit(unit: Unit, pos: Vector2) -> void:
 	draw_colored_polygon(UnitArt.ellipse(center + Vector2(0, s * 0.42), s * 0.42, s * 0.14),
 			Color(0.12, 0.53, 0.9, 0.55) if mine else Color(0.78, 0.16, 0.16, 0.55))
 	UnitArt.draw(self, unit.name, center, s)
+	if unit.ability == "shell" and not unit.shell:
+		UnitArt.turtle_cracks(self, center, s / 46.0)
+	if unit.weakened:  # insulted: takes double damage for a while
+		draw_circle(pos + Vector2(s - 4, 4), 9, Color("#c62828"))
+		text_centered(pos + Vector2(s - 4, 4), "x2", 11, Color.WHITE)
 
 	# Small HP bar under the unit
 	var bottom := pos.y + s
