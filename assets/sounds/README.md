@@ -1,11 +1,11 @@
 # Sound effects
 
-Placeholder sounds, synthesised by `prototype/make_sounds.py` (rerun it to rebuild them).
+Placeholder sounds, synthesised by a script (since removed; the recruit sounds come from
+`scripts/tools/make_unit_sounds.gd`).
 To use a real sound, replace the file and keep its name. `name_2.wav`, `name_3.wav` are
 variants of `name`: the game picks one at random.
 
-The Python prototype triggers these from log lines (`prototype/sounds.py`). In Godot,
-play the same names from signals.
+`scripts/main.gd` plays them (through `scripts/sfx.gd`) the moment things happen on screen.
 
 | Sound | When |
 |---|---|
@@ -18,7 +18,8 @@ play the same names from signals.
 | fold | a fold |
 | pot_win / pot_lose | you win / the enemy wins the pot |
 | hand_high_card ... hand_straight_flush | you confirm a scoring hand (better hands climb higher) |
-| recruit / enemy_recruit | you / the Goblin King recruit a troop |
+| recruit_gnome / recruit_archer / recruit_phoenix | you recruit that unit (made by `scripts/tools/make_unit_sounds.gd`) |
+| recruit / enemy_recruit | fallback for other units / the Goblin King recruits a troop |
 | fight_start | a fight begins |
 | hit / hit_super | a unit hits a unit / a favourite target (x2) |
 | hero_hit | a unit hits a hero |

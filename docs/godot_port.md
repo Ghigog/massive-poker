@@ -14,7 +14,12 @@ Lives in the root Godot project: `scenes/main.tscn` (main scene) and `scripts/`.
 | scripts/battle_field.gd, hp_bar.gd | gui.py | field drawing, damage numbers, HP bars |
 | scripts/artefact.gd | artefacts.py | one-use artefact cards |
 | scripts/card_view.gd | (new) | one card: drawing, deal/flip/select/clear animations |
-| scripts/sfx.gd | sounds.py | sound effects via AudioStreamPlayers (files in assets/sounds) |
+| scripts/sfx.gd | (new) | sound effects via AudioStreamPlayers (files in assets/sounds) |
+| scripts/compendium.gd | (new) | the unit book (top-left button): drawings, stats, abilities |
+| scripts/unit_art.gd | (new) | crude unit drawings used on the field, buy buttons and compendium |
+| scripts/stat_badge.gd | (new) | coloured chips / points / essence / pot counters |
+| scripts/world_map.gd | (new) | top-down map with waypoints between bosses (Godot only) |
+| scripts/tools/make_unit_sounds.gd | (new) | makes recruit_gnome/archer/phoenix.wav (run headless with --script) |
 
 Notes:
 - The UI is built in code (scenes/main.tscn is a single empty Control), so no scene editing is needed.
@@ -28,3 +33,7 @@ Notes:
   goes on. Timings are the constants at the top of main.gd (slow on purpose).
 - Sounds are played by main.gd at the moment things happen (card lands, flips, bets, hits),
   not from log text. Volumes per sound are in sfx.gd. A unit's turn makes at most 2 sounds.
+- Godot-only (no Python version): card animations, sounds, grass, the world map, the compendium,
+  unit drawings, badges and button colours. The speed buttons (x1/x2/x5) also speed up the cards. The map's
+  forks are only scenery: every road leads to the next boss level. If choices ever change
+  the rules, write that in Python first, then port it.

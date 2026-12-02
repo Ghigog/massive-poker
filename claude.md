@@ -5,9 +5,9 @@ A poker-hand incremental card game with a silly, Munchkin-style tone. Small team
 
 ## Core loop (current design)
 - Heads-up Texas Hold'em against the AI. Each poker game uses a fresh 52-card deck: 2 hole cards each (enemy's hidden), then flop (3), turn (1), river (1) on the table.
-- Deployment: each boss starts with a 40-point pool (`rules.STARTING_POOL`) and the troop shop open before any cards are dealt.
+- Deployment: each boss starts with a 355-point pool (`rules.STARTING_POOL`: 3 Gnomes + 2 Archers + 1 Phoenix) and the troop shop open before any cards are dealt. The boss gets the same pool and shops at the same time.
 - 4 betting rounds per poker game (pre-flop, flop, turn, river). Blinds 5/10. Bet buttons: min (10 pre-flop/flop, 20 turn/river), half pot, pot, all-in; max one bet + one raise per round. You start with 800 chips; boss 1 has 800, +200 per later boss.
-- Enemy betting AI: bets by hand strength (own cards + table, discounts a scary table), calls by pot odds, bluffs half-pot/pot 8% of the time.
+- Enemy betting AI: bets by hand strength (own cards + table, discounts a scary table), calls by pot odds, bluffs half-pot/pot 8% of the time. A hurt boss folds less when it has most of the chips (folds feed your troops) and more when it's short (`poker.STUBBORN`).
 - Chips and points are separate. Chips are only for betting; the pot goes to the best 7-card poker hand (or to whoever didn't fold).
 - After the betting, the player clicks 1-5 cards (own + table) to build a hand, then confirms to score points. Folding = no points that game; the other player gets a small consolation (10 points). Your best-scoring cards always have a pulsing gold border.
 - Points, Balatro-style: only the scoring cards count. (base + card values) x mult. Face cards 10, ace 11, numbers face value. High card = one card, value halved (1-5 pts), so it can't buy anything; a pair is the minimum for a Gnome.
@@ -33,15 +33,15 @@ A poker-hand incremental card game with a silly, Munchkin-style tone. Small team
 - `prototype/shop.py`: essence upgrades between bosses, boss HP/chips scaling.
 - `prototype/poker.py`: one Hold'em game: blinds, bet sizes, pot, enemy betting AI.
 - `prototype/artefacts.py`: one-use artefact cards (name, effect, used flag).
-- `prototype/sounds.py`: plays sound effects (winsound on Windows), mostly triggered by log lines. `prototype/make_sounds.py` synthesises the placeholder .wav files into `assets/sounds/` (shared with Godot; list in its README).
 - `prototype/sim.py`: balance sim (no betting/chips/folds, best hands, a few buying strategies; reports how often you buy nothing). Run `python sim.py` or `python sim.py tune` from `prototype/`.
 - `prototype/gui.py`: Tkinter window (HP bars, table, clickable cards, troops drawn on the field). Run `python prototype/gui.py`.
-- Godot port (root Godot 4.7 project): `scenes/main.tscn` + `scripts/*.gd`, one script per Python file, plus `card_view.gd` (animated cards) and `sfx.gd` (sounds). Matches the Python rules as of Dec 2026. See `docs/godot_port.md`. `prototype/.gdignore` keeps Godot out of the Python folder.
+- Godot port (root Godot 4.7 project): `scenes/main.tscn` + `scripts/*.gd`, one script per Python file, plus Godot-only presentation: `card_view.gd` (animated cards), `sfx.gd` (sounds, files in `assets/sounds/`), `world_map.gd` (waypoint map), `compendium.gd` (unit book), `unit_art.gd` (unit drawings), `stat_badge.gd` (chips/points badges). Matches the Python rules as of Dec 2026. See `docs/godot_port.md`. `prototype/.gdignore` keeps Godot out of the Python folder.
 
 ## How to work with me
 - Feel free to write large chunks of code
 - Keep the code simple and readable: plain Python, small functions, no heavy libraries.
 - Ask me questions instead of guessing design decisions.
+- Python (`prototype/`) is for game logic only. Visuals, sound, animation, the map: Godot only. Logic changes: Python first, then port to Godot.
 - Keep responses short.
 - You can take screenshots, test the game etc.
 

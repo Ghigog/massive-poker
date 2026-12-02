@@ -26,22 +26,17 @@ const ZONES := {
 # The boss gets scarier as you go: purple, blue, teal, orange, red, then black
 const BOSS_COLOURS := ["#8e24aa", "#3949ab", "#00897b", "#f4511e", "#c62828", "#212121"]
 
-# How each unit is drawn: [colour, letter, shape]
-const UNIT_LOOKS := {
-	"Gnome": ["#64b5f6", "G", "circle"],
-	"Elven Archer": ["#aed581", "A", "square"],
-	"Phoenix": ["#ff7043", "P", "triangle"],
-	"Inebriated Goblin": ["#66bb6a", "g", "circle"],
-	"Mr Skelly": ["#eeeeee", "S", "square"],
-	"Bulbous Kondor": ["#9575cd", "K", "triangle"],
-}
-
 signal unit_clicked(unit: Unit)
 
 var game  # the main scene: army, enemy_army, boss_level
 var marked = null  # top-left of the unit whose turn it is (gold ring), or null
 var targets := []  # units an artefact can be used on: outlined, clickable
 var font := ThemeDB.fallback_font
+var grass_height := 0        # the grass below is made once per field height
+var grass_patches := []      # [centre, radius, colour]: lighter and darker patches
+var blade_points := PackedVector2Array()   # every grass blade: start, end, start, end...
+var blade_colours := PackedColorArray()
+var flowers := []            # [position, colour]
 
 
 func _init() -> void:
@@ -101,7 +96,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	var height := field_height()
-	draw_rect(Rect2(0, 0, FIELD_W, height), Color("#7cb342"))  # grass
+	draw_grass(height)
 	draw_dashed_line(Vector2(MIDDLE, 0), Vector2(MIDDLE, height), Color("#558b2f"), 3, 8)
 
 	draw_player_hero(Vector2(15, 40))
@@ -113,10 +108,10 @@ func _draw() -> void:
 		var width: int = ZONES[zone][2] * STEP
 		var left := near_x - width if direction < 0 else near_x
 		var rect := Rect2(left, 6, width, height - 12)
-		draw_rect(rect, Color("#8bc34a"))
-		draw_rect(rect, Color("#558b2f"), false, 1.0)
+		draw_rect(rect, Color(1, 1, 1, 0.08))  # see-through, so the grass shows
+		draw_rect(rect, Color(0.15, 0.3, 0.05, 0.45), false, 1.0)
 		var row_name: String = zone.split(" ")[1]
-		text_centered(Vector2(left + width / 2.0, 16), row_name.to_upper() + " ROW", 11, Color("#33691e"))
+		text_centered(Vector2(left + width / 2.0, 16), row_name.to_upper() + " ROW", 11, Color("#2e4d12"))
 
 	var spots := compute_spots()
 	for unit in spots:
@@ -132,30 +127,60 @@ func _draw() -> void:
 		draw_rect(Rect2(marked - Vector2(4, 4), Vector2.ONE * (UNIT_SIZE + 8)), Color.GOLD, false, 3.0)
 
 
+# ---------- Grass ----------
+
+func make_grass(height: int) -> void:
+	# Random but always the same (fixed seed), so the grass doesn't jump around on redraws.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	grass_height = height
+	grass_patches.clear()
+	blade_points.clear()
+	blade_colours.clear()
+	flowers.clear()
+	var greens := [Color("#558b2f"), Color("#689f38"), Color("#7cb342"), Color("#9ccc65"), Color("#4e7d23")]
+	for i in 26:
+		var light := rng.randf() < 0.5
+		grass_patches.append([Vector2(rng.randf() * FIELD_W, rng.randf() * height),
+				rng.randf_range(40, 110), Color(1, 1, 0.6, 0.07) if light else Color(0, 0.15, 0, 0.08)])
+	for i in FIELD_W * height / 260:  # one tuft for every ~260 square pixels
+		var root := Vector2(rng.randf() * FIELD_W, rng.randf() * height)
+		for blade in 3:
+			var tip := root + Vector2(rng.randf_range(-4, 4), -rng.randf_range(4, 9))
+			blade_points.append(root + Vector2(blade - 1, 0))
+			blade_points.append(tip)
+			var colour: Color = greens[rng.randi() % greens.size()]
+			blade_colours.append(colour)
+	for i in 30:
+		flowers.append([Vector2(rng.randf() * FIELD_W, rng.randf() * height),
+				[Color("#fff9c4"), Color("#ffffff"), Color("#f8bbd0")][rng.randi() % 3]])
+
+
+func draw_grass(height: int) -> void:
+	if height != grass_height:
+		make_grass(height)
+	draw_rect(Rect2(0, 0, FIELD_W, height), Color("#6fa83a"))
+	for patch in grass_patches:
+		draw_circle(patch[0], patch[1], patch[2])
+	draw_multiline_colors(blade_points, blade_colours, 1.2)
+	for flower in flowers:
+		draw_circle(flower[0], 2.0, flower[1])
+		draw_circle(flower[0], 0.8, Color("#ffb300"))
+
+
 func text_centered(center: Vector2, text: String, font_size: int, colour: Color) -> void:
 	draw_string(font, Vector2(center.x - 150, center.y + font_size * 0.35), text,
 			HORIZONTAL_ALIGNMENT_CENTER, 300, font_size, colour)
 
 
 func draw_unit(unit: Unit, pos: Vector2) -> void:
-	var look: Array = UNIT_LOOKS[unit.name]
-	var colour := Color(look[0])
-	var shape: String = look[2]
 	var s := float(UNIT_SIZE)
 	var center := pos + Vector2(s / 2, s / 2)
-	if shape == "circle":
-		draw_circle(center, s / 2, colour)
-		draw_arc(center, s / 2, 0, TAU, 32, Color.BLACK, 2.0)
-	elif shape == "square":
-		draw_rect(Rect2(pos, Vector2(s, s)), colour)
-		draw_rect(Rect2(pos, Vector2(s, s)), Color.BLACK, false, 2.0)
-	else:
-		var points := PackedVector2Array([pos + Vector2(s / 2, 0), pos + Vector2(s, s), pos + Vector2(0, s)])
-		draw_colored_polygon(points, colour)
-		points.append(points[0])
-		draw_polyline(points, Color.BLACK, 2.0)
-	var text_y := pos.y + s * (0.65 if shape == "triangle" else 0.5)
-	text_centered(Vector2(center.x, text_y), look[1], 18, Color.BLACK)
+	# A coloured base shows whose side a unit is on: blue for you, red for the Goblin King
+	var mine: bool = unit in game.army
+	draw_colored_polygon(UnitArt.ellipse(center + Vector2(0, s * 0.42), s * 0.42, s * 0.14),
+			Color(0.12, 0.53, 0.9, 0.55) if mine else Color(0.78, 0.16, 0.16, 0.55))
+	UnitArt.draw(self, unit.name, center, s)
 
 	# Small HP bar under the unit
 	var bottom := pos.y + s

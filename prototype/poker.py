@@ -29,6 +29,9 @@ HERO_CALL_CHANCE = 0.10   # chance to call anyway when the price looks too high
 # Rough chance to win for each hand strength (0 weak .. 3 monster). The enemy calls
 # when this is at least the share of the pot it has to pay ("pot odds").
 EQUITY = [0.2, 0.45, 0.7, 0.9]
+# A hurt boss hates folding when it's rich in chips (every fold feeds your troops), and
+# guards its chips when it's poor. Up to this much is added to (or taken from) its EQUITY.
+STUBBORN = 0.3
 
 STREETS = ["pre-flop", "flop", "turn", "river"]
 NEW_TABLE_CARDS = {"flop": 3, "turn": 1, "river": 1}
@@ -49,6 +52,7 @@ class PokerGame:
         self.betting_done = False
         self.winner = None
         self.final_pot = 0
+        self.enemy_hp_share = 1.0  # boss HP left, 0 to 1: the window sets it each game
         self.start_street()
         # Blinds: forced bets so there is something to play for
         self.put(dealer, SMALL_BLIND)
@@ -215,9 +219,17 @@ class PokerGame:
         if call <= 0:
             return "check", None
         price = call / (self.pot + call)  # the share of the final pot it has to pay
-        if EQUITY[strength] >= price or random.random() < HERO_CALL_CHANCE:
+        if EQUITY[strength] + self.stubbornness() >= price or random.random() < HERO_CALL_CHANCE:
             return "call", None
         return "fold", None
+
+    def stubbornness(self):
+        """How much less the boss wants to fold: up to +STUBBORN when it's nearly dead
+        but has most of the chips, down to -STUBBORN when it's nearly dead and poor.
+        A healthy boss plays normally (0)."""
+        danger = 1 - self.enemy_hp_share
+        chip_share = self.chips["enemy"] / max(1, self.chips["enemy"] + self.chips["you"])
+        return STUBBORN * danger * (chip_share - 0.5) * 2
 
     def enemy_hand_strength(self):
         """0 weak, 1 okay, 2 strong, 3 monster. Judged from its own 2 cards and the table."""

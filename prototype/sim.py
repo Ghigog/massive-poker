@@ -88,7 +88,8 @@ def play(strategy, level):
     hp, boss_hp = rules.PLAYER_HP, shop.boss_hp(level)
     enemy_points = shop.enemy_starting_points(level)
     army, enemy = [], []
-    # Deployment: spend the starting pool before any cards are dealt
+    # Deployment: both sides spend the starting pool before any cards are dealt
+    enemy_points = units.enemy_shopping(enemy_points + rules.STARTING_POOL, enemy, army, [])
     points = strategy(rules.STARTING_POOL, army, enemy)
     deployed = len(army) > 0
     buys = []
@@ -162,7 +163,7 @@ def tune(level=1):
     print(f"Boss {level}, mixed strategy, {TUNE_RUNS} fights each")
     print("pool  +/hand  gnome |  win  games  hp left | no buy  first  longest dry")
     original = GNOME["cost"], rules.STARTING_POOL, rules.POINTS_PER_HAND
-    for pool in (0, 30, 40, 50):
+    for pool in (0, 200, 355):
         for per_hand in (0, 5, 10):
             for gnome_cost in (20, 25, 30):
                 GNOME["cost"], rules.STARTING_POOL, rules.POINTS_PER_HAND = gnome_cost, pool, per_hand

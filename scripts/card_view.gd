@@ -89,9 +89,8 @@ func draw_face(rect: Rect2) -> void:
 	var colour := Color("#d32f2f") if Rules.is_red(card) else Color("#212121")
 	var rank: String = Rules.RANK_NAMES.get(card.x, str(card.x))
 	var suit: String = Rules.SUIT_SYMBOLS[card.y]
-	# Small rank and suit in the corner, big suit in the middle
-	draw_string(font, rect.position + Vector2(6, 18), rank, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, colour)
-	draw_string(font, rect.position + Vector2(6, 34), suit, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, colour)
+	# Rank in the corners, one big suit in the middle
+	draw_string(font, rect.position + Vector2(6, 20), rank, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, colour)
 	draw_string(font, rect.position + Vector2(0, 66), suit, HORIZONTAL_ALIGNMENT_CENTER,
 			CARD_SIZE.x, 34, colour)
 	draw_string(font, rect.position + Vector2(-6, CARD_SIZE.y - 6), rank, HORIZONTAL_ALIGNMENT_RIGHT,

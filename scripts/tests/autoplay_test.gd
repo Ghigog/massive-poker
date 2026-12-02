@@ -19,6 +19,9 @@ func _process(_delta):
 	if main.busy:
 		return false  # cards are animating
 	match main.phase:
+		"map":
+			if main.world_map.state == "choosing":
+				main.world_map.travel(main.world_map.choices().pick_random())
 		"deploy":
 			if main.points >= Units.PLAYER_UNITS[0]["cost"]:
 				main.buy_in_row(Units.PLAYER_UNITS[0], "front")

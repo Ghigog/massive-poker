@@ -22,6 +22,9 @@ const HERO_CALL_CHANCE := 0.10  # chance to call anyway when the price looks too
 # Rough chance to win for each hand strength (0 weak .. 3 monster). The enemy calls
 # when this is at least the share of the pot it has to pay ("pot odds").
 const EQUITY := [0.2, 0.45, 0.7, 0.9]
+# A hurt boss hates folding when it's rich in chips (every fold feeds your troops), and
+# guards its chips when it's poor. Up to this much is added to (or taken from) its EQUITY.
+const STUBBORN := 0.3
 
 const STREETS := ["pre-flop", "flop", "turn", "river"]
 const NEW_TABLE_CARDS := {"flop": 3, "turn": 1, "river": 1}
@@ -38,6 +41,7 @@ var folded = null        # "you" or "enemy" if someone folded
 var betting_done := false
 var winner = null
 var final_pot := 0
+var enemy_hp_share := 1.0  # boss HP left, 0 to 1: the main scene sets it each game
 var street_bets: Dictionary
 var bets_made := 0
 var acted: Dictionary    # used as a set: who has acted this street
@@ -235,9 +239,17 @@ func enemy_choice() -> Array:
 	if call <= 0:
 		return ["check", "min"]
 	var price := call / float(pot + call)  # the share of the final pot it has to pay
-	if EQUITY[strength] >= price or randf() < HERO_CALL_CHANCE:
+	if EQUITY[strength] + stubbornness() >= price or randf() < HERO_CALL_CHANCE:
 		return ["call", "min"]
 	return ["fold", "min"]
+
+
+func stubbornness() -> float:
+	# How much less the boss wants to fold: up to +STUBBORN when it's nearly dead but has
+	# most of the chips, down to -STUBBORN when it's nearly dead and poor. Healthy: 0.
+	var danger := 1.0 - enemy_hp_share
+	var chip_share: float = chips["enemy"] / float(max(1, chips["enemy"] + chips["you"]))
+	return STUBBORN * danger * (chip_share - 0.5) * 2.0
 
 
 func enemy_hand_strength() -> int:
