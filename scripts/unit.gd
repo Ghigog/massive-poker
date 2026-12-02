@@ -1,0 +1,36 @@
+class_name Unit
+extends RefCounted
+## One unit on the battlefield. Built from a unit type Dictionary (see units.gd).
+
+var name: String
+var cost: int
+var attack: int
+var hp: int
+var max_hp: int
+var cooldown: int
+var row: String           # "front" or "back"
+var ability               # "rebirth", "drunk", "wheel", "support" or null
+var prefers               # name of the favourite target, or null
+var rebirth: int          # % chance to be reborn (shop upgrades can raise it)
+var essence: int          # % chance to drop essence when killed by your units
+var charge: int
+var bite: int
+var bite_cooldown: int
+var bite_charge := 0      # has to work up an appetite first
+
+
+func _init(unit_type: Dictionary, chosen_row := "") -> void:
+	name = unit_type["name"]
+	cost = unit_type["cost"]
+	attack = unit_type["attack"]
+	hp = unit_type["hp"]
+	max_hp = unit_type["hp"]
+	cooldown = unit_type["cooldown"]
+	row = chosen_row if chosen_row != "" else unit_type["rows"][0]
+	ability = unit_type.get("ability")
+	prefers = unit_type.get("prefers")
+	rebirth = unit_type.get("rebirth", Units.REBIRTH_CHANCE)
+	essence = unit_type.get("essence", 0)
+	charge = cooldown  # newly recruited units are ready immediately
+	bite = unit_type.get("bite", 0)
+	bite_cooldown = unit_type.get("bite_cooldown", 0)
