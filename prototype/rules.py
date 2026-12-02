@@ -11,6 +11,8 @@ from itertools import combinations
 PLAYER_HP = 300             # tuned in a sim: median ~11 poker games
 ENEMY_HP = 30
 FOLD_CONSOLATION = 10       # points for the player who did NOT fold (placeholder)
+STARTING_POOL = 40          # points to spend on troops before the first hand of each boss
+POINTS_PER_HAND = 5         # guaranteed points every poker game, even after a fold (sim: python sim.py tune)
 
 # Each hand type gives: (base points, multiplier).
 # Points = (base + value of the scoring cards) x multiplier.

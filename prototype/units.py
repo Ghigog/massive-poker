@@ -45,7 +45,7 @@ WHEEL_COMBO = 3        # the wheel rolled down a Kondor's back hits 3x harder
 #   prefers: the unit it attacks first, for double damage
 #   essence: % chance to drop 1 essence when killed by your units (enemy units only)
 PLAYER_UNITS = [
-    {"name": "Gnome", "key": "gnome", "cost": 30, "attack": 3, "hp": 12, "cooldown": 1,
+    {"name": "Gnome", "key": "gnome", "cost": 25, "attack": 3, "hp": 12, "cooldown": 1,
      "rows": ["front"], "prefers": "Inebriated Goblin"},
     {"name": "Elven Archer", "key": "archer", "cost": 70, "attack": 9, "hp": 12, "cooldown": 2,
      "rows": ["back"], "prefers": "Bulbous Kondor"},

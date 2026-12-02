@@ -4,13 +4,15 @@ Run from the project folder:  python prototype/gui.py
 The rules live in rules.py, the betting in poker.py and the units in units.py.
 This file only draws things and reacts to clicks.
 
-Each poker game goes through phases:
+Each boss starts with "deploy" (spend the starting pool before any cards are dealt).
+Then each poker game goes through phases:
   "betting" -> "build" (pick your scoring cards) -> "buy" (units) -> Fight!
 """
 
 import re
 import tkinter as tk
 
+import artefacts
 import poker
 import rules
 import units
@@ -147,6 +149,19 @@ class GameWindow:
         # The field of play: your army on the left, the enemy's on the right
         self.field = tk.Canvas(self.root, width=FIELD_W, height=FIELD_H, highlightthickness=0)
         self.field.pack(pady=(4, 0))
+        self.field.bind("<Button-1>", self.click_field)
+
+        # Under the field: your artefacts (left) and the gamble pile (right, not built yet)
+        extras = tk.Frame(self.root)
+        extras.pack(fill="x", padx=20, pady=(4, 0))
+        self.artefact_frame = tk.Frame(extras)
+        self.artefact_frame.pack(side="left")
+        gamble = tk.Frame(extras, bg="#3a2f45", padx=6, pady=3)
+        gamble.pack(side="right")
+        tk.Label(gamble, text="?", font=CARD_FONT, width=2, bg="#5e4b6e", fg="#b39ddb",
+                 relief="raised", borderwidth=3).pack(side="left")
+        tk.Label(gamble, text="Look for Trouble\n(gamble pile, coming soon)", bg="#3a2f45",
+                 fg="#b39ddb", justify="left").pack(side="left", padx=6)
         enemy_help = "   ".join(f"{t['name']} ({t['cost']}): {units.SPECIALS[t['name']]}"
                                for t in units.ENEMY_UNITS)
         tk.Label(self.root, text="Goblin King's units:   " + enemy_help, fg="#ce93d8").pack()
@@ -170,12 +185,18 @@ class GameWindow:
         self.fold_button = tk.Button(actions, text="Fold", width=10,
                                      command=lambda: self.player_bet("fold"))
         self.call_button = tk.Button(actions, width=10, command=lambda: self.player_bet("call"))
-        self.raise_button = tk.Button(actions, width=10, command=lambda: self.player_bet("raise"))
+        # One button per bet size: min, half pot, pot, all-in
+        self.bet_buttons = {}
+        for option in poker.BET_OPTIONS:
+            self.bet_buttons[option] = tk.Button(
+                actions, width=11, command=lambda o=option: self.player_bet("raise", o))
         self.confirm_button = tk.Button(actions, text="Confirm hand", width=14,
                                         command=self.confirm_hand)
+        self.deal_button = tk.Button(actions, text="Deal cards", width=10,
+                                     command=self.start_poker_game)
         self.fight_button = tk.Button(actions, text="Fight!", width=10, command=self.fight)
-        for button in (self.fold_button, self.call_button, self.raise_button,
-                       self.confirm_button, self.fight_button):
+        for button in (self.fold_button, self.call_button, *self.bet_buttons.values(),
+                       self.confirm_button, self.deal_button, self.fight_button):
             button.pack(side="left", padx=4)
 
         unit_frame = tk.Frame(self.root)
@@ -295,13 +316,30 @@ class GameWindow:
         self.dealer = "enemy"  # swaps before every poker game, so you deal first
         self.fight_token += 1  # stops a fight that was still playing
         self.fight_count = 0   # who strikes first alternates with every fight
+        self.artefacts = []    # one-use cards, see artefacts.py
         self.clear_log()
-        self.start_poker_game()
+        self.start_deployment()
+
+    def start_deployment(self):
+        """Before the first hand of each boss: a pool of points and the troop shop."""
+        self.hand = None
+        self.selected = []
+        self.pending_artefact = None  # an artefact waiting for you to click a troop
+        self.points += rules.STARTING_POOL
+        self.artefacts += artefacts.new_artefacts()
+        self.phase = "deploy"
+        self.write_log([f"--- Deployment: boss {self.boss_level} ---",
+                        f"You get +{rules.STARTING_POOL} points to recruit troops before "
+                        f"the cards are dealt.",
+                        "Your artefacts: " + ", ".join(a.name for a in self.artefacts),
+                        "Buy troops, then press Deal cards."])
+        self.refresh()
 
     def start_poker_game(self):
         self.game_number += 1
         self.dealer = poker.OTHER[self.dealer]
         self.selected = []  # the cards you clicked to build your hand
+        self.pending_artefact = None
         log = [f"--- Poker game {self.game_number} ---"]
         self.hand = poker.PokerGame(self.chips, self.dealer, log)
         self.phase = "betting"
@@ -309,9 +347,9 @@ class GameWindow:
         self.write_log(log)
         self.refresh()
 
-    def player_bet(self, action):
+    def player_bet(self, action, option="min"):
         log = []
-        self.hand.act("you", action, log)
+        self.hand.act("you", action, log, option)
         self.enemy_turns(log)
         self.write_log(log)
         self.refresh()
@@ -323,13 +361,17 @@ class GameWindow:
             if self.chips[who] == 0:
                 self.hand.act(who, "call", log)  # all-in: nothing left to decide
             elif who == "enemy":
-                self.hand.act("enemy", self.hand.enemy_choice(), log)
+                action, option = self.hand.enemy_choice()
+                self.hand.act("enemy", action, log, option or "min")
             else:
                 return  # your turn: wait for a button click
         self.after_betting(log)
 
     def after_betting(self, log):
         self.hand.finish(log)
+        if rules.POINTS_PER_HAND:
+            self.points += rules.POINTS_PER_HAND
+            log.append(f"Your troops forage between hands: +{rules.POINTS_PER_HAND} points.")
         self.enemy_scores_and_shops(log)
         if self.hand.folded == "you":
             units.fold_penalty(self.army, log)
@@ -425,6 +467,30 @@ class GameWindow:
             boosted["rebirth"] = units.REBIRTH_CHANCE + self.upgrades.get(prefix + "_rebirth", 0)
         return boosted
 
+    def choose_artefact(self, artefact):
+        """Click an artefact, then a troop. Clicking the artefact again cancels."""
+        if self.pending_artefact is artefact:
+            self.pending_artefact = None
+        else:
+            self.pending_artefact = artefact
+            self.write_log([f"{artefact.name}: {artefact.description} Click the troop "
+                            f"(or the artefact again to cancel)."])
+        self.refresh()
+
+    def click_field(self, event):
+        artefact = self.pending_artefact
+        if artefact is None or self.phase not in ("deploy", "buy"):
+            return
+        for unit, (x, y) in self.unit_spots.items():
+            if unit in self.army and x <= event.x <= x + UNIT_SIZE and y <= event.y <= y + UNIT_SIZE:
+                log = []
+                if artefact.play(unit, self.army, log):
+                    self.artefacts.remove(artefact)  # used up: it vanishes
+                    self.pending_artefact = None
+                self.write_log(log)
+                self.refresh()
+                return
+
     def fight(self):
         """Units take turns one at a time: your 1st, their 1st, your 2nd, their 2nd..."""
         # The side that strikes first alternates every fight (you start)
@@ -432,6 +498,7 @@ class GameWindow:
         self.fight_count += 1
         self.turn_queue = units.turn_order(self.army, self.enemy_army, you_first)
         self.phase = "fighting"
+        self.pending_artefact = None
         first = "You strike" if you_first else "The Goblin King strikes"
         self.write_log(["--- Fight! ---", f"{first} first this time."])
         self.refresh()
@@ -487,16 +554,18 @@ class GameWindow:
         return True
 
     def end_fight(self):
+        # Out of chips ends the run even if the boss fell in the same fight:
+        # you couldn't post the blinds against the next boss
+        if self.chips["you"] == 0:
+            self.finish(["You're out of chips. Game over!"])
         # The boss is beaten at 0 HP, or when it has no chips left to bet
-        if self.enemy_hp <= 0 or self.chips["enemy"] == 0:
+        elif self.enemy_hp <= 0 or self.chips["enemy"] == 0:
             log = []
             if self.enemy_hp > 0:
                 log.append("The Goblin King is out of chips!")
             self.boss_defeated(log)
         elif self.player_hp <= 0:
             self.finish(["You have been defeated. Game over!"])
-        elif self.chips["you"] == 0:
-            self.finish(["You're out of chips. Game over!"])
         else:
             self.start_poker_game()
 
@@ -519,7 +588,7 @@ class GameWindow:
         self.enemy_hp = shop.boss_hp(self.boss_level)
         self.chips["enemy"] = shop.boss_chips(self.boss_level)  # each boss brings more chips
         self.write_log([f"Boss {self.boss_level} appears with {self.chips['enemy']} chips!"])
-        self.start_poker_game()
+        self.start_deployment()
 
 
     def finish(self, log):
@@ -531,10 +600,12 @@ class GameWindow:
 
     def refresh(self):
         hand = self.hand
-        phase_text = {"betting": hand.street_name().title(), "build": "Build your hand",
-                      "buy": "Buy units, then Fight!", "fighting": "Fight!", "shop": "Visit the Shop", "over": "Game over"}[self.phase]
+        phase_text = {"betting": hand.street_name().title() if hand else "", "build": "Build your hand",
+                      "buy": "Buy units, then Fight!", "fighting": "Fight!", "shop": "Visit the Shop",
+                      "deploy": "Deploy your troops, then Deal cards", "over": "Game over"}[self.phase]
+        pot = hand.pot if hand else 0
         self.status_label.config(
-            text=f"Boss {self.boss_level}   |   Poker game {self.game_number}   |   {phase_text}   |   Pot: {hand.pot}")
+            text=f"Boss {self.boss_level}   |   Poker game {self.game_number}   |   {phase_text}   |   Pot: {pot}")
 
         self.draw_bar(self.enemy_bar, self.enemy_hp, shop.boss_hp(self.boss_level))
         self.draw_bar(self.player_bar, self.player_hp, rules.PLAYER_HP + self.upgrades["max_hp"])
@@ -547,7 +618,25 @@ class GameWindow:
         self.update_hand_label()
         self.update_buttons()
         self.update_upgrade_display()
+        self.draw_artefacts()
         self.draw_field()
+
+    def draw_artefacts(self):
+        """The row of artefact cards under the field (rebuilt on every refresh: it's tiny)."""
+        for widget in self.artefact_frame.winfo_children():
+            widget.destroy()
+        tk.Label(self.artefact_frame, text="Artefacts:", font=("Arial", 11, "bold")).pack(side="left")
+        if not self.artefacts:
+            tk.Label(self.artefact_frame, text="none", fg="#7a808a").pack(side="left", padx=4)
+        usable = self.phase in ("deploy", "buy")
+        for artefact in self.artefacts:
+            chosen = artefact is self.pending_artefact
+            button = tk.Button(self.artefact_frame, text=f"{artefact.name}\n{artefact.target}",
+                               width=16, relief="sunken" if chosen else "raised",
+                               bg="#b8860b" if chosen else "#5d4037",
+                               command=lambda a=artefact: self.choose_artefact(a))
+            button.pack(side="left", padx=3)
+            set_enabled(button, usable)
 
     def draw_bar(self, bar, value, maximum):
         bar.delete("all")
@@ -584,6 +673,11 @@ class GameWindow:
             self.toggle_card(slot["card"])
 
     def show_cards(self):
+        if self.hand is None:  # deployment: nothing dealt yet
+            self.best_cards, self.glow_frames = [], []
+            for slot in self.enemy_slots + self.board_slots + self.player_slots:
+                self.set_card(slot, None, clickable=False)
+            return
         # Your best pick of cards (most points) gets the glowing border
         self.best_cards = rules.best_scoring_hand(self.hand.hole["you"] + self.hand.board)
         self.glow_frames = []
@@ -632,7 +726,11 @@ class GameWindow:
         self.root.after(GLOW_SPEED, self.pulse)
 
     def update_hand_label(self):
-        if self.phase == "build":
+        if self.pending_artefact is not None:
+            text = f"{self.pending_artefact.name}: click one of your back-row troops"
+        elif self.phase == "deploy":
+            text = "Spend your starting points on troops, then Deal cards"
+        elif self.phase == "build":
             if self.selected:
                 name, score = rules.score_hand(self.selected)
                 text = f"{name.title()}: +{score} points"
@@ -649,20 +747,23 @@ class GameWindow:
     def update_buttons(self):
         hand = self.hand
         your_turn = self.phase == "betting" and hand.to_act == "you"
-        if hand.can_check("you"):
-            self.call_button.config(text="Check")
-            self.raise_button.config(text=f"Bet {hand.bet_size()}")
-        else:
-            self.call_button.config(text=f"Call {hand.to_call('you')}")
-            self.raise_button.config(text=f"Raise {hand.bet_size()}")
+        can_raise = your_turn and hand.can_raise("you")
+        can_check = hand is None or hand.can_check("you")
+        self.call_button.config(text="Check" if can_check else f"Call {hand.to_call('you')}")
+        word = "Bet" if can_check else "Raise"
+        for option, button in self.bet_buttons.items():
+            amount = f" {hand.raise_amount('you', option)}" if can_raise else ""
+            button.config(text=f"{option.title()}\n{word}{amount}")
+            set_enabled(button, can_raise)
 
         set_enabled(self.fold_button, your_turn)
         set_enabled(self.call_button, your_turn)
-        set_enabled(self.raise_button, your_turn and hand.can_raise("you"))
         set_enabled(self.confirm_button, self.phase == "build" and self.selected)
+        set_enabled(self.deal_button, self.phase == "deploy")
         set_enabled(self.fight_button, self.phase == "buy")
+        shopping = self.phase in ("buy", "deploy")
         for button, unit_type in zip(self.unit_buttons, units.PLAYER_UNITS):
-            set_enabled(button, self.phase == "buy" and self.points >= unit_type["cost"])
+            set_enabled(button, shopping and self.points >= unit_type["cost"])
 
     # ---------- The field ----------
 
@@ -687,6 +788,13 @@ class GameWindow:
 
         for (side, row), zone in ZONES.items():
             self.draw_zone(canvas, units.row_of(armies[side], row), zone, row, height)
+
+        # An artefact is waiting for a target: outline the troops it can be used on
+        if self.pending_artefact is not None:
+            for unit in units.row_of(self.army, "back"):
+                x, y = self.unit_spots[unit]
+                canvas.create_rectangle(x - 4, y - 4, x + UNIT_SIZE + 4, y + UNIT_SIZE + 4,
+                                        outline="#18ffff", width=2, dash=(4, 3))
 
     def draw_zone(self, canvas, zone_units, zone, row, height):
         """One area of the field (e.g. your back row) and the units standing in it."""
@@ -787,14 +895,14 @@ class GameWindow:
 
     def write_log(self, lines):
         self.log_box.config(state="normal")
+        # Newest line at the top: every line is inserted above the previous ones
         for line in lines:
-            row = int(self.log_box.index("end-1c").split(".")[0])  # the line we write on
-            self.log_box.insert("end", line + "\n")
+            self.log_box.insert("1.0", line + "\n")
             # Colour every piece of the line that matches one of the styles
             for tag, pattern, _ in LOG_STYLES:
                 for match in re.finditer(pattern, line, re.IGNORECASE):
-                    self.log_box.tag_add(tag, f"{row}.{match.start()}", f"{row}.{match.end()}")
-        self.log_box.see("end")  # scroll to the newest line
+                    self.log_box.tag_add(tag, f"1.{match.start()}", f"1.{match.end()}")
+        self.log_box.see("1.0")  # scroll to the newest line
         self.log_box.config(state="disabled")
 
     def clear_log(self):
