@@ -6,7 +6,7 @@ var frames := 0
 
 func _initialize():
 	Engine.time_scale = 50
-	main = load("res://main.tscn").instantiate()
+	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 
 func _process(_delta):

@@ -30,6 +30,7 @@ A poker-hand incremental card game with a silly, Munchkin-style tone. Small team
 - `prototype/poker.py`: one Hold'em game: blinds, betting rounds, pot, simple enemy betting AI.
 - `prototype/sim.py`: balance sim (no betting/chips, best hands, a few buying strategies). Run `python sim.py` from `prototype/`.
 - `prototype/gui.py`: Tkinter window (HP bars, table, clickable cards, troops drawn on the field). Run `python prototype/gui.py`.
+- Godot port (root Godot 4.7 project): `scenes/main.tscn` + `scripts/*.gd`, one script per Python file. See `docs/godot_port.md`. `prototype/.gdignore` keeps Godot out of the Python folder.
 
 ## How to work with me
 - Feel free to write large chunks of code
