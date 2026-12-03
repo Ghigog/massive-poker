@@ -1,12 +1,14 @@
 class_name Compendium
 extends Control
 ## The compendium: a book with every unit, its stats and what it does.
-## Your troops on the left page, the Goblin King's on the right. Your stats include
+## Your hero's troops on the left page, the boss's on the right. Your stats include
 ## your shop upgrades. Opened with the book button in the top left corner.
 ## Click outside the book, the X, or press Escape to close it.
+## Units you haven't met yet (not in your deck, never seen on the boss's side) stay hidden.
+## describe() and unit_tooltip() also give the hover text for the buy buttons and the field.
 
-const BOOK_SIZE := Vector2(1140, 940)
-const ENTRY_HEIGHT := 192
+const BOOK_SIZE := Vector2(1140, 1000)
+const ENTRY_HEIGHT := 122
 const INK := Color("#3e2723")
 const FADED_INK := Color("#6d4c41")
 # Stat colours, the same in every entry
@@ -15,18 +17,6 @@ const ATTACK_COLOUR := Color("#c62828")
 const HP_COLOUR := Color("#2e7d32")
 const SPEED_COLOUR := Color("#1565c0")
 const ROW_COLOUR := Color("#5d4037")
-
-# What each unit does, in plain words. The numbers come from units.gd.
-var descriptions := {
-	"Gnome": "Cheap and cheerful front-liner. Hates goblins: double damage against the Inebriated Goblin.",
-	"Elven Archer": "Stays safe in the back row and fires heavy single arrows. Double damage against the Bulbous Kondor.",
-	"Phoenix": "Stands front or back. When it falls it has a %d%% chance to rise again with half its HP. Double damage against Mr Skelly." % Units.REBIRTH_CHANCE,
-	"Inebriated Goblin": "Very cheap front-liner. %d%% chance to miss (hic!). A Kondor may throw it straight at you for %dx damage." % [Units.DRUNK_MISS, Units.THROW_MULTIPLIER],
-	"Mr Skelly": "Back row. Rolls his wheel over your whole front row. With a Kondor around, the wheel rolls down its back into your back row for %dx damage." % Units.WHEEL_COMBO,
-	"Turtle": "A monocled gentleman tank with a thick shell: it shrugs off the first wheel hit (then the shell cracks). Hits for only 1, but has a huge HP pool.",
-	"Harpy": "Back row. Doesn't attack: screeches insults at a Gnome or Elven Archer, who then takes double damage for the rest of the fight and the next %d." % Units.WEAKENED_FIGHTS,
-	"Bulbous Kondor": "Big, bulbous tank. Doesn't attack: it throws Goblins at you, and every %d rounds bites your priciest troop (or you) for %d." % [Units.KONDOR["bite_cooldown"], Units.KONDOR["bite"]],
-}
 
 var game              # the main scene, for your upgrades
 var font := ThemeDB.fallback_font
@@ -38,6 +28,60 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	bold.font_weight = 700
 	hide()
+
+
+# ---------- Unit texts (also used for tooltips) ----------
+
+static func describe(unit_name: String) -> String:
+	# What each unit does, in plain words, from no one's side ("the enemy", "its side").
+	# The numbers come from units.gd.
+	var texts := {
+		"Gnome": "Cheap and cheerful front-liner. Short, but there are lots of them.",
+		"Elven Archer": "Stays safe in the back row and fires heavy single arrows. Double damage against the Bulbous Kondor.",
+		"Phoenix": "Stands front or back. When it falls it has a %d%% chance to rise again with half its HP. Double damage against Mr Skelly." % Units.REBIRTH_CHANCE,
+		"Turtle": "A monocled gentleman tank with a thick shell: it shrugs off the first wheel hit (then the shell cracks). Hits softly, but has a big HP pool.",
+		"Mini Battle Frog": "A tiny frog in a tiny helmet, ready for war. Cheap front-liner.",
+		"Piranha Plant": "Snaps at anything that comes near its flower pot. Sturdy for a plant.",
+		"Giant Mechanical Bear": "Clanking, steaming, enormous. A heavy front-line tank that hits hard.",
+		"Inebriated Goblin": "Very cheap front-liner. %d%% chance to miss (hic!). A Kondor on its side may throw it straight at the enemy hero for %dx damage." % [Units.DRUNK_MISS, Units.THROW_MULTIPLIER],
+		"Mr Skelly": "Back row. Rolls his wheel over the whole enemy front row. With a Kondor on his side, the wheel rolls down its back into the enemy back row for %dx damage." % Units.WHEEL_COMBO,
+		"Bulbous Kondor": "Big, bulbous tank. Doesn't attack: it throws its own Goblins at the enemy hero, and every %d rounds bites the priciest enemy troop (or the enemy hero) for %d." % [Units.KONDOR["bite_cooldown"], Units.KONDOR["bite"]],
+		"Harpy": "Support. Insults every enemy Gnome and Elven Archer: double damage taken this fight and the next %d. Then pecks one of them (or the nearest troop)." % Units.WEAKENED_FIGHTS,
+		"Swarm of Bees": "Angry, buzzing and cheap. Front-liners.",
+		"Helicopter": "Whirrs over the back row and shoots it up. Where did the goblins even get this?",
+		"Headless Horseman": "Charges in with a joust, head tucked under his arm. A heavy front-line hitter.",
+	}
+	return texts.get(unit_name, "")
+
+
+static func speed_text(cooldown: int) -> String:
+	return "acts every round" if cooldown == 1 else "acts every %d rounds" % cooldown
+
+
+static func unit_tooltip(unit_type: Dictionary, hp_now := -1) -> String:
+	# The hover text for a unit: name, role and row, stats, what it does.
+	var hp := "HP %d" % unit_type["hp"] if hp_now < 0 else "HP %d/%d" % [hp_now, unit_type["hp"]]
+	return "%s  (%s, %s row)
+Cost %d  ·  ATK %d  ·  %s  ·  %s
+%s" % [unit_type["name"],
+			unit_type.get("role", "melee"), " or ".join(PackedStringArray(unit_type["rows"])),
+			unit_type["cost"], unit_type["attack"], hp, speed_text(unit_type["cooldown"]),
+			wrap_text(describe(unit_type["name"]), 60)]
+
+
+static func wrap_text(text: String, width: int) -> String:
+	# Tooltips don't wrap on their own: break the text into lines of about `width` letters.
+	var lines := PackedStringArray()
+	var line := ""
+	for word in text.split(" "):
+		if line.length() + word.length() > width and line != "":
+			lines.append(line)
+			line = word
+		else:
+			line = word if line == "" else line + " " + word
+	lines.append(line)
+	return "
+".join(lines)
 
 
 func open() -> void:
@@ -83,8 +127,10 @@ func _draw() -> void:
 	draw_line(close + Vector2(-6, -6), close + Vector2(6, 6), Color("#f5ecd7"), 3)
 	draw_line(close + Vector2(6, -6), close + Vector2(-6, 6), Color("#f5ecd7"), 3)
 
-	draw_page(left, "Your Troops", Units.PLAYER_UNITS, true)
-	draw_page(right, "The Goblin King's Troops", Units.ENEMY_UNITS, false)
+	var hero_key: String = game.hero_key if game else "pietr"
+	var boss: String = Units.title(Units.HEROES[Units.OTHER_HERO[hero_key]]["name"])
+	draw_page(left, "Your Troops", Units.HEROES[hero_key]["units"], true)
+	draw_page(right, "%s's Troops" % boss, Units.HEROES[Units.OTHER_HERO[hero_key]]["units"], false)
 
 
 func draw_page(page: Rect2, title: String, unit_types: Array, yours: bool) -> void:
@@ -93,40 +139,53 @@ func draw_page(page: Rect2, title: String, unit_types: Array, yours: bool) -> vo
 	var y := page.position.y + 70
 	for unit_type in unit_types:
 		var stats: Dictionary = game.upgraded(unit_type) if yours and game else unit_type
-		draw_entry(Vector2(page.position.x + 20, y), page.size.x - 40, stats)
+		draw_entry(Vector2(page.position.x + 20, y), page.size.x - 40, stats, yours)
 		y += ENTRY_HEIGHT
 	if yours and game:
 		draw_upgrades(Vector2(page.position.x + 24, page.end.y - 30))
 
 
-func draw_entry(pos: Vector2, width: float, unit_type: Dictionary) -> void:
+func draw_entry(pos: Vector2, width: float, unit_type: Dictionary, yours: bool) -> void:
 	# The picture in a little frame
-	var frame := Rect2(pos, Vector2(96, 96))
+	var frame := Rect2(pos, Vector2(88, 88))
 	draw_rect(frame, Color("#e8dcc0"))
 	draw_rect(frame, FADED_INK, false, 2.0)
-	UnitArt.draw(self, unit_type["name"], frame.get_center() - Vector2(0, 2), 74)
-	var x := pos.x + 114
+	var x := pos.x + 104
+	if game and not unit_type["name"] in game.discovered:  # no spoilers
+		draw_string(bold, frame.get_center() + Vector2(-10, 14), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, FADED_INK)
+		draw_string(bold, Vector2(x, pos.y + 24), "???", HORIZONTAL_ALIGNMENT_LEFT, -1, 21, FADED_INK)
+		draw_string(font, Vector2(x, pos.y + 50), "Not discovered yet.", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, FADED_INK)
+		draw_line(Vector2(pos.x, pos.y + ENTRY_HEIGHT - 8), Vector2(pos.x + width, pos.y + ENTRY_HEIGHT - 8),
+				Color(FADED_INK, 0.3), 1)
+		return
+	UnitArt.draw(self, unit_type["name"], frame.get_center() - Vector2(0, 2), 68)
 	draw_string(bold, Vector2(x, pos.y + 24), unit_type["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, INK)
-	# Where it stands, next to the name
+	# Its role and where it stands, next to the name
 	var rows := " or ".join(PackedStringArray(unit_type["rows"])) + " row"
 	var name_width := bold.get_string_size(unit_type["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
-	var where := "· " + rows
-	if unit_type.get("from_boss", 1) > 1:
-		where += "  · from boss %d" % unit_type["from_boss"]
+	var where := "· %s · %s" % [unit_type.get("role", "melee"), rows]
+	var text := describe(unit_type["name"])
+	if unit_type.has("unlock"):
+		if yours and game and unit_type["name"] in game.unlocked:
+			text += " Unlocked: in your deck."
+		elif yours:
+			text += " Unlock it after a boss for %d chips." % unit_type["unlock"]
+		else:  # the boss gets one unlockable card per level after the first, cheapest first
+			var boss_key: String = Units.OTHER_HERO[game.hero_key] if game else "goblin_king"
+			text += " In the boss's deck from boss %d." % (TroopDeck.unlockable(boss_key).find(unit_type) + 2)
 	draw_string(font, Vector2(x + name_width + 12, pos.y + 24), where, HORIZONTAL_ALIGNMENT_LEFT,
 			-1, 15, ROW_COLOUR)
 	# Stats, each in its own colour
-	var cooldown: int = unit_type["cooldown"]
-	var speed := "acts every round" if cooldown == 1 else "acts every %d rounds" % cooldown
+	var speed := speed_text(unit_type["cooldown"])
 	var parts := [["Cost %d" % unit_type["cost"], COST_COLOUR], ["ATK %d" % unit_type["attack"], ATTACK_COLOUR],
 		["HP %d" % unit_type["hp"], HP_COLOUR], [speed, SPEED_COLOUR]]
 	var sx := x
 	for part in parts:
-		draw_string(bold, Vector2(sx, pos.y + 50), part[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, part[1])
+		draw_string(bold, Vector2(sx, pos.y + 46), part[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, part[1])
 		sx += bold.get_string_size(part[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 16
-	draw_multiline_string(font, Vector2(x, pos.y + 76), descriptions.get(unit_type["name"], ""),
-			HORIZONTAL_ALIGNMENT_LEFT, width - 114, 15, 5, INK)
-	draw_line(Vector2(pos.x, pos.y + ENTRY_HEIGHT - 14), Vector2(pos.x + width, pos.y + ENTRY_HEIGHT - 14),
+	draw_multiline_string(font, Vector2(x, pos.y + 68), text,
+			HORIZONTAL_ALIGNMENT_LEFT, width - 104, 14, 3, INK)
+	draw_line(Vector2(pos.x, pos.y + ENTRY_HEIGHT - 8), Vector2(pos.x + width, pos.y + ENTRY_HEIGHT - 8),
 			Color(FADED_INK, 0.3), 1)
 
 

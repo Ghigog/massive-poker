@@ -1,45 +1,51 @@
 # Massive Poker
 
-A silly poker-powered auto-battler. Play heads-up Texas Hold'em against the Goblin King, score your hand Balatro-style, spend the points on ridiculous troops, and watch them brawl.
+A silly poker-powered auto-battler. Play as Pietr or the Goblin King, play heads-up Texas Hold'em against the other one, score your hand Balatro-style, spend the points on ridiculous troops from your troop deck, and watch them brawl.
 
-> **Status:** early prototype. All numbers are placeholders and the art is coloured shapes. A Python/Tkinter prototype is playable now; a Godot version comes later.
+> **Status:** early prototype. All numbers are placeholders and the art is coloured shapes. The rules are prototyped in Python (`prototype/`) and the game is played in Godot.
 
 ## How to play
 
-1. **Bet.** Each round is one game of fixed-limit Hold'em (blinds 5/10, bets 10/10/20/20) against the Goblin King. You start with 800 chips. The best 7-card hand wins the pot.
-2. **Score.** Click 1 to 5 cards (yours and the table's) to build a hand, then confirm. Only the scoring cards count: `(base + card values) x mult`. Your best pick glows gold. Winning the pot gives bonus points. If one player folds, nobody scores that game, and the player who stayed in gets a small consolation.
-3. **Recruit.** Spend points on troops. Unspent points carry over. The Goblin King scores and recruits too.
-4. **Fight.** Units take turns one at a time, alternating sides. Who strikes first alternates every fight. Floating red numbers show the damage. Fight speed can be set to x1, x2 or x5.
+0. **Choose your hero.** Pietr or the Goblin King. The other one is the boss. It starts as Gnomes vs Goblins; more units join at later bosses.
+1. **Bet.** Each round is one quick game of Hold'em (blinds 5/10, two betting rounds) against the boss. You start with 800 chips. The best 7-card hand wins the pot.
+2. **Score.** Click 1 to 5 cards (yours and the table's) to build a hand, then confirm. Only the scoring cards count: `(base + card values) x mult`. Your best pick glows gold. Winning the pot gives bonus points. If one player folds, nobody scores that game, and the player who stayed in gets a small consolation. The boss scores its best hand too, but only gets half the points: that's your edge.
+3. **Recruit.** Pick up to 3 troop types from your troop deck and buy as many of them as your points allow. Unspent points carry over. Each picked type uses one card (to the discard pile, shuffled back in when the deck runs out), so your deck decides which troops you can get. Before the first poker game of each boss you get a pool of points to deploy with (bigger every boss). The boss picks from its own deck and recruits too.
+4. **Fight.** Pick a stance first (Normal, Charge! at the enemy hero, or Shield wall: take 75% damage, deal 50%). Units take turns one at a time, alternating sides: new units first, then support, melee, ranged and tanks. The number on each unit shows its turn. Hover a unit (or a buy button) to see what it does. Floating red numbers show the damage. Fight speed can be set to x1, x2 or x5.
 
-**Win:** bring the Goblin King to 0 HP or take all his chips. You then visit the shop and face a tougher boss.
+**Win:** bring the boss to 0 HP or take all its chips. You then visit the hero shop, can **unlock new troop cards**, and face a tougher boss. Everything is paid with **chips**, the same chips you bet with, so it pays to save some.
 **Lose:** your HP hits 0 or you run out of chips.
+
+A run is 6 bosses (the 6th is the final boss), then a new, harder biome. Your profile keeps your card unlocks between runs. The Menu button (or Esc) pauses the game: resume, go back to the main menu or save and quit. Your profile is saved all the time; a run in progress isn't saved yet.
+
+**Look for Trouble:** once every 4 poker games, pick 1 of 3 face-down cards. Highest card: points, chips and full HP. Anything else: your whole army runs away.
 
 ### Units
 
-| Yours | | The Goblin King's | |
+| Pietr's | | The Goblin King's | |
 |---|---|---|---|
-| **Gnome** | Cheap front line, x2 vs Goblins | **Inebriated Goblin** | Super cheap, sometimes too drunk to hit |
+| **Gnome** | Cheap front line | **Inebriated Goblin** | Super cheap, sometimes too drunk to hit |
 | **Elven Archer** | Back row, hard hitter, x2 vs Kondor | **Mr Skelly with the Wheel** | Rolls a wheel over your whole front row |
 | **Phoenix** | Front or back, may rise from the ashes, x2 vs Skelly | **Bulbous Kondor** | Tank that throws Goblins at your face, powers up the wheel and bites your priciest unit |
+| **Turtle** (boss 4+) | Monocled tank, shell blocks one wheel hit | **Harpy** (boss 4+) | Insults every Gnome and Archer (double damage taken for a while), then pecks one |
+| *Mini Battle Frog* | Unlockable, cheap front-liner | *Swarm of Bees* | Unlockable, cheap front-liner |
+| *Piranha Plant* | Unlockable, sturdy front-liner | *Helicopter* | Unlockable, back row |
+| *Giant Mechanical Bear* | Unlockable, heavy front-liner | *Headless Horseman* | Unlockable, heavy front-liner |
 
 Front-row units hit the enemy front row, then the back row, then the hero. Back-row units go for the back row first and never hit the hero. A unit always attacks its favourite target first, in any row, for double damage.
 
-Killing enemy units can drop **essence**, and so can beating a boss. Essence buys upgrades in the shop between bosses.
+Killing enemy units can drop a few **chips**, and beating a boss drops more.
 
-## Running the prototype
+## Running it
 
-You need Python 3 with Tkinter, which is included in the standard Windows and macOS installers. There are no other dependencies.
+Open the project in Godot 4.7 and press F5.
 
-```bash
-python prototype/gui.py
-```
-
-Balance simulation (no betting, best hands, a few buying strategies):
+Balance simulation (Python 3, no other dependencies; no betting, best hands, both heroes, troop decks):
 
 ```bash
 cd prototype
 python sim.py        # boss 1
 python sim.py 1 2 3  # several bosses
+python sim.py cards  # how much each unlockable card helps
 ```
 
 ## Project layout
@@ -48,11 +54,12 @@ python sim.py 1 2 3  # several bosses
 |---|---|
 | `prototype/rules.py` | Cards, hand scoring, showdown ranking |
 | `prototype/poker.py` | One Hold'em game: blinds, betting rounds, pot, enemy betting AI |
-| `prototype/units.py` | Unit stats, turn-based fighting, the Goblin King's shopping AI |
-| `prototype/shop.py` | Essence upgrades, boss HP and chips scaling |
+| `prototype/units.py` | Unit stats, turn-based fighting, the heroes and the AI's buying |
+| `prototype/deck.py` | Troop decks: starting cards, drawing, unlocking cards |
+| `prototype/trouble.py` | Look for Trouble, the gamble pile |
+| `prototype/shop.py` | Shop upgrades (paid in chips), boss HP and chips scaling |
 | `prototype/sim.py` | Balance simulation |
-| `prototype/gui.py` | The Tkinter window |
-| `project.godot` | The future Godot version (work in progress) |
+| `project.godot`, `scenes/`, `scripts/` | The Godot game (see `docs/godot_port.md`) |
 
 The rules modules contain no `print`/`input`. They write to a `log` list, which keeps them easy to port to Godot.
 

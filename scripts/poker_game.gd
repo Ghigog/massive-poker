@@ -3,14 +3,16 @@ extends RefCounted
 ## One game of heads-up, fixed-limit Texas Hold'em. Port of prototype/poker.py.
 ## The UI asks this class what is allowed, tells it what the player did, and reads results.
 ##
-## 4 betting rounds ("streets"): pre-flop -> flop (3 cards) -> turn (1) -> river (1)
+## 2 betting rounds ("streets"), to keep it quick: pre-flop -> flop (3 cards), then the
+## turn and river are dealt together and it goes straight to the showdown.
 
 # Bets come in sizes (see BET_OPTIONS), so one all-in can decide a lot of chips.
 const STARTING_CHIPS := 800
 const SMALL_BLIND := 5
 const BIG_BLIND := 10
-const SMALL_BET := 10           # minimum bet pre-flop and on the flop
-const BIG_BET := 20             # minimum bet on the turn and river
+const SMALL_BET := 10           # minimum bet pre-flop
+const BIG_BET := 20             # minimum bet on the flop
+const BETTING_ROUNDS := 2       # pre-flop and flop; then the last 2 table cards come at once
 const MAX_BETS_PER_STREET := 2  # a bet and one raise (the big blind counts as the first bet)
 
 # The bet buttons. A raise is always at least the minimum bet.
@@ -18,10 +20,11 @@ const BET_OPTIONS := ["min", "half pot", "pot", "all-in"]
 
 # Enemy AI
 const BLUFF_CHANCE := 0.08      # chance to bet big with a weak hand, hoping you fold
-const HERO_CALL_CHANCE := 0.10  # chance to call anyway when the price looks too high
+const HERO_CALL_CHANCE := 0.20  # chance to call anyway when the price looks too high
 # Rough chance to win for each hand strength (0 weak .. 3 monster). The enemy calls
 # when this is at least the share of the pot it has to pay ("pot odds").
-const EQUITY := [0.2, 0.45, 0.7, 0.9]
+# Set a bit high on purpose: lower, it folded too easily to big raises.
+const EQUITY := [0.3, 0.55, 0.75, 0.9]
 # A hurt boss hates folding when it's rich in chips (every fold feeds your troops), and
 # guards its chips when it's poor. Up to this much is added to (or taken from) its EQUITY.
 const STUBBORN := 0.3
@@ -95,7 +98,7 @@ func upcoming_board() -> Array:
 
 
 func bet_size() -> int:
-	return SMALL_BET if street < 2 else BIG_BET
+	return SMALL_BET if street == 0 else BIG_BET
 
 
 func to_call(who: String) -> int:
@@ -179,7 +182,10 @@ func after_action(who: String, log: Array) -> void:
 
 func next_street(log: Array) -> void:
 	street += 1
-	if street == 4:
+	if street == BETTING_ROUNDS:  # the rest of the table at once, then the showdown
+		var rest := deal(5 - board.size())
+		board += rest
+		log.append("Turn and river: %s" % Rules.cards_text(rest))
 		end_betting()
 		return
 	var new_cards := deal(NEW_TABLE_CARDS[street_name()])
@@ -238,7 +244,7 @@ func enemy_choice() -> Array:
 	if can_raise("enemy"):
 		var roll := randf()
 		if strength == 3:
-			return ["raise", "all-in" if street == 3 else "pot"]
+			return ["raise", "all-in" if street == BETTING_ROUNDS - 1 else "pot"]
 		if strength == 2 and roll < 0.7:
 			return ["raise", "pot" if roll < 0.3 else "half pot"]
 		if strength == 1 and call == 0 and roll < 0.25:

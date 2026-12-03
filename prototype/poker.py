@@ -3,9 +3,9 @@
 No tkinter here either: the window asks this class what is allowed,
 tells it what the player did, and reads the results.
 
-A poker game has 4 betting rounds ("streets"):
+A poker game has 2 betting rounds ("streets"), to keep it quick:
   pre-flop (2 cards each, empty table) -> flop (3 table cards)
-  -> turn (4th table card) -> river (5th table card)
+  then the turn and river are dealt together and it goes straight to the showdown.
 """
 import random
 
@@ -16,8 +16,9 @@ import rules
 STARTING_CHIPS = 800
 SMALL_BLIND = 5
 BIG_BLIND = 10
-SMALL_BET = 10            # minimum bet pre-flop and on the flop
-BIG_BET = 20              # minimum bet on the turn and river
+SMALL_BET = 10            # minimum bet pre-flop
+BIG_BET = 20              # minimum bet on the flop
+BETTING_ROUNDS = 2        # pre-flop and flop; then the last 2 table cards come at once
 MAX_BETS_PER_STREET = 2   # a bet and one raise (the big blind counts as the first bet)
 
 # The bet buttons. A raise is always at least the minimum bet.
@@ -25,10 +26,11 @@ BET_OPTIONS = ["min", "half pot", "pot", "all-in"]
 
 # ---------- Enemy AI settings ----------
 BLUFF_CHANCE = 0.08       # chance to bet big with a weak hand, hoping you fold
-HERO_CALL_CHANCE = 0.10   # chance to call anyway when the price looks too high
+HERO_CALL_CHANCE = 0.20   # chance to call anyway when the price looks too high
 # Rough chance to win for each hand strength (0 weak .. 3 monster). The enemy calls
-# when this is at least the share of the pot it has to pay ("pot odds").
-EQUITY = [0.2, 0.45, 0.7, 0.9]
+# when this is at least the share of the pot it has to pay ("pot odds"). Set a bit high
+# on purpose: with lower numbers it folded too easily to big raises (an easy exploit).
+EQUITY = [0.3, 0.55, 0.75, 0.9]
 # A hurt boss hates folding when it's rich in chips (every fold feeds your troops), and
 # guards its chips when it's poor. Up to this much is added to (or taken from) its EQUITY.
 STUBBORN = 0.3
@@ -83,7 +85,7 @@ class PokerGame:
         return [self.deck[-1 - i] for i in range(5 - len(self.board))]
 
     def bet_size(self):
-        return SMALL_BET if self.street < 2 else BIG_BET
+        return SMALL_BET if self.street == 0 else BIG_BET
 
     def to_call(self, who):
         return self.street_bets[OTHER[who]] - self.street_bets[who]
@@ -160,7 +162,10 @@ class PokerGame:
 
     def next_street(self, log):
         self.street += 1
-        if self.street == 4:
+        if self.street == BETTING_ROUNDS:  # the rest of the table at once, then the showdown
+            new_cards = self.deal(5 - len(self.board))
+            self.board += new_cards
+            log.append(f"Turn and river: {rules.show(new_cards)}")
             self.end_betting()
             return
         new_cards = self.deal(NEW_TABLE_CARDS[self.street_name()])
@@ -214,7 +219,7 @@ class PokerGame:
         if self.can_raise("enemy"):
             roll = random.random()
             if strength == 3:
-                return "raise", "all-in" if self.street == 3 else "pot"
+                return "raise", "all-in" if self.street == BETTING_ROUNDS - 1 else "pot"
             if strength == 2 and roll < 0.7:
                 return "raise", "pot" if roll < 0.3 else "half pot"
             if strength == 1 and call == 0 and roll < 0.25:
