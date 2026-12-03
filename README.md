@@ -10,12 +10,12 @@ A silly poker-powered auto-battler. Play as Pietr or the Goblin King, play heads
 1. **Bet.** Each round is one quick game of Hold'em (blinds 5/10, two betting rounds) against the boss. You start with 800 chips. The best 7-card hand wins the pot.
 2. **Score.** Click 1 to 5 cards (yours and the table's) to build a hand, then confirm. Only the scoring cards count: `(base + card values) x mult`. Your best pick glows gold. Winning the pot gives bonus points. If one player folds, nobody scores that game, and the player who stayed in gets a small consolation. The boss scores its best hand too, but only gets half the points: that's your edge.
 3. **Recruit.** Pick up to 3 troop types from your troop deck and buy as many of them as your points allow. Unspent points carry over. Each picked type uses one card (to the discard pile, shuffled back in when the deck runs out), so your deck decides which troops you can get. Before the first poker game of each boss you get a pool of points to deploy with (bigger every boss). The boss picks from its own deck and recruits too.
-4. **Fight.** Pick a stance first (Normal, Charge! at the enemy hero, or Shield wall). Units take turns one at a time, alternating sides: new units first, then support, melee, ranged and tanks. The number on each unit shows its turn. Hover a unit (or a buy button) to see what it does. Floating red numbers show the damage. Fight speed can be set to x1, x2 or x5.
+4. **Fight.** Pick a stance first (Normal, Charge! at the enemy hero, or Shield wall: take 75% damage, deal 50%). Units take turns one at a time, alternating sides: new units first, then support, melee, ranged and tanks. The number on each unit shows its turn. Hover a unit (or a buy button) to see what it does. Floating red numbers show the damage. Fight speed can be set to x1, x2 or x5.
 
 **Win:** bring the boss to 0 HP or take all its chips. You then visit the hero shop, can **unlock new troop cards**, and face a tougher boss. Everything is paid with **chips**, the same chips you bet with, so it pays to save some.
 **Lose:** your HP hits 0 or you run out of chips.
 
-A run is 6 bosses (the 6th is the final boss), then a new, harder biome. Your profile keeps your card unlocks between runs.
+A run is 6 bosses (the 6th is the final boss), then a new, harder biome. Your profile keeps your card unlocks between runs. The Menu button (or Esc) pauses the game: resume, go back to the main menu or save and quit. Your profile is saved all the time; a run in progress isn't saved yet.
 
 **Look for Trouble:** once every 4 poker games, pick 1 of 3 face-down cards. Highest card: points, chips and full HP. Anything else: your whole army runs away.
 

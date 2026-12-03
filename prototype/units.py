@@ -51,10 +51,11 @@ INSULT_TARGETS = ("Gnome", "Elven Archer")  # who the Harpy's insults hurt
 #   "charge": units with a plain attack ignore the enemy army and hit the enemy hero
 #             (even from the back row), but each such hit lets the front enemy unit hit
 #             the charging unit back for free (an attack of opportunity)
-#   "shield": a defensive barrier: your units take SHIELD_PERCENT of the damage, but
-#             also deal only SHIELD_PERCENT
+#   "shield": a defensive barrier: your units take SHIELD_TAKEN % of the damage, but
+#             deal only SHIELD_DEALT %
 STANCES = ["normal", "charge", "shield"]
-SHIELD_PERCENT = 50
+SHIELD_TAKEN = 75
+SHIELD_DEALT = 50
 
 # Turn order in every fight: units bought since the last fight first, then by role.
 ROLE_ORDER = ["support", "melee", "ranged", "tank"]
@@ -243,8 +244,8 @@ def end_of_fight(*armies):
             unit.stance = "normal"
 
 
-def shielded(damage):
-    return max(1, damage * SHIELD_PERCENT // 100)
+def shielded(damage, percent):
+    return max(1, damage * percent // 100)
 
 
 def charges(unit):
@@ -344,7 +345,7 @@ def is_drunk_miss(unit, log):
 def hit_hero(unit, army, hero_hp, hero_name, log):
     if is_drunk_miss(unit, log):
         return hero_hp
-    damage = shielded(unit.attack) if unit.stance == "shield" else unit.attack
+    damage = shielded(unit.attack, SHIELD_DEALT) if unit.stance == "shield" else unit.attack
     hero_hp -= damage
     log.append(f"{unit.name} hits {hero_name} for {damage} damage!")
     unit.hp -= HERO_RETALIATION
@@ -429,9 +430,9 @@ def hit(unit, target, damage, defenders, log):
         damage *= WEAKENED_MULTIPLIER
         effective += " (weakened)"
     if unit.stance == "shield":
-        damage = shielded(damage)
+        damage = shielded(damage, SHIELD_DEALT)
     if target.stance == "shield":
-        damage = shielded(damage)
+        damage = shielded(damage, SHIELD_TAKEN)
         effective += " (shield wall)"
     target.hp -= damage
     log.append(f"{unit.name} hits {target.name} for {damage} damage.{effective}")

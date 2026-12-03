@@ -27,10 +27,11 @@ const INSULT_TARGETS := ["Gnome", "Elven Archer"]  # who the Harpy's insults hur
 #   "charge": units with a plain attack ignore the enemy army and hit the enemy hero
 #             (even from the back row), but each such hit lets the front enemy unit hit
 #             the charging unit back for free (an attack of opportunity)
-#   "shield": a defensive barrier: your units take SHIELD_PERCENT of the damage, but
-#             also deal only SHIELD_PERCENT
+#   "shield": a defensive barrier: your units take SHIELD_TAKEN % of the damage, but
+#             deal only SHIELD_DEALT %
 const STANCES := ["normal", "charge", "shield"]
-const SHIELD_PERCENT := 50
+const SHIELD_TAKEN := 75
+const SHIELD_DEALT := 50
 
 # Turn order in every fight: units bought since the last fight first, then by role.
 const ROLE_ORDER := ["support", "melee", "ranged", "tank"]
@@ -199,8 +200,8 @@ static func end_of_fight(army: Array, enemy_army: Array) -> void:
 		unit.stance = "normal"
 
 
-static func shielded(damage: int) -> int:
-	return max(1, damage * SHIELD_PERCENT / 100)
+static func shielded(damage: int, percent: int) -> int:
+	return max(1, damage * percent / 100)
 
 
 static func charges(unit: Unit) -> bool:
@@ -293,7 +294,7 @@ static func is_drunk_miss(unit: Unit, log: Array) -> bool:
 static func hit_hero(unit: Unit, army: Array, hero_hp: int, hero_name: String, log: Array) -> int:
 	if is_drunk_miss(unit, log):
 		return hero_hp
-	var damage := shielded(unit.attack) if unit.stance == "shield" else unit.attack
+	var damage := shielded(unit.attack, SHIELD_DEALT) if unit.stance == "shield" else unit.attack
 	hero_hp -= damage
 	log.append("%s hits %s for %d damage!" % [unit.name, hero_name, damage])
 	unit.hp -= HERO_RETALIATION
@@ -384,9 +385,9 @@ static func hit(unit: Unit, target: Unit, damage: int, defenders: Array, log: Ar
 		damage *= WEAKENED_MULTIPLIER
 		effective += " (weakened)"
 	if unit.stance == "shield":
-		damage = shielded(damage)
+		damage = shielded(damage, SHIELD_DEALT)
 	if target.stance == "shield":
-		damage = shielded(damage)
+		damage = shielded(damage, SHIELD_TAKEN)
 		effective += " (shield wall)"
 	target.hp -= damage
 	log.append("%s hits %s for %d damage.%s" % [unit.name, target.name, damage, effective])

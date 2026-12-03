@@ -35,6 +35,12 @@ func _process(_delta):
 			if main.world_map.state == "choosing":
 				main.world_map.travel(main.world_map.choices().pick_random())
 		"deploy":
+			if main.game_number == 0 and main.boss_level == 1:  # the pause menu stops time
+				var scale := Engine.time_scale
+				main.show_pause_menu()
+				assert(Engine.time_scale == 0 and main.overlay.visible, "pause menu should pause")
+				main.close_popup()
+				assert(Engine.time_scale == scale, "resume should restore the speed")
 			var types: Array = main.your_deck.card_types()
 			while main.points >= types[0]["cost"]:  # spend the whole pool
 				var t: Dictionary = types.filter(func(x): return x["cost"] <= main.points).pick_random()
