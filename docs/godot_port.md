@@ -11,7 +11,8 @@ Lives in the root Godot project: `scenes/main.tscn` (main scene) and `scripts/`.
 | scripts/unit.gd + units.gd | units.py | unit stats, fighting, heroes, AI buying |
 | scripts/troop_deck.gd | deck.py | troop decks: starting cards, drawing, unlocking cards |
 | scripts/trouble.gd | trouble.py | Look for Trouble (the gamble pile) |
-| scripts/profile.gd | (new) | profiles saved in user://profiles (permanent unlocks, heroes, stats) |
+| scripts/profile.gd | (new) | profiles saved in user://profiles (heroes, stats; card unlocks last one run) |
+| scripts/menu_background.gd | (new) | crude backdrop for the main menu and hero choice |
 | scripts/shop.gd | shop.py | hero shop and Dwarf Shop upgrades (chips), boss scaling |
 | scripts/poker_game.gd | poker.py | one Hold'em game, betting, enemy betting AI |
 | scripts/main.gd | (was gui.py) | the window, game flow, log |

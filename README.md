@@ -15,7 +15,7 @@ A silly poker-powered auto-battler. Play as Pietr or the Goblin King, play heads
 **Win:** bring the boss to 0 HP or take all its chips. You then visit the hero shop, can **unlock new troop cards**, and face a tougher boss. Everything is paid with **chips**, the same chips you bet with, so it pays to save some.
 **Lose:** your HP hits 0 or you run out of chips.
 
-A run is 6 bosses (the 6th is the final boss), then a new, harder biome. Your profile keeps your card unlocks between runs. The Menu button (or Esc) pauses the game: resume, go back to the main menu or save and quit. Your profile is saved all the time; a run in progress isn't saved yet.
+A run is 6 bosses (the 6th is the final boss), then a new, harder biome. Card unlocks last one run; your profile keeps your heroes and stats. The Menu button (or Esc) pauses the game: resume, go back to the main menu or save and quit. Your profile is saved all the time; a run in progress isn't saved yet.
 
 **Look for Trouble:** once every 4 poker games, pick 1 of 3 face-down cards. Highest card: points, chips and full HP. Anything else: your whole army runs away.
 
