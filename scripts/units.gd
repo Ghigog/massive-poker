@@ -23,6 +23,15 @@ const WEAKENED_FIGHTS := 2      # ...for the rest of this fight and the next 2
 const LOOT_CHIPS := 25        # chips a unit drops when your units kill it (chance: "loot")
 const INSULT_TARGETS := ["Gnome", "Elven Archer"]  # who the Harpy's insults hurt
 
+# Stances: each side picks one before a fight (the AI boss always fights "normal").
+#   "charge": units with a plain attack ignore the enemy army and hit the enemy hero
+#             (even from the back row), but each such hit lets the front enemy unit hit
+#             the charging unit back for free (an attack of opportunity)
+#   "shield": a defensive barrier: your units take SHIELD_PERCENT of the damage, but
+#             also deal only SHIELD_PERCENT
+const STANCES := ["normal", "charge", "shield"]
+const SHIELD_PERCENT := 50
+
 # Turn order in every fight: units bought since the last fight first, then by role.
 const ROLE_ORDER := ["support", "melee", "ranged", "tank"]
 # Where units stand in a row, from the middle of the field outwards ("cheap melee": melee
@@ -175,11 +184,28 @@ static func side_order(army: Array) -> Array:
 	return order
 
 
+static func set_stance(army: Array, stance: String) -> void:
+	# Before a fight: the side's stance (see STANCES) for every unit in it.
+	for unit in army:
+		unit.stance = stance
+
+
 static func end_of_fight(army: Array, enemy_army: Array) -> void:
-	# After every fight: nobody is new any more, and insults wear off a little.
+	# After every fight: nobody is new any more, insults wear off a little, and stances
+	# go back to normal.
 	for unit in army + enemy_army:
 		unit.fresh = false
 		unit.weakened = max(0, unit.weakened - 1)
+		unit.stance = "normal"
+
+
+static func shielded(damage: int) -> int:
+	return max(1, damage * SHIELD_PERCENT / 100)
+
+
+static func charges(unit: Unit) -> bool:
+	# A unit with a plain attack in a charging side goes straight for the hero.
+	return unit.stance == "charge" and not unit.ability in ["wheel", "insult", "support"]
 
 
 static func unit_turn(unit: Unit, attackers: Array, defenders: Array, hero_hp: int,
@@ -209,6 +235,10 @@ static func unit_turn(unit: Unit, attackers: Array, defenders: Array, hero_hp: i
 			pecked = pick_target(unit, defenders)
 		if pecked != null:
 			loot += hit(unit, pecked, unit.attack, defenders, log)
+	elif charges(unit):
+		hero_hp = hit_hero(unit, attackers, hero_hp, hero_name, log)
+		if unit in attackers:  # survived the hero's retaliation
+			opportunity_attack(unit, attackers, defenders, log)
 	else:
 		var target = pick_target(unit, defenders)
 		if target != null:
@@ -216,6 +246,16 @@ static func unit_turn(unit: Unit, attackers: Array, defenders: Array, hero_hp: i
 		elif unit.row == "front":  # back-row units never hit the hero
 			hero_hp = hit_hero(unit, attackers, hero_hp, hero_name, log)
 	return [hero_hp, loot]
+
+
+static func opportunity_attack(unit: Unit, attackers: Array, defenders: Array, log: Array) -> void:
+	# A charging unit runs past the enemy army: the front enemy unit that can fight gets a
+	# free hit on it.
+	var fighters := (formation(defenders, "front") + formation(defenders, "back")).filter(
+			func(d): return d.attack > 0)
+	if not fighters.is_empty():
+		log.append("%s gets an attack of opportunity!" % fighters[0].name)
+		hit(fighters[0], unit, fighters[0].attack, attackers, log)
 
 
 static func pick_target(unit: Unit, defenders: Array):
@@ -253,8 +293,9 @@ static func is_drunk_miss(unit: Unit, log: Array) -> bool:
 static func hit_hero(unit: Unit, army: Array, hero_hp: int, hero_name: String, log: Array) -> int:
 	if is_drunk_miss(unit, log):
 		return hero_hp
-	hero_hp -= unit.attack
-	log.append("%s hits %s for %d damage!" % [unit.name, hero_name, unit.attack])
+	var damage := shielded(unit.attack) if unit.stance == "shield" else unit.attack
+	hero_hp -= damage
+	log.append("%s hits %s for %d damage!" % [unit.name, hero_name, damage])
 	unit.hp -= HERO_RETALIATION
 	log.append("%s fights back for %d damage!" % [hero_name, HERO_RETALIATION])
 	if unit.hp <= 0:
@@ -342,6 +383,11 @@ static func hit(unit: Unit, target: Unit, damage: int, defenders: Array, log: Ar
 	if target.weakened:
 		damage *= WEAKENED_MULTIPLIER
 		effective += " (weakened)"
+	if unit.stance == "shield":
+		damage = shielded(damage)
+	if target.stance == "shield":
+		damage = shielded(damage)
+		effective += " (shield wall)"
 	target.hp -= damage
 	log.append("%s hits %s for %d damage.%s" % [unit.name, target.name, damage, effective])
 	if target.hp > 0:

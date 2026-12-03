@@ -47,6 +47,15 @@ WEAKENED_FIGHTS = 2      # ...for the rest of this fight and the next 2
 LOOT_CHIPS = 25         # chips a unit drops when your units kill it (chance: "loot")
 INSULT_TARGETS = ("Gnome", "Elven Archer")  # who the Harpy's insults hurt
 
+# Stances: each side picks one before a fight (the AI boss always fights "normal").
+#   "charge": units with a plain attack ignore the enemy army and hit the enemy hero
+#             (even from the back row), but each such hit lets the front enemy unit hit
+#             the charging unit back for free (an attack of opportunity)
+#   "shield": a defensive barrier: your units take SHIELD_PERCENT of the damage, but
+#             also deal only SHIELD_PERCENT
+STANCES = ["normal", "charge", "shield"]
+SHIELD_PERCENT = 50
+
 # Turn order in every fight: units bought since the last fight first, then by role.
 ROLE_ORDER = ["support", "melee", "ranged", "tank"]
 # Where units stand in a row, from the middle of the field outwards ("cheap melee": melee
@@ -152,6 +161,7 @@ class Unit:
         self.fresh = True     # placed since the last fight: acts first in the next one
         self.role = unit_type.get("role", "melee")
         self.acted = False    # had its turn in this fight (others prefer to hit those)
+        self.stance = "normal"  # its side's stance in this fight (see STANCES)
 
 
 def available(unit_type, boss_level):
@@ -217,12 +227,29 @@ def side_order(army):
     return sorted(army, key=lambda u: (not u.fresh, ROLE_ORDER.index(u.role)))
 
 
+def set_stance(army, stance):
+    """Before a fight: the side's stance (see STANCES) for every unit in it."""
+    for unit in army:
+        unit.stance = stance
+
+
 def end_of_fight(*armies):
-    """After every fight: nobody is new any more, and insults wear off a little."""
+    """After every fight: nobody is new any more, insults wear off a little, and stances
+    go back to normal."""
     for army in armies:
         for unit in army:
             unit.fresh = False
             unit.weakened = max(0, unit.weakened - 1)
+            unit.stance = "normal"
+
+
+def shielded(damage):
+    return max(1, damage * SHIELD_PERCENT // 100)
+
+
+def charges(unit):
+    """A unit with a plain attack in a charging side goes straight for the hero."""
+    return unit.stance == "charge" and unit.ability not in ("wheel", "insult", "support")
 
 
 def fight_round(army, enemy_army, hp, boss_hp, log, you_first=True):
@@ -264,6 +291,10 @@ def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log):
         target = insult(unit, defenders, log) or pick_target(unit, defenders)
         if target is not None:
             loot += hit(unit, target, unit.attack, defenders, log)
+    elif charges(unit):
+        hero_hp = hit_hero(unit, attackers, hero_hp, hero_name, log)
+        if unit in attackers:  # survived the hero's retaliation
+            opportunity_attack(unit, attackers, defenders, log)
     else:
         target = pick_target(unit, defenders)
         if target is not None:
@@ -271,6 +302,16 @@ def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log):
         elif unit.row == "front":  # back-row units never hit the hero
             hero_hp = hit_hero(unit, attackers, hero_hp, hero_name, log)
     return hero_hp, loot
+
+
+def opportunity_attack(unit, attackers, defenders, log):
+    """A charging unit runs past the enemy army: the front enemy unit that can fight
+    gets a free hit on it."""
+    fighters = [d for d in formation(defenders, "front") + formation(defenders, "back")
+                if d.attack > 0]
+    if fighters:
+        log.append(f"{fighters[0].name} gets an attack of opportunity!")
+        hit(fighters[0], unit, fighters[0].attack, attackers, log)
 
 
 def pick_target(unit, defenders):
@@ -303,8 +344,9 @@ def is_drunk_miss(unit, log):
 def hit_hero(unit, army, hero_hp, hero_name, log):
     if is_drunk_miss(unit, log):
         return hero_hp
-    hero_hp -= unit.attack
-    log.append(f"{unit.name} hits {hero_name} for {unit.attack} damage!")
+    damage = shielded(unit.attack) if unit.stance == "shield" else unit.attack
+    hero_hp -= damage
+    log.append(f"{unit.name} hits {hero_name} for {damage} damage!")
     unit.hp -= HERO_RETALIATION
     log.append(f"{hero_name} fights back for {HERO_RETALIATION} damage!")
     if unit.hp <= 0:
@@ -386,6 +428,11 @@ def hit(unit, target, damage, defenders, log):
     if target.weakened:
         damage *= WEAKENED_MULTIPLIER
         effective += " (weakened)"
+    if unit.stance == "shield":
+        damage = shielded(damage)
+    if target.stance == "shield":
+        damage = shielded(damage)
+        effective += " (shield wall)"
     target.hp -= damage
     log.append(f"{unit.name} hits {target.name} for {damage} damage.{effective}")
     if target.hp > 0:

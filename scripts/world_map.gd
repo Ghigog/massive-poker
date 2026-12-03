@@ -23,6 +23,16 @@ const PLACES := [["Gnome Village"], ["Goblin Camp"], ["Mushroom Swamp", "Old For
 	["Troll Bridge", "Cursed Mine"], ["Haunted Ruins", "Frozen Pass"],
 	["Dragon's Teeth", "Bog of Regret"], ["Goblin Throne", "Goblin Palace"]]
 const GROUND := Color("#8fbf5a")
+# Later biomes: a new land each time, with its own ground colour and place names
+const BIOMES := [
+	{"name": "The Green Shire", "ground": Color("#8fbf5a")},
+	{"name": "The Frozen North", "ground": Color("#c5d3dc"),
+		"places": ["Snowy Hamlet", "Icicle Cave", "Frost Fang", "Glacier Gate", "Yeti Pass", "Ice Throne"]},
+	{"name": "The Scorched Sands", "ground": Color("#d8b26e"),
+		"places": ["Oasis", "Dune Sea", "Sun Temple", "Scorpion Pit", "Mirage", "Sand Palace"]},
+	{"name": "The Cursed Marsh", "ground": Color("#7d8f6a"),
+		"places": ["Bog Hut", "Fog Fen", "Witch Pond", "Rotten Grove", "Bone Mire", "Marsh Crown"]},
+]
 const ROAD := Color("#c8a165")
 const ROAD_EDGE := Color("#8d6e3f")
 
@@ -42,6 +52,8 @@ var view_x := 0.0:     # how far the map has scrolled to the right
 		queue_redraw()
 var font := ThemeDB.fallback_font
 var boss_name := "Goblin King"   # the boss on this run (set by the main scene)
+var biome := 1          # which biome the map shows (set by the main scene before reset)
+var first_level := 1    # the boss level of the biome's first boss
 
 
 func _init() -> void:
@@ -90,17 +102,24 @@ func make_steps(count: int) -> void:
 
 func step_plan(n: int) -> Dictionary:
 	# What step n of the journey is: the village, a boss (level), or a Dwarf Shop.
+	# Levels count on from the biome's first boss (biome 2 starts at boss 7).
+	var offset := first_level - 1
 	if n == 0:
-		return {"kind": "start", "level": 0, "names": PLACES[0]}
+		return {"kind": "start", "level": offset, "names": place_names(0)}
 	if n <= 2:
-		return {"kind": "boss", "level": n, "names": place_names(n)}
+		return {"kind": "boss", "level": n + offset, "names": place_names(n)}
 	if n % 2 == 1:  # 3, 5, 7...: a Dwarf Shop after bosses 2, 3, 4...
-		return {"kind": "shop", "level": (n - 1) / 2, "names": [SHOP_NAMES[(n / 2 - 1) % SHOP_NAMES.size()]]}
-	return {"kind": "boss", "level": n / 2 + 1, "names": place_names(n / 2 + 1)}
+		return {"kind": "shop", "level": (n - 1) / 2 + offset, "names": [SHOP_NAMES[(n / 2 - 1) % SHOP_NAMES.size()]]}
+	return {"kind": "boss", "level": n / 2 + 1 + offset, "names": place_names(n / 2 + 1)}
 
 
-func place_names(level: int) -> Array:
-	return PLACES[level] if level < PLACES.size() else ["Wilds %d" % level, "Badlands %d" % level]
+func place_names(step_level: int) -> Array:
+	# step_level: 0 for the start, then 1, 2... for the bosses of this biome.
+	var land: Dictionary = BIOMES[min(biome, BIOMES.size()) - 1]
+	if land.has("places"):
+		var places: Array = land["places"]
+		return [places[min(step_level, places.size() - 1)]] if step_level == 0 else 				[places[min(step_level, places.size() - 1)], "%s Outskirts" % places[min(step_level, places.size() - 1)]]
+	return PLACES[step_level] if step_level < PLACES.size() else ["Wilds %d" % step_level, "Badlands %d" % step_level]
 
 
 func make_decor(n: int) -> void:
@@ -200,7 +219,7 @@ func _gui_input(event: InputEvent) -> void:
 # ---------- Drawing ----------
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), GROUND)
+	draw_rect(Rect2(Vector2.ZERO, size), BIOMES[min(biome, BIOMES.size()) - 1]["ground"])
 	var shift := Vector2(-view_x, 0)
 	draw_set_transform(shift)  # everything below is drawn in map coordinates
 
@@ -253,9 +272,15 @@ func draw_waypoint(waypoint: Dictionary) -> void:
 		_: draw_camp(pos, waypoint["level"], done)
 	var title: String = waypoint["name"]
 	var sub: String = {"start": "Start", "shop": "Dwarf Shop"}.get(waypoint["kind"],
-			"%s lvl %d" % [boss_name, waypoint["level"]])
+			boss_title(waypoint["level"]))
 	label(pos + Vector2(0, 48), title, 15, Color.WHITE)
 	label(pos + Vector2(0, 66), sub, 12, Color("#fff59d") if open else Color("#e0e0e0"))
+
+
+func boss_title(level: int) -> String:
+	if Shop.is_final_boss(level):
+		return "FINAL BOSS: %s" % boss_name
+	return "%s %d/%d" % [boss_name, Shop.boss_in_biome(level), Shop.BOSSES_PER_BIOME]
 
 
 func draw_village(pos: Vector2) -> void:
@@ -283,7 +308,7 @@ func draw_forge(pos: Vector2) -> void:
 
 func draw_camp(pos: Vector2, level: int, done: bool) -> void:
 	# A goblin tent in the boss's colour with a crown flag; grey and crossed out once beaten.
-	var colour := Color(BattleField.BOSS_COLOURS[min(level, BattleField.BOSS_COLOURS.size()) - 1])
+	var colour := Color(BattleField.BOSS_COLOURS[min(Shop.boss_in_biome(max(level, 1)), BattleField.BOSS_COLOURS.size()) - 1])
 	if done:
 		colour = Color("#9e9e9e")
 	draw_circle(pos + Vector2(3, 5), 26, Color(0, 0, 0, 0.25))  # shadow
@@ -345,15 +370,16 @@ func label(center: Vector2, text: String, font_size: int, colour: Color) -> void
 func draw_banner() -> void:
 	draw_rect(Rect2(0, 0, size.x, 78), Color(0, 0, 0, 0.55))
 	var road := "The Road to the Goblin Throne" if boss_name == "Goblin King" else "The Road to Pietr's Village"
+	road = "Biome %d: %s  ·  %s" % [biome, BIOMES[min(biome, BIOMES.size()) - 1]["name"], road]
 	draw_string(font, Vector2(24, 34), road, HORIZONTAL_ALIGNMENT_LEFT,
 			-1, 24, Color.GOLD)
 	var hint := "Your hero is on the way..."
 	if state == "choosing":
 		var options := choices()
 		var level: int = options[0]["level"]
-		hint = "Click the glowing waypoint to travel to %s lvl %d." % [boss_name, level]
+		hint = "Click the glowing waypoint to travel to %s." % boss_title(level)
 		if options[0]["kind"] == "shop":
 			hint = "The road passes a Dwarf Shop: stop in for unit upgrades."
 		elif options.size() > 1:
-			hint = "Pick a road: both lead to %s lvl %d." % [boss_name, level]
+			hint = "Pick a road: both lead to %s." % boss_title(level)
 	draw_string(font, Vector2(24, 62), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#e0e0e0"))

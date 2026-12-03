@@ -268,7 +268,8 @@ func draw_unit(unit: Unit, pos: Vector2) -> void:
 
 
 func boss_colour() -> Color:
-	var level: int = min(game.boss_level, BOSS_COLOURS.size()) - 1  # past the last colour, stay black
+	# Scarier every boss of a biome: the final boss (6th) is black
+	var level: int = min(Shop.boss_in_biome(game.boss_level), BOSS_COLOURS.size()) - 1
 	return Color(BOSS_COLOURS[level])
 
 
