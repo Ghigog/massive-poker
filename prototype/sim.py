@@ -28,7 +28,7 @@ TUNE_RUNS = 200  # fights per setting in tune mode
 
 # ---------- Buying strategies ----------
 # (hero, points, choices: the different units left in your deck, armies, level)
-# -> (points left, the cards bought: at most deck.PICKS, all different)
+# -> (points left, the troop types picked: at most deck.PICKS, each uses one card)
 
 def smart(hero, points, choices, army, enemy, level):
     """The same logic as the AI boss: the troop it wants most, else the priciest."""
@@ -44,12 +44,15 @@ def cheapest(hero, points, choices, army, enemy, level):
 
 
 def buy_in_order(points, choices, army):
-    bought = []
-    for card in choices:
-        if points >= card["cost"] and len(bought) < deck.PICKS:
-            points = units.buy_unit(card, army, points, [], "You")
-            bought.append(card)
-    return points, bought
+    """Pick the first deck.PICKS types and buy them round and round while points last."""
+    types, picked = choices[:deck.PICKS], []
+    while any(points >= card["cost"] for card in types):
+        for card in types:
+            if points >= card["cost"]:
+                points = units.buy_unit(card, army, points, [], "You")
+                if card not in picked:
+                    picked.append(card)
+    return points, picked
 
 
 STRATEGIES = {"smart": smart, "priciest": priciest, "cheapest": cheapest}

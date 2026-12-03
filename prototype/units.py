@@ -40,7 +40,8 @@ FOLD_DAMAGE = 2        # if you fold, you suffer a soft damage to units on your 
 
 DRUNK_MISS = 10        # % chance an Inebriated Goblin misses
 THROW_MULTIPLIER = 3   # a thrown Goblin hits your hero for 3x its attack (and dies)
-WHEEL_COMBO = 3        # the wheel rolled down a Kondor's back hits 3x harder
+WHEEL_COMBO = 2        # the wheel rolled down a Kondor's back hits 2x harder (3x was too
+                       # strong once armies got big: it hits a whole row)
 WEAKENED_MULTIPLIER = 2  # an insulted (weakened) unit takes double damage...
 WEAKENED_FIGHTS = 2      # ...for the rest of this fight and the next 2
 LOOT_CHIPS = 25         # chips a unit drops when your units kill it (chance: "loot")
@@ -493,20 +494,22 @@ def ai_deploy(hero, points, army, opponent, card_types, log, boss_level=1):
 
 
 def ai_buy(hero, points, choices, army, opponent, log, boss_level=1, picks=3):
-    """The AI picks up to `picks` different troops from `choices` (the units left in its
-    deck): the troop it wants most, otherwise the priciest it can afford. It saves up if
-    a wanted troop is nearly affordable. Returns (points left, the cards it bought)."""
-    choices, bought = list(choices), []
-    while choices and len(bought) < picks:
+    """The AI picks up to `picks` troop types from `choices` (the different units left in
+    its deck) and buys as many of them as it likes: the troop it wants most, otherwise the
+    priciest it can afford. It saves up if a wanted troop is nearly affordable.
+    Returns (points left, the types it picked: each uses one card)."""
+    picked = []
+    while True:
+        allowed = picked if len(picked) >= picks else picked + [c for c in choices if c not in picked]
         wish = hero["wish"](army, opponent, boss_level)
-        affordable = [card for card in choices if card["cost"] <= points]
-        if wish in choices and wish not in affordable and points >= wish["cost"] // 2:
+        affordable = [card for card in allowed if card["cost"] <= points]
+        if wish in allowed and wish not in affordable and points >= wish["cost"] // 2:
             log.append(f"{title(hero['name'])} is saving up for a {wish['name']}...")
             break
         if not affordable:
             break
         card = wish if wish in affordable else max(affordable, key=lambda c: c["cost"])
         points = buy_unit(card, army, points, log, title(hero["name"]))
-        choices.remove(card)
-        bought.append(card)
-    return points, bought
+        if card not in picked:
+            picked.append(card)
+    return points, picked

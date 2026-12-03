@@ -10,7 +10,7 @@ extends Control
 ##   "dealing" -> "betting" -> "build" (pick your scoring cards) -> "buy" (units) -> "fighting"
 ## plus "shop" between bosses and "over" at the end.
 ## Troops come from your troop deck (troop_deck.gd): after the betting you pick up to 3
-## cards of different units and buy them. Picked cards go to the discard pile.
+## troop types and buy as many of them as you like. Each picked type uses one card.
 ##
 ## Cards on screen are CardView nodes (card_view.gd). The game logic changes first, then
 ## present() writes the log and animates the cards to match, and only then does the game
@@ -804,11 +804,11 @@ func buy(unit_type: Dictionary) -> void:
 
 
 func can_pick(unit_type: Dictionary) -> bool:
-	# After a poker game: up to 3 different units from your draw pile. Deployment: anything.
-	if phase == "deploy":
+	# After a poker game: up to 3 troop types from your draw pile, as many of each as you
+	# like. Deployment: anything in your deck.
+	if phase == "deploy" or unit_type["name"] in picked:
 		return true
-	return your_deck.count(unit_type) > 0 and not unit_type["name"] in picked \
-			and picked.size() < TroopDeck.PICKS
+	return your_deck.count(unit_type) > 0 and picked.size() < TroopDeck.PICKS
 
 
 func ask_row(unit_type: Dictionary) -> void:
@@ -830,7 +830,7 @@ func buy_in_row(unit_type: Dictionary, row: String) -> void:
 	var before := points
 	points = Units.buy_unit(upgraded(unit_type), army, points, log, "You", row)
 	if points < before:
-		if phase != "deploy":  # the card goes to the discard pile
+		if phase != "deploy" and not unit_type["name"] in picked:  # first one uses a card
 			picked.append(unit_type["name"])
 			your_deck.take(unit_type, log)
 		# Each unit has its own sound (recruit_gnome...), with a plain one as a fallback
@@ -1042,7 +1042,7 @@ func refresh() -> void:
 	var phase_text: String = {"choose": "Choose your hero", "map": "World map",
 		"deploy": "Deploy your troops, then Deal cards",
 		"dealing": "Dealing...", "betting": hand.street_name().capitalize() if hand else "",
-		"build": "Build your hand", "buy": "Pick up to 3 different troops, then Fight!",
+		"build": "Build your hand", "buy": "Pick up to 3 troop types (as many of each as you like), then Fight!",
 		"fighting": "Fight!",
 		"shop": "Visit the Shop", "over": "Game over"}[phase]
 	status_label.text = "Boss %d   ·   Hand %d   ·   %s" % [boss_level, game_number, phase_text]
@@ -1228,7 +1228,11 @@ func update_unit_row() -> void:
 	var shopping := phase in ["buy", "deploy"] and not busy
 	var offer := []
 	if your_deck != null:
-		offer = your_deck.card_types() if phase == "deploy" else your_deck.choices()
+		if phase == "deploy":
+			offer = your_deck.card_types()
+		else:  # the types left in your draw pile, plus the ones you picked (their card is used)
+			offer = TroopDeck.unique(your_deck.choices() + your_deck.card_types().filter(
+					func(t): return t["name"] in picked))
 	var key := "%s|%s|%s|%d|%s" % [phase, shopping, picked, points, offer.map(func(t): return t["name"])]
 	if your_deck != null:
 		key += "|%d|%d" % [your_deck.draw_pile.size(), your_deck.discard_pile.size()]
@@ -1265,7 +1269,7 @@ func update_unit_row() -> void:
 		if phase != "deploy":
 			status += " · x%d" % your_deck.count(unit_type)  # cards of it left in the deck
 		if unit_type["name"] in picked:
-			status = "picked"
+			status = "%d pts · picked" % unit_type["cost"]  # buy as many as you like
 		var text := make_label(face, 12, false, "%s\n%s" % [unit_type["name"], status])
 		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

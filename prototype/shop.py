@@ -71,7 +71,7 @@ def upgraded(unit_type, upgrades):
 
 
 def boss_hp(level):
-    return int(125 * (1.20 ** (level - 1)))  # boss 1 has 125 HP (sim: ~10 poker games), +20% per boss
+    return int(200 * (1.15 ** (level - 1)))  # boss 1 has 200 HP (sim: ~8 poker games), +15% per boss
 
 
 def enemy_starting_points(level):
