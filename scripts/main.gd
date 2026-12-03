@@ -1210,6 +1210,7 @@ func finish(log: Array) -> void:
 
 func refresh() -> void:
 	menu_background.visible = phase in ["menu", "choose"]
+	overlay.color.a = 0.2 if menu_background.visible else 0.6  # let the menu scene show
 	var phase_text: String = {"menu": "Main menu", "choose": "Choose your hero", "map": "World map",
 		"deploy": "Deploy your troops, then Deal cards",
 		"dealing": "Dealing...", "betting": hand.street_name().capitalize() if hand else "",
