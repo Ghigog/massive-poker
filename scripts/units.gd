@@ -28,9 +28,9 @@ const INSULT_TARGETS := ["Gnome", "Elven Archer"]  # who the Harpy's insults hur
 # essence: % chance to drop 1 essence when killed by the player's units
 # unlock: chip cost to unlock the card after a boss (see troop_deck.gd)
 # abilities: see units.py ("shell": the first wheel hit does nothing but cracks the shell,
-# "insult": doesn't attack, weakens a Gnome or Archer instead)
+# "insult": weakens a Gnome or Archer and hits it, else hits the nearest troop)
 const GNOME := {"name": "Gnome", "key": "gnome", "cost": 25, "attack": 3, "hp": 12, "cooldown": 1,
-	"rows": ["front"], "prefers": "Inebriated Goblin", "essence": 5}
+	"rows": ["front"], "essence": 5}
 const ARCHER := {"name": "Elven Archer", "key": "archer", "cost": 70, "attack": 9, "hp": 18, "cooldown": 2,
 	"rows": ["back"], "prefers": "Bulbous Kondor", "essence": 10}
 const PHOENIX := {"name": "Phoenix", "key": "phoenix", "cost": 100, "attack": 22, "hp": 35, "cooldown": 3,
@@ -40,19 +40,19 @@ const TURTLE := {"name": "Turtle", "key": "turtle", "cost": 50, "attack": 1, "hp
 # Unlockable cards: plain stats for now (tricks later). Tuned with python sim.py cards
 const FROG := {"name": "Mini Battle Frog", "key": "frog", "cost": 30, "attack": 4, "hp": 12, "cooldown": 1,
 	"rows": ["front"], "unlock": 50, "essence": 5}
-const PIRANHA := {"name": "Piranha Plant", "key": "piranha", "cost": 60, "attack": 8, "hp": 22, "cooldown": 2,
-	"rows": ["back"], "unlock": 100, "essence": 10}
+const PIRANHA := {"name": "Piranha Plant", "key": "piranha", "cost": 60, "attack": 8, "hp": 30, "cooldown": 2,
+	"rows": ["front"], "unlock": 100, "essence": 10}  # in the back row it was too weak (sim)
 const BEAR := {"name": "Giant Mechanical Bear", "key": "bear", "cost": 130, "attack": 17, "hp": 70,
 	"cooldown": 2, "rows": ["front"], "unlock": 150, "essence": 15}
 const PIETR_UNITS := [GNOME, ARCHER, PHOENIX, TURTLE, FROG, PIRANHA, BEAR]
 
-const GOBLIN := {"name": "Inebriated Goblin", "key": "goblin", "cost": 20, "attack": 3, "hp": 6, "cooldown": 1,
+const GOBLIN := {"name": "Inebriated Goblin", "key": "goblin", "cost": 20, "attack": 4, "hp": 8, "cooldown": 1,
 	"rows": ["front"], "ability": "drunk", "essence": 5}
 const SKELLY := {"name": "Mr Skelly", "key": "skelly", "cost": 60, "attack": 3, "hp": 14, "cooldown": 3,
 	"rows": ["back"], "ability": "wheel", "essence": 10}
 const KONDOR := {"name": "Bulbous Kondor", "key": "kondor", "cost": 100, "attack": 0, "hp": 50, "cooldown": 2,
 	"rows": ["front"], "ability": "support", "bite": 18, "bite_cooldown": 4, "essence": 15}
-const HARPY := {"name": "Harpy", "key": "harpy", "cost": 40, "attack": 0, "hp": 10, "cooldown": 2,
+const HARPY := {"name": "Harpy", "key": "harpy", "cost": 40, "attack": 3, "hp": 10, "cooldown": 2,
 	"rows": ["back"], "ability": "insult", "essence": 10, "from_boss": 2}
 const BEES := {"name": "Swarm of Bees", "key": "bees", "cost": 25, "attack": 4, "hp": 9, "cooldown": 1,
 	"rows": ["front"], "unlock": 50, "essence": 5}
@@ -62,20 +62,19 @@ const HORSEMAN := {"name": "Headless Horseman", "key": "horseman", "cost": 130, 
 	"cooldown": 2, "rows": ["front"], "unlock": 150, "essence": 15}
 const GOBLIN_UNITS := [GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN]
 
-# Each boss fight opens with the same strength for both sides: the starting pool buys
-# 3 Gnomes, 2 Archers and a Phoenix, or, mirrored, 3 Goblins, 2 Skellies and a Kondor.
-# An AI hero buys exactly that; you choose.
+# Each boss fight opens with the same pool for both sides (Rules.starting_pool).
+# An AI hero buys its opening army in this order, as far as the pool goes, and saves the
+# rest. You choose. (3 Gnomes, 2 Archers and a Phoenix, or 3 Goblins, 2 Skellies, a Kondor.)
 const OPENING_ARMY := [GOBLIN, GOBLIN, GOBLIN, SKELLY, SKELLY, KONDOR]
 const PIETR_OPENING := [GNOME, GNOME, GNOME, ARCHER, ARCHER, PHOENIX]
 
 # You pick a hero at the start of a run; the other one is the boss.
-# name: how the logs call the hero. point_bonus: % extra points from your scored hands
-# when you play this hero. PLACEHOLDER: the Goblin army is much weaker than Pietr's
-# (it was built as a boss army). Sim: +150% -> ~75% wins vs Pietr's ~98%.
+# name: how the logs call the hero. The two armies are balanced against each other
+# (sim: about the same win rate whichever hero you play). The boss's handicap is
+# Rules.BOSS_POINT_RATE.
 const HEROES := {
-	"pietr": {"name": "Pietr", "units": PIETR_UNITS, "opening": PIETR_OPENING, "point_bonus": 0},
-	"goblin_king": {"name": "the Goblin King", "units": GOBLIN_UNITS, "opening": OPENING_ARMY,
-		"point_bonus": 150},
+	"pietr": {"name": "Pietr", "units": PIETR_UNITS, "opening": PIETR_OPENING},
+	"goblin_king": {"name": "the Goblin King", "units": GOBLIN_UNITS, "opening": OPENING_ARMY},
 }
 const OTHER_HERO := {"pietr": "goblin_king", "goblin_king": "pietr"}
 
@@ -159,7 +158,13 @@ static func unit_turn(unit: Unit, attackers: Array, defenders: Array, hero_hp: i
 	elif unit.ability == "wheel":
 		essence += wheel_attack(unit, attackers, defenders, log)
 	elif unit.ability == "insult":
-		insult(unit, defenders, log)
+		# Insults a Gnome or Archer and pecks it (weakened: double damage at once).
+		# Nobody to insult: it just pecks the nearest troop.
+		var pecked = insult(unit, defenders, log)
+		if pecked == null:
+			pecked = pick_target(unit, defenders)
+		if pecked != null:
+			essence += hit(unit, pecked, unit.attack, defenders, log)
 	else:
 		var target = pick_target(unit, defenders)
 		if target != null:
@@ -237,17 +242,18 @@ static func kondor_bite(kondor: Unit, defenders: Array, hero_hp: int, hero_name:
 	return [hero_hp, hit(kondor, target, kondor.bite, defenders, log)]
 
 
-static func insult(harpy: Unit, defenders: Array, log: Array) -> void:
+static func insult(harpy: Unit, defenders: Array, log: Array):
 	# The Harpy screeches insults at a Gnome or Archer (one that isn't upset yet, if it
-	# can find one). Weakened, it takes double damage for a while.
+	# can find one). Weakened, it takes double damage for a while. Returns the target or null.
 	var targets := defenders.filter(func(d): return d.name in INSULT_TARGETS)
 	var calm := targets.filter(func(d): return d.weakened == 0)
 	if targets.is_empty():
-		return
+		return null
 	var target: Unit = (calm if not calm.is_empty() else targets).pick_random()
 	target.weakened = WEAKENED_FIGHTS + 1  # this fight counts too: it wears off at fight ends
 	log.append("%s screeches insults at the %s! It's weakened: double damage for %d more fights."
 			% [harpy.name, target.name, WEAKENED_FIGHTS])
+	return target
 
 
 static func wheel_attack(skelly: Unit, army: Array, defenders: Array, log: Array) -> int:
@@ -378,16 +384,18 @@ static func ai_deploy(hero_key: String, points: int, army: Array, log: Array) ->
 	return points
 
 
-static func ai_buy(hero_key: String, points: int, hand: Array, army: Array, opponent: Array,
-		log: Array, boss_level := 1) -> int:
-	# The AI buys from the cards it drew (each card once): the troop it wants most,
-	# otherwise the priciest it can afford. It saves up if a wanted card is nearly affordable.
+static func ai_buy(hero_key: String, points: int, choices: Array, army: Array, opponent: Array,
+		log: Array, boss_level := 1, picks := 3) -> Array:
+	# The AI picks up to `picks` different troops from `choices` (the units left in its
+	# deck): the troop it wants most, otherwise the priciest it can afford. It saves up if
+	# a wanted troop is nearly affordable. Returns [points left, the cards it bought].
 	var owner := title(HEROES[hero_key]["name"])
-	hand = hand.duplicate()
-	while not hand.is_empty():
+	choices = choices.duplicate()
+	var bought := []
+	while not choices.is_empty() and bought.size() < picks:
 		var wanted := wish(hero_key, army, opponent, boss_level)
-		var affordable := hand.filter(func(card): return card["cost"] <= points)
-		if wanted in hand and not wanted in affordable and points >= wanted["cost"] / 2:
+		var affordable := choices.filter(func(card): return card["cost"] <= points)
+		if wanted in choices and not wanted in affordable and points >= wanted["cost"] / 2:
 			log.append("%s is saving up for a %s..." % [owner, wanted["name"]])
 			break
 		if affordable.is_empty():
@@ -399,5 +407,6 @@ static func ai_buy(hero_key: String, points: int, hand: Array, army: Array, oppo
 		if wanted in affordable:
 			card = wanted
 		points = buy_unit(card, army, points, log, owner)
-		hand.erase(card)
-	return points
+		choices.erase(card)
+		bought.append(card)
+	return [points, bought]

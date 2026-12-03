@@ -50,15 +50,15 @@ func _process(_delta):
 			main.selected = Rules.best_scoring_hand(main.hand.hole["you"] + main.hand.board)
 			main.confirm_hand()
 		"buy":
-			var hand: Array = main.your_deck.hand
-			assert(hand.size() == TroopDeck.HAND_SIZE, "should draw 3 troop cards")
-			for i in hand.size():
-				if main.points >= hand[i]["cost"] and randf() < 0.7:
-					main.buy_in_row(hand[i], hand[i]["rows"].pick_random(), i)
-					cards_bought += 1
+			for t in main.your_deck.choices():
+				if main.points >= t["cost"] and randf() < 0.7:
 					var before: int = main.army.size()
-					main.buy_in_row(hand[i], hand[i]["rows"][0], i)  # a card can't be bought twice
-					assert(main.army.size() == before, "bought the same card twice")
+					main.buy_in_row(t, t["rows"].pick_random())
+					if main.army.size() > before:
+						cards_bought += 1
+						main.buy_in_row(t, t["rows"][0])  # the same unit twice: not allowed
+						assert(main.army.size() == before + 1, "picked the same unit twice")
+			assert(main.picked.size() <= TroopDeck.PICKS, "picked more than 3 troops")
 			var backs := Units.row_of(main.army, "back")
 			var marches: Array = main.artefacts.filter(func(a): return a.target == "back troop")
 			if not marches.is_empty() and not backs.is_empty():
@@ -88,7 +88,7 @@ func _process(_delta):
 			runs += 1
 			print("run %d over (%s): boss %d, poker game %d, hp %d, chips %s, essence %d, upgrades %s" % [runs, main.hero_key, main.boss_level, main.game_number, main.player_hp, main.chips, main.essence, main.upgrades])
 			if runs >= 4:
-				print("unlocks: ", unlocks, ", troop cards bought: ", cards_bought, ", unlocked last run: ", main.unlocked)
+				print("unlocks: ", unlocks, ", troop cards picked: ", cards_bought, ", unlocked last run: ", main.unlocked)
 				print("artefacts used: ", artefacts_used, ", lens uses: ", lens_uses, ", dwarf shop visits: ", dwarf_visits, ", sounds loaded: ", main.sfx.streams.size())
 				print("log top: ", main.log_box.get_parsed_text().left(300))
 				return true

@@ -13,10 +13,10 @@ Each army has a front row and a back row:
 There are two heroes (HEROES at the bottom). You play one, the other is the boss.
 
 Pietr's army:                      The Goblin King's army:
-  Gnome        x2 vs Goblins         Inebriated Goblin: cheap, sometimes too drunk to hit
+  Gnome: cheap front line            Inebriated Goblin: cheap, sometimes too drunk to hit
   Elven Archer x2 vs the Kondor      Mr Skelly: rolls a wheel over your whole front row
-  Phoenix      x2 vs Mr Skelly       Harpy (boss 2+): insults Gnomes and Archers, who
-  Turtle (boss 2+): a tank whose       then take double damage for a while
+  Phoenix      x2 vs Mr Skelly       Harpy (boss 2+): insults a Gnome or Archer and pecks
+  Turtle (boss 2+): a tank whose       it: it takes double damage for a while
     shell blocks the wheel once      Bulbous Kondor: a support, but while it lives
                                        - it throws a Goblin straight at your face
                                        - Mr Skelly's wheel rolls down its back, over your
@@ -25,7 +25,7 @@ Pietr's army:                      The Goblin King's army:
                                          (any row), or you if you have no units
 Unlockable cards (plain stats for now, see deck.py):
   Mini Battle Frog (cheap)             Swarm of Bees (cheap)
-  Piranha Plant (medium, back row)     Helicopter (medium, back row)
+  Piranha Plant (medium)              Helicopter (medium, back row)
   Giant Mechanical Bear (expensive)    Headless Horseman (expensive)
 """
 import random
@@ -53,7 +53,7 @@ INSULT_TARGETS = ("Gnome", "Elven Archer")  # who the Harpy's insults hurt
 #            "wheel"   - hits every unit in a row (see the top of this file)
 #            "support" - doesn't attack normally, makes the other units better
 #            "shell"   - the first wheel hit does nothing, but cracks the shell
-#            "insult"  - doesn't attack, weakens a Gnome or Archer instead
+#            "insult"  - weakens a Gnome or Archer and hits it (else hits the nearest troop)
 #   from_boss: the first boss where the unit can be bought (default 1)
 #   bite, bite_cooldown: a heavy attack on its own, slower timer (the Kondor)
 #   prefers: the unit it attacks first, for double damage
@@ -63,7 +63,7 @@ INSULT_TARGETS = ("Gnome", "Elven Archer")  # who the Harpy's insults hurt
 # "unlock": the last three are cards you unlock with chips after a boss (see deck.py).
 PIETR_UNITS = [
     {"name": "Gnome", "key": "gnome", "cost": 25, "attack": 3, "hp": 12, "cooldown": 1,
-     "rows": ["front"], "prefers": "Inebriated Goblin", "essence": 5},
+     "rows": ["front"], "essence": 5},
     {"name": "Elven Archer", "key": "archer", "cost": 70, "attack": 9, "hp": 18, "cooldown": 2,
      "rows": ["back"], "prefers": "Bulbous Kondor", "essence": 10},
     {"name": "Phoenix", "key": "phoenix", "cost": 100, "attack": 22, "hp": 35, "cooldown": 3,
@@ -74,8 +74,8 @@ PIETR_UNITS = [
     # each is about as good as 2 more of the starting card of the same price (boss 2-3).
     {"name": "Mini Battle Frog", "key": "frog", "cost": 30, "attack": 4, "hp": 12, "cooldown": 1,
      "rows": ["front"], "unlock": 50, "essence": 5},
-    {"name": "Piranha Plant", "key": "piranha", "cost": 60, "attack": 8, "hp": 22, "cooldown": 2,
-     "rows": ["back"], "unlock": 100, "essence": 10},
+    {"name": "Piranha Plant", "key": "piranha", "cost": 60, "attack": 8, "hp": 30, "cooldown": 2,
+     "rows": ["front"], "unlock": 100, "essence": 10},  # in the back row it was too weak (sim)
     {"name": "Giant Mechanical Bear", "key": "bear", "cost": 130, "attack": 17, "hp": 70,
      "cooldown": 2, "rows": ["front"], "unlock": 150, "essence": 15},
 ]
@@ -83,13 +83,13 @@ GNOME, ARCHER, PHOENIX, TURTLE, FROG, PIRANHA, BEAR = PIETR_UNITS
 
 # The Goblin King's troops (essence: % chance to drop 1 essence when your units kill it)
 GOBLIN_UNITS = [
-    {"name": "Inebriated Goblin", "key": "goblin", "cost": 20, "attack": 3, "hp": 6, "cooldown": 1,
+    {"name": "Inebriated Goblin", "key": "goblin", "cost": 20, "attack": 4, "hp": 8, "cooldown": 1,
      "rows": ["front"], "ability": "drunk", "essence": 5},
     {"name": "Mr Skelly", "key": "skelly", "cost": 60, "attack": 3, "hp": 14, "cooldown": 3,
      "rows": ["back"], "ability": "wheel", "essence": 10},
     {"name": "Bulbous Kondor", "key": "kondor", "cost": 100, "attack": 0, "hp": 50, "cooldown": 2,
      "rows": ["front"], "ability": "support", "bite": 18, "bite_cooldown": 4, "essence": 15},
-    {"name": "Harpy", "key": "harpy", "cost": 40, "attack": 0, "hp": 10, "cooldown": 2,
+    {"name": "Harpy", "key": "harpy", "cost": 40, "attack": 3, "hp": 10, "cooldown": 2,
      "rows": ["back"], "ability": "insult", "essence": 10, "from_boss": 2},
     # Unlockable cards: plain stats for now. Tuned with python sim.py cards. Cheap cards
     # that are too weak make your draws worse (3/9 Bees did), so they hit a bit harder.
@@ -102,9 +102,9 @@ GOBLIN_UNITS = [
 ]
 GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN = GOBLIN_UNITS
 
-# Each boss fight opens with the same strength for both sides: the starting pool
-# (rules.STARTING_POOL) buys 3 Gnomes, 2 Archers and a Phoenix, or, mirrored,
-# 3 Goblins, 2 Skellies and a Kondor. An AI hero buys exactly that; you choose.
+# Each boss fight opens with the same pool for both sides (rules.starting_pool).
+# An AI hero buys its opening army in this order, as far as the pool goes, and saves the
+# rest. You choose. (3 Gnomes, 2 Archers and a Phoenix, or 3 Goblins, 2 Skellies, a Kondor.)
 OPENING_ARMY = [GOBLIN, GOBLIN, GOBLIN, SKELLY, SKELLY, KONDOR]
 PIETR_OPENING = [GNOME, GNOME, GNOME, ARCHER, ARCHER, PHOENIX]
 
@@ -220,7 +220,11 @@ def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log):
     elif unit.ability == "wheel":
         essence += wheel_attack(unit, attackers, defenders, log)
     elif unit.ability == "insult":
-        insult(unit, defenders, log)
+        # Insults a Gnome or Archer and pecks it (weakened: double damage at once).
+        # Nobody to insult: it just pecks the nearest troop.
+        target = insult(unit, defenders, log) or pick_target(unit, defenders)
+        if target is not None:
+            essence += hit(unit, target, unit.attack, defenders, log)
     else:
         target = pick_target(unit, defenders)
         if target is not None:
@@ -293,15 +297,16 @@ def kondor_bite(kondor, defenders, hero_hp, hero_name, log):
 
 def insult(harpy, defenders, log):
     """The Harpy screeches insults at a Gnome or Archer (one that isn't upset yet, if it
-    can find one). Weakened, it takes double damage for a while."""
+    can find one). Weakened, it takes double damage for a while. Returns the target or None."""
     targets = [d for d in defenders if d.name in INSULT_TARGETS]
     calm = [d for d in targets if not d.weakened]
     if not targets:
-        return
+        return None
     target = random.choice(calm or targets)
     target.weakened = WEAKENED_FIGHTS + 1  # this fight counts too: it wears off at fight ends
     log.append(f"{harpy.name} screeches insults at the {target.name}! "
                f"It's weakened: double damage for {WEAKENED_FIGHTS} more fights.")
+    return target
 
 
 def wheel_attack(skelly, army, defenders, log):
@@ -408,14 +413,13 @@ def goblin_wish(army, opponent, boss_level=1):
     return GOBLIN
 
 
-# point_bonus: % extra points from your scored hands when you play this hero.
-# PLACEHOLDER: the Goblin army is much weaker than Pietr's (it was built as a boss army),
-# so a player Goblin King needs help. Sim (python sim.py): +150% -> ~75% wins vs Pietr's ~98%.
+# The two armies are balanced against each other (sim: about the same win rate whichever
+# hero you play). The boss's handicap is rules.BOSS_POINT_RATE.
 HEROES = {
     "pietr": {"name": "Pietr", "units": PIETR_UNITS, "opening": PIETR_OPENING,
-              "wish": pietr_wish, "point_bonus": 0},
+              "wish": pietr_wish},
     "goblin_king": {"name": "the Goblin King", "units": GOBLIN_UNITS, "opening": OPENING_ARMY,
-                    "wish": goblin_wish, "point_bonus": 150},
+                    "wish": goblin_wish},
 }
 OTHER_HERO = {"pietr": "goblin_king", "goblin_king": "pietr"}
 
@@ -435,22 +439,21 @@ def ai_deploy(hero, points, army, log):
     return points
 
 
-def ai_buy(hero, points, hand, army, opponent, log, boss_level=1):
-    """The AI buys from the cards it drew (each card once): the troop it wants most,
-    otherwise the priciest it can afford. It saves up if a wanted card is nearly affordable.
-    Returns (points left, the cards it bought)."""
-    hand, bought = list(hand), []
-    while hand:
+def ai_buy(hero, points, choices, army, opponent, log, boss_level=1, picks=3):
+    """The AI picks up to `picks` different troops from `choices` (the units left in its
+    deck): the troop it wants most, otherwise the priciest it can afford. It saves up if
+    a wanted troop is nearly affordable. Returns (points left, the cards it bought)."""
+    choices, bought = list(choices), []
+    while choices and len(bought) < picks:
         wish = hero["wish"](army, opponent, boss_level)
-        affordable = [card for card in hand if card["cost"] <= points]
-        if wish in hand and wish not in affordable and points >= wish["cost"] // 2:
+        affordable = [card for card in choices if card["cost"] <= points]
+        if wish in choices and wish not in affordable and points >= wish["cost"] // 2:
             log.append(f"{title(hero['name'])} is saving up for a {wish['name']}...")
             break
         if not affordable:
             break
         card = wish if wish in affordable else max(affordable, key=lambda c: c["cost"])
         points = buy_unit(card, army, points, log, title(hero["name"]))
-        hand.remove(card)
+        choices.remove(card)
         bought.append(card)
     return points, bought
-

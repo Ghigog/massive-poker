@@ -18,15 +18,15 @@ const ROW_COLOUR := Color("#5d4037")
 
 # What each unit does, in plain words. The numbers come from units.gd.
 var descriptions := {
-	"Gnome": "Cheap and cheerful front-liner. Hates goblins: double damage against the Inebriated Goblin.",
+	"Gnome": "Cheap and cheerful front-liner. Short, but there are lots of them.",
 	"Elven Archer": "Stays safe in the back row and fires heavy single arrows. Double damage against the Bulbous Kondor.",
 	"Phoenix": "Stands front or back. When it falls it has a %d%% chance to rise again with half its HP. Double damage against Mr Skelly." % Units.REBIRTH_CHANCE,
 	"Inebriated Goblin": "Very cheap front-liner. %d%% chance to miss (hic!). A Kondor may throw it straight at you for %dx damage." % [Units.DRUNK_MISS, Units.THROW_MULTIPLIER],
 	"Mr Skelly": "Back row. Rolls his wheel over your whole front row. With a Kondor around, the wheel rolls down its back into your back row for %dx damage." % Units.WHEEL_COMBO,
 	"Turtle": "A monocled gentleman tank with a thick shell: it shrugs off the first wheel hit (then the shell cracks). Hits for only 1, but has a huge HP pool.",
-	"Harpy": "Back row. Doesn't attack: screeches insults at a Gnome or Elven Archer, who then takes double damage for the rest of the fight and the next %d." % Units.WEAKENED_FIGHTS,
+	"Harpy": "Back row. Screeches insults at a Gnome or Elven Archer and pecks it: it takes double damage for the rest of the fight and the next %d. Otherwise pecks the nearest troop." % Units.WEAKENED_FIGHTS,
 	"Mini Battle Frog": "A tiny frog in a tiny helmet, ready for war. Cheap front-liner.",
-	"Piranha Plant": "Snaps at the enemy back row from its flower pot.",
+	"Piranha Plant": "Snaps at anything that comes near its flower pot. Sturdy for a plant.",
 	"Giant Mechanical Bear": "Clanking, steaming, enormous. A heavy front-line tank that hits hard.",
 	"Swarm of Bees": "Angry, buzzing and cheap. Front-liners.",
 	"Helicopter": "Whirrs over the back row and shoots it up. Where did the goblins even get this?",
