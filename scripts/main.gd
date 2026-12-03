@@ -84,6 +84,7 @@ var your_deck: TroopDeck
 var boss_deck: TroopDeck
 var picked := []       # names of the units you picked from your deck this poker game
 var discovered := []   # names of the units you've met this run (the compendium hides the rest)
+var paused_time_scale := 0.0  # while the pause menu is open: the time scale to go back to
 var profile: Profile   # the player's saved progress (null until one is picked)
 var stance := "normal" # your stance for the next fight (Units.STANCES)
 var trouble_wait := 0  # poker games until Look for Trouble can be used again
@@ -268,7 +269,8 @@ func build_layout() -> void:
 	unit_row.custom_minimum_size.y = 58
 
 	var controls := make_row(page)
-	new_game_button = make_button(controls, "Main menu", show_main_menu)
+	new_game_button = make_button(controls, "Menu", show_pause_menu)
+	new_game_button.tooltip_text = "Pause: resume, go back to the main menu or quit (Esc)."
 	sound_button = make_button(controls, "Sound: on", toggle_sound)
 	make_label(controls, 14, false, "   Speed:")
 	var group := ButtonGroup.new()
@@ -283,7 +285,7 @@ func build_layout() -> void:
 	var stance_group := ButtonGroup.new()
 	var stance_help := {"normal": "Normal: fight the enemy army as usual.",
 		"charge": "Charge!: troops with a plain attack ignore the enemy army and hit the enemy hero,\neven from the back row. But each of them takes a free hit (attack of opportunity).",
-		"shield": "Shield wall: your troops take only %d%% of the damage, but also deal only %d%%." % [Units.SHIELD_PERCENT, Units.SHIELD_PERCENT]}
+		"shield": "Shield wall: your troops take only %d%% of the damage, but also deal only %d%%." % [Units.SHIELD_TAKEN, Units.SHIELD_DEALT]}
 	for st in Units.STANCES:
 		var button := make_button(controls, {"normal": "Normal", "charge": "Charge!", "shield": "Shield wall"}[st],
 				func(): stance = st)
@@ -438,6 +440,7 @@ func build_overlay() -> void:
 
 
 func open_popup(title: String) -> void:
+	unpause()
 	for child in popup_box.get_children():
 		popup_box.remove_child(child)
 		child.queue_free()
@@ -446,7 +449,14 @@ func open_popup(title: String) -> void:
 
 
 func close_popup() -> void:
+	unpause()
 	overlay.hide()
+
+
+func unpause() -> void:
+	if paused_time_scale > 0:
+		Engine.time_scale = paused_time_scale
+		paused_time_scale = 0.0
 
 
 func toggle_sound() -> void:
@@ -568,11 +578,49 @@ func show_main_menu() -> void:
 	start.custom_minimum_size = Vector2(320, 48)
 	colour_button(start, GO_COLOUR)
 	make_button(popup_box, "Switch profile", func():
-		profile = null
-		show_main_menu())
+		open_popup("Profiles")
+		show_profiles())
+	make_button(popup_box, "Save and quit game", save_and_quit)
+
+
+func show_pause_menu() -> void:
+	# The Menu button (or Esc) during a run. Your profile (unlocks, stats) is saved all the
+	# time; a run in progress isn't, so leaving it ends it.
+	if phase == "over":
+		show_main_menu()  # the run is over anyway
+		return
+	if overlay.visible or phase in ["menu", "choose"]:
+		return
+	open_popup("Paused")
+	paused_time_scale = Engine.time_scale
+	Engine.time_scale = 0  # a fight in progress waits
+	var resume := make_button(popup_box, "Resume", close_popup)
+	resume.custom_minimum_size = Vector2(320, 48)
+	colour_button(resume, GO_COLOUR)
+	make_button(popup_box, "Main menu (ends this run)", show_main_menu)
+	make_button(popup_box, "Save and quit game (ends this run)", save_and_quit)
+	make_label(popup_box, 12, false, "Your unlocks and stats are saved; the run in progress isn't.")
+
+
+func save_and_quit() -> void:
+	if profile != null:
+		profile.save()
+	get_tree().quit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed("ui_cancel"):
+		return
+	if paused_time_scale > 0:
+		close_popup()  # Esc again: resume
+	elif phase == "menu" and profile != null:
+		show_main_menu()  # back from the profiles screen
+	else:
+		show_pause_menu()
 
 
 func show_profiles() -> void:
+	# Also the "Switch profile" screen; Back returns to the main menu.
 	make_label(popup_box, 14, false, "Pick your profile, or make a new one.")
 	for profile_name in Profile.list_names():
 		var row := HBoxContainer.new()
@@ -594,12 +642,18 @@ func show_profiles() -> void:
 		if Profile.valid_name(profile_name) and not profile_name in Profile.list_names():
 			profile = Profile.create(profile_name)
 			show_main_menu())
+	if profile != null:
+		make_button(popup_box, "Back", show_main_menu)
+	else:
+		make_button(popup_box, "Quit game", save_and_quit)
 
 
 func confirm_delete(profile_name: String) -> void:
 	open_popup("Delete profile \"%s\"? Its unlocks and stats are gone for good." % profile_name)
 	make_button(popup_box, "Yes, delete it", func():
 		Profile.delete_named(profile_name)
+		if profile != null and profile.name == profile_name:
+			profile = null
 		show_main_menu())
 	make_button(popup_box, "Cancel", show_main_menu)
 
@@ -1149,7 +1203,7 @@ func finish(log: Array) -> void:
 	phase = "over"
 	profile.best_boss = max(profile.best_boss, boss_level)
 	profile.save()
-	log.append("Click Main menu to start a new run.")
+	log.append("Click Menu to go back to the main menu.")
 	write_log(log)
 	sfx.play("game_over")
 	refresh()
