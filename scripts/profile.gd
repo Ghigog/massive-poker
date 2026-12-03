@@ -1,8 +1,8 @@
 class_name Profile
 extends RefCounted
 ## A player profile, saved between runs (Godot only: it's about saving, not the rules).
-## What carries over from run to run: the troop cards you unlocked (per hero), the heroes
-## you can play, and some stats. Saved as JSON in user://profiles/<name>.json
+## What carries over from run to run: the heroes you can play and some stats. (Card
+## unlocks last one run; profile unlocks come later.) Saved as JSON in user://profiles/<name>.json
 ## (on Windows: %APPDATA%/Godot/app_userdata/<project name>/profiles).
 
 const DIR := "user://profiles/"
@@ -10,7 +10,6 @@ const STARTING_HEROES := ["pietr", "goblin_king"]  # new heroes get added when u
 
 var name := ""
 var heroes: Array = STARTING_HEROES.duplicate()
-var unlocked_cards := {"pietr": [], "goblin_king": []}  # hero -> card names, for good
 var runs := 0           # runs started
 var best_boss := 0      # the furthest boss reached
 var final_wins := 0     # final bosses beaten
@@ -45,9 +44,6 @@ static func load_named(profile_name: String) -> Profile:
 		for hero in STARTING_HEROES:
 			if not hero in profile.heroes:
 				profile.heroes.append(hero)  # heroes everyone starts with
-		var cards: Dictionary = data.get("unlocked_cards", {})
-		for hero in profile.unlocked_cards:
-			profile.unlocked_cards[hero] = cards.get(hero, [])
 		profile.runs = int(data.get("runs", 0))
 		profile.best_boss = int(data.get("best_boss", 0))
 		profile.final_wins = int(data.get("final_wins", 0))
@@ -69,7 +65,7 @@ func save() -> void:
 	var file := FileAccess.open(DIR + name + ".json", FileAccess.WRITE)
 	if file == null:
 		return
-	file.store_string(JSON.stringify({"heroes": heroes, "unlocked_cards": unlocked_cards,
+	file.store_string(JSON.stringify({"heroes": heroes,
 		"runs": runs, "best_boss": best_boss, "final_wins": final_wins}, "  "))
 
 

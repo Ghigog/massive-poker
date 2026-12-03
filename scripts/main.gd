@@ -126,6 +126,7 @@ var outcome_sounds := []
 var overlay: ColorRect
 var popup_box: VBoxContainer
 var world_map: WorldMap
+var menu_background: Control
 var compendium: Compendium
 
 
@@ -136,6 +137,8 @@ func _ready() -> void:
 	world_map = WorldMap.new()  # covers the whole window while it's shown
 	add_child(world_map)
 	world_map.waypoint_chosen.connect(on_waypoint_chosen)
+	menu_background = preload("res://scripts/menu_background.gd").new()  # hides the field in menus
+	add_child(menu_background)
 	build_overlay()
 	compendium = Compendium.new()  # on top of everything
 	compendium.game = self
@@ -542,9 +545,6 @@ func unlock_card(card: Dictionary) -> void:
 	if chips["you"] < before:
 		sfx.play("shop_buy")
 		sfx.play("chips")
-		if not card["name"] in profile.unlocked_cards[hero_key]:  # for good: saved
-			profile.unlocked_cards[hero_key].append(card["name"])
-			profile.save()
 	write_log(log)
 	show_card_shop()
 
@@ -649,7 +649,7 @@ func show_profiles() -> void:
 
 
 func confirm_delete(profile_name: String) -> void:
-	open_popup("Delete profile \"%s\"? Its unlocks and stats are gone for good." % profile_name)
+	open_popup("Delete profile \"%s\"? Its heroes and stats are gone for good." % profile_name)
 	make_button(popup_box, "Yes, delete it", func():
 		Profile.delete_named(profile_name)
 		if profile != null and profile.name == profile_name:
@@ -713,9 +713,6 @@ func show_hero_choice() -> void:
 			troops.append(unit_name)
 		var text := "%s\nTroops: %s (more join later)\nYou fight %s." % [Units.title(hero["name"]),
 				", ".join(troops), other["name"]]
-		var cards: Array = profile.unlocked_cards[key]
-		if not cards.is_empty():
-			text += "  Unlocked: %s" % ", ".join(PackedStringArray(cards))
 		var button := make_button(popup_box, text, func(): choose_hero(key))
 		button.custom_minimum_size = Vector2(520, 76)
 		if not key in profile.heroes:
@@ -727,7 +724,7 @@ func choose_hero(key: String) -> void:
 	close_popup()
 	hero_key = key
 	boss_key = Units.OTHER_HERO[key]
-	unlocked = profile.unlocked_cards[key].duplicate()  # your permanent unlocks
+	unlocked = []  # card unlocks last one run
 	profile.runs += 1
 	profile.save()
 	player_name_label.text = "You (%s)" % ("Pietr" if key == "pietr" else "King")
@@ -1212,6 +1209,7 @@ func finish(log: Array) -> void:
 # ---------- Drawing ----------
 
 func refresh() -> void:
+	menu_background.visible = phase in ["menu", "choose"]
 	var phase_text: String = {"menu": "Main menu", "choose": "Choose your hero", "map": "World map",
 		"deploy": "Deploy your troops, then Deal cards",
 		"dealing": "Dealing...", "betting": hand.street_name().capitalize() if hand else "",
