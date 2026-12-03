@@ -48,13 +48,12 @@ const TURN_SOUNDS := [
 ]
 # ...and what came of it, played a moment later
 const OUTCOME_SOUNDS := [
-	["rises from the ashes", "rebirth"], ["drops 1 essence", "essence"], ["has fallen!", "death"],
+	["rises from the ashes", "rebirth"], ["drops \\d+ chips", "essence"], ["has fallen!", "death"],
 ]
 
 # ---------- Game state ----------
 var boss_level := 1
 var chips := {}
-var essence := 0
 var player_hp := 0
 var enemy_hp := 0
 var points := 0
@@ -75,7 +74,7 @@ var turn_queue := []
 var busy := false      # true while cards animate: the buttons wait
 var artefacts := []    # your unused Artefacts
 var pending_artefact = null  # an artefact waiting for you to click a troop
-var shop_kind := ""    # which shop is open: "essence", "dwarf" or "cards"
+var shop_kind := ""    # which shop is open: "hero", "dwarf" or "cards"
 var hero_key := "pietr"         # the hero you play (Units.HEROES)
 var boss_key := "goblin_king"   # the other one: the boss
 var unlocked := []     # names of the troop cards you unlocked with chips (whole run)
@@ -89,7 +88,7 @@ var sfx: Sfx
 var status_label: Label
 var enemy_bar: HpBar
 var player_bar: HpBar
-var badges := {}        # "enemy chips", "enemy points", "you chips", "you points", "essence", "pot"
+var badges := {}        # "enemy chips", "enemy points", "you chips", "you points", "pot"
 var enemy_views := []   # CardView nodes: the enemy's 2 cards
 var board_views := []   # the 5 table cards
 var player_views := []  # your 2 cards
@@ -232,7 +231,6 @@ func build_layout() -> void:
 	player_row.add_child(player_bar)
 	add_badge(player_row, "you chips", "chips")
 	add_badge(player_row, "you points", "points")
-	add_badge(player_row, "essence", "essence")
 	for i in 2:
 		player_views.append(make_slot(player_row))
 
@@ -438,11 +436,11 @@ func toggle_sound() -> void:
 # ---------- Shop ----------
 
 func show_shop() -> void:
-	# The essence shop, after every boss: upgrades for you, the hero.
+	# The hero shop, after every boss: upgrades for you, the hero. Paid with chips.
 	phase = "shop"
-	shop_kind = "essence"
-	open_popup("Essence Shop - you have %d essence" % essence)
-	add_shop_items(Shop.ESSENCE_ITEMS, show_shop)
+	shop_kind = "hero"
+	open_popup("Hero Shop - you have %d chips" % chips["you"])
+	add_shop_items(Shop.HERO_ITEMS, show_shop)
 	make_button(popup_box, "Continue", leave_shop)
 	refresh()
 
@@ -451,7 +449,7 @@ func show_dwarf_shop() -> void:
 	# The Dwarf Shop, a stop on the road from boss 2: upgrades for your units.
 	phase = "shop"
 	shop_kind = "dwarf"
-	open_popup("Dwarf Shop - you have %d essence" % essence)
+	open_popup("Dwarf Shop - you have %d chips" % chips["you"])
 	make_label(popup_box, 13, false, "\"Finest dwarven craftsmanship! Sharper, tougher, shinier.\"")
 	add_shop_items(Shop.DWARF_ITEMS[hero_key], show_dwarf_shop)
 	make_button(popup_box, "Back on the road", leave_dwarf_shop)
@@ -460,20 +458,20 @@ func show_dwarf_shop() -> void:
 
 func add_shop_items(items: Array, reopen: Callable) -> void:
 	for item in items:
-		var text := "%s (%d essence)\n%s" % [item["name"], item["cost"], item["description"]]
+		var text := "%s (%d chips)\n%s" % [item["name"], item["cost"], item["description"]]
 		var button := make_button(popup_box, text, func(): buy_upgrade(item, reopen))
 		button.custom_minimum_size.x = 380
-		button.disabled = essence < item["cost"]
+		button.disabled = chips["you"] <= item["cost"]
 
 
 func buy_upgrade(item: Dictionary, reopen: Callable) -> void:
 	var log := []
-	var before := essence
-	essence = Shop.buy_upgrade(item, essence, upgrades, log)
-	if essence < before:
+	var before: int = chips["you"]
+	chips["you"] = Shop.buy_upgrade(item, chips["you"], upgrades, log)
+	if chips["you"] < before:
 		sfx.play("shop_buy")
 	write_log(log)
-	reopen.call()  # rebuild, so the buttons match the essence left
+	reopen.call()  # rebuild, so the buttons match the chips left
 
 
 func leave_dwarf_shop() -> void:
@@ -486,7 +484,7 @@ func leave_shop() -> void:
 
 
 func show_card_shop() -> void:
-	# After the essence shop: unlock new troop cards with chips. They join your deck
+	# After the hero shop: unlock new troop cards with chips. They join your deck
 	# for the rest of the run. Chips you spend here are gone from your betting stack.
 	phase = "shop"
 	shop_kind = "cards"
@@ -530,7 +528,6 @@ func new_game() -> void:
 	close_popup()
 	boss_level = 1
 	chips = {"you": PokerGame.STARTING_CHIPS, "enemy": Shop.boss_chips(boss_level)}
-	essence = 0
 	player_hp = Rules.PLAYER_HP
 	enemy_hp = Shop.boss_hp(boss_level)
 	points = 0
@@ -957,7 +954,7 @@ func take_turn(unit: Unit) -> bool:
 	if mine:
 		var result := Units.unit_turn(unit, army, enemy_army, enemy_hp, boss_name(), log)
 		enemy_hp = result[0]
-		essence += result[1]
+		chips["you"] += result[1]  # chips dropped by enemy units yours killed
 	else:
 		player_hp = Units.unit_turn(unit, enemy_army, army, player_hp, "you", log)[0]
 	field.marked = null
@@ -1011,9 +1008,9 @@ func end_fight() -> void:
 
 
 func boss_defeated(log: Array) -> void:
-	essence += Shop.BOSS_ESSENCE
+	chips["you"] += Shop.BOSS_LOOT
 	log.append("Boss %d defeated!" % boss_level)
-	log.append("You loot %d essence." % Shop.BOSS_ESSENCE)
+	log.append("You loot %d chips." % Shop.BOSS_LOOT)
 	write_log(log)
 	sfx.play("boss_defeated")
 	sfx.play("essence", 1.2)
@@ -1056,7 +1053,6 @@ func refresh() -> void:
 	badges["enemy points"].set_value(enemy_points)
 	badges["you chips"].set_value(chips["you"])
 	badges["you points"].set_value(points)
-	badges["essence"].set_value(essence)
 	badges["pot"].set_value(hand.pot if hand else 0)
 
 	update_card_flags()
@@ -1305,7 +1301,6 @@ func setup_log_styles() -> void:
 			"rolls the wheel down the Kondor's back!|did not survive|" +
 			"lunges across the battlefield|Chomp!|Forward March!", "#ffa657", true, ""],
 		["You win!|Game over!", "#000000", true, "#ffd700"],
-		["\\d+ essence", "#18ffff", true, ""],
 		["\\bshop\\b", "#e3b341", true, ""],
 	]
 	for style in styles:

@@ -10,7 +10,7 @@ Lives in the root Godot project: `scenes/main.tscn` (main scene) and `scripts/`.
 | scripts/rules.gd | rules.py | cards, hand scoring, showdown |
 | scripts/unit.gd + units.gd | units.py | unit stats, fighting, heroes, AI buying |
 | scripts/troop_deck.gd | deck.py | troop decks: starting cards, drawing, unlocking cards |
-| scripts/shop.gd | shop.py | essence and Dwarf Shop upgrades, boss scaling |
+| scripts/shop.gd | shop.py | hero shop and Dwarf Shop upgrades (chips), boss scaling |
 | scripts/poker_game.gd | poker.py | one Hold'em game, betting, enemy betting AI |
 | scripts/main.gd | (was gui.py) | the window, game flow, log |
 | scripts/battle_field.gd, hp_bar.gd | (was gui.py) | field drawing (formation bands, turn-order numbers, unit tooltips), damage numbers, HP bars |
@@ -19,7 +19,7 @@ Lives in the root Godot project: `scenes/main.tscn` (main scene) and `scripts/`.
 | scripts/sfx.gd | (new) | sound effects via AudioStreamPlayers (files in assets/sounds) |
 | scripts/compendium.gd | (new) | the unit book (top-left button): drawings, stats, abilities |
 | scripts/unit_art.gd | (new) | crude unit drawings used on the field, buy buttons and compendium |
-| scripts/stat_badge.gd | (new) | coloured chips / points / essence / pot counters |
+| scripts/stat_badge.gd | (new) | coloured chips / points / pot counters |
 | scripts/world_map.gd | (new) | top-down map with waypoints between bosses (Godot only) |
 | scripts/tools/make_unit_sounds.gd | (new) | makes recruit_<unit key>.wav for all 14 units (run headless with --script) |
 

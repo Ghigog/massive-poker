@@ -77,8 +77,8 @@ func _process(_delta):
 				main.leave_card_shop()
 				return false
 			var dwarf: bool = main.shop_kind == "dwarf"
-			for item in (Shop.DWARF_ITEMS[main.hero_key] if dwarf else Shop.ESSENCE_ITEMS):
-				if main.essence >= item["cost"]:
+			for item in (Shop.DWARF_ITEMS[main.hero_key] if dwarf else Shop.HERO_ITEMS):
+				if main.chips["you"] > item["cost"] + 300:
 					main.buy_upgrade(item, func(): pass)
 			if dwarf:
 				dwarf_visits += 1
@@ -87,7 +87,7 @@ func _process(_delta):
 				main.leave_shop()
 		"over":
 			runs += 1
-			print("run %d over (%s): boss %d, poker game %d, hp %d, chips %s, essence %d, upgrades %s" % [runs, main.hero_key, main.boss_level, main.game_number, main.player_hp, main.chips, main.essence, main.upgrades])
+			print("run %d over (%s): boss %d, poker game %d, hp %d, chips %s, upgrades %s" % [runs, main.hero_key, main.boss_level, main.game_number, main.player_hp, main.chips, main.upgrades])
 			if runs >= 4:
 				print("unlocks: ", unlocks, ", troop cards picked: ", cards_bought, ", unlocked last run: ", main.unlocked)
 				print("artefacts used: ", artefacts_used, ", lens uses: ", lens_uses, ", dwarf shop visits: ", dwarf_visits, ", sounds loaded: ", main.sfx.streams.size())

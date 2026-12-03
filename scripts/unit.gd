@@ -12,7 +12,7 @@ var row: String           # "front" or "back"
 var ability               # "rebirth", "drunk", "wheel", "support" or null
 var prefers               # name of the favourite target, or null
 var rebirth: int          # % chance to be reborn (shop upgrades can raise it)
-var essence: int          # % chance to drop essence when killed by your units
+var loot: int             # % chance to drop chips when killed by your units
 var charge: int
 var bite: int
 var bite_cooldown: int
@@ -35,7 +35,7 @@ func _init(unit_type: Dictionary, chosen_row := "") -> void:
 	ability = unit_type.get("ability")
 	prefers = unit_type.get("prefers")
 	rebirth = unit_type.get("rebirth", Units.REBIRTH_CHANCE)
-	essence = unit_type.get("essence", 0)
+	loot = unit_type.get("loot", 0)
 	charge = cooldown  # newly recruited units are ready immediately
 	bite = unit_type.get("bite", 0)
 	bite_cooldown = unit_type.get("bite_cooldown", 0)

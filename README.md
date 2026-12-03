@@ -12,7 +12,7 @@ A silly poker-powered auto-battler. Play as Pietr or the Goblin King, play heads
 3. **Recruit.** Pick up to 3 cards of different units from your troop deck and buy them with points. Unspent points carry over. Picked cards go to the discard pile, which is shuffled back in when the deck runs out, so your deck decides what you can buy. Before the first poker game of each boss you get a pool of points to deploy with (bigger every boss). The boss picks from its own deck and recruits too.
 4. **Fight.** Units take turns one at a time, alternating sides: new units first, then support, melee, ranged and tanks. The number on each unit shows its turn. Hover a unit (or a buy button) to see what it does. Floating red numbers show the damage. Fight speed can be set to x1, x2 or x5.
 
-**Win:** bring the boss to 0 HP or take all its chips. You then visit the essence shop, can **unlock new troop cards with chips** (so it pays to save some), and face a tougher boss.
+**Win:** bring the boss to 0 HP or take all its chips. You then visit the hero shop, can **unlock new troop cards**, and face a tougher boss. Everything is paid with **chips**, the same chips you bet with, so it pays to save some.
 **Lose:** your HP hits 0 or you run out of chips.
 
 ### Units
@@ -29,7 +29,7 @@ A silly poker-powered auto-battler. Play as Pietr or the Goblin King, play heads
 
 Front-row units hit the enemy front row, then the back row, then the hero. Back-row units go for the back row first and never hit the hero. A unit always attacks its favourite target first, in any row, for double damage.
 
-Killing enemy units can drop **essence**, and so can beating a boss. Essence buys upgrades in the shop between bosses.
+Killing enemy units can drop a few **chips**, and beating a boss drops more.
 
 ## Running it
 
@@ -52,7 +52,7 @@ python sim.py cards  # how much each unlockable card helps
 | `prototype/poker.py` | One Hold'em game: blinds, betting rounds, pot, enemy betting AI |
 | `prototype/units.py` | Unit stats, turn-based fighting, the heroes and the AI's buying |
 | `prototype/deck.py` | Troop decks: starting cards, drawing, unlocking cards |
-| `prototype/shop.py` | Essence upgrades, boss HP and chips scaling |
+| `prototype/shop.py` | Shop upgrades (paid in chips), boss HP and chips scaling |
 | `prototype/sim.py` | Balance simulation |
 | `project.godot`, `scenes/`, `scripts/` | The Godot game (see `docs/godot_port.md`) |
 
