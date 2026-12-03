@@ -1,6 +1,7 @@
 class_name BattleField
 extends Control
-## The field of play: your army on the left, the Goblin King's on the right.
+## The field of play: your army and hero on the left, the boss's on the right.
+## The heroes are Pietr and the Goblin King: either can be you (blue) or the boss.
 ## Placeholder shapes until Paolo's art arrives. Reads the armies from the main scene.
 
 const FIELD_W := 1260
@@ -25,6 +26,7 @@ const ZONES := {
 
 # The boss gets scarier as you go: purple, blue, teal, orange, red, then black
 const BOSS_COLOURS := ["#8e24aa", "#3949ab", "#00897b", "#f4511e", "#c62828", "#212121"]
+const YOUR_COLOUR := Color("#1e88e5")
 
 signal unit_clicked(unit: Unit)
 
@@ -99,8 +101,12 @@ func _draw() -> void:
 	draw_grass(height)
 	draw_dashed_line(Vector2(MIDDLE, 0), Vector2(MIDDLE, height), Color("#558b2f"), 3, 8)
 
-	draw_player_hero(Vector2(15, 40))
-	draw_enemy_hero(Vector2(FIELD_W - 121, 30))
+	if game.hero_key == "pietr":
+		draw_pietr(Vector2(15, 40), YOUR_COLOUR, "YOU")
+		draw_king(Vector2(FIELD_W - 121, 30), boss_colour(), "GOBLIN KING", -1)
+	else:
+		draw_king(Vector2(5, 30), YOUR_COLOUR, "YOU", 1)
+		draw_pietr(Vector2(FIELD_W - 105, 40), boss_colour(), "PIETR")
 
 	for zone in ZONES:
 		var near_x: int = ZONES[zone][0]
@@ -176,7 +182,7 @@ func text_centered(center: Vector2, text: String, font_size: int, colour: Color)
 func draw_unit(unit: Unit, pos: Vector2) -> void:
 	var s := float(UNIT_SIZE)
 	var center := pos + Vector2(s / 2, s / 2)
-	# A coloured base shows whose side a unit is on: blue for you, red for the Goblin King
+	# A coloured base shows whose side a unit is on: blue for you, red for the boss
 	var mine: bool = unit in game.army
 	draw_colored_polygon(UnitArt.ellipse(center + Vector2(0, s * 0.42), s * 0.42, s * 0.14),
 			Color(0.12, 0.53, 0.9, 0.55) if mine else Color(0.78, 0.16, 0.16, 0.55))
@@ -202,35 +208,41 @@ func draw_unit(unit: Unit, pos: Vector2) -> void:
 		draw_circle(Vector2(pos.x + unit.cooldown * 9 + 3 + dot * 7 + 2.5, bottom + 15.5), 2.5, fill)
 
 
-func draw_player_hero(p: Vector2) -> void:
-	draw_rect(Rect2(p.x + 20, p.y + 42, 50, 68), Color("#1e88e5"))            # body
+func boss_colour() -> Color:
+	var level: int = min(game.boss_level, BOSS_COLOURS.size()) - 1  # past the last colour, stay black
+	return Color(BOSS_COLOURS[level])
+
+
+func draw_pietr(p: Vector2, colour: Color, label: String) -> void:
+	# Pietr: a stout fellow in a tunic and a silly hat.
+	draw_rect(Rect2(p.x + 20, p.y + 42, 50, 68), colour)                      # body
 	draw_rect(Rect2(p.x + 20, p.y + 42, 50, 68), Color.BLACK, false, 2.0)
 	draw_circle(p + Vector2(45, 20), 20, Color("#ffcc80"))                    # head
 	draw_arc(p + Vector2(45, 20), 20, 0, TAU, 32, Color.BLACK, 2.0)
 	var hat := PackedVector2Array([p + Vector2(20, 0), p + Vector2(45, -30), p + Vector2(70, 0)])
-	draw_colored_polygon(hat, Color("#1565c0"))                                # silly hat
+	draw_colored_polygon(hat, colour.darkened(0.25))                          # silly hat
 	hat.append(hat[0])
 	draw_polyline(hat, Color.BLACK, 2.0)
-	text_centered(p + Vector2(45, 130), "YOU", 15, Color.WHITE)
+	text_centered(p + Vector2(45, 130), label, 15, Color.WHITE)
 
 
-func draw_enemy_hero(p: Vector2) -> void:
-	var level: int = min(game.boss_level, BOSS_COLOURS.size()) - 1  # past the last colour, stay black
+func draw_king(p: Vector2, colour: Color, label: String, look: int) -> void:
+	# The Goblin King: a big round grump with a wonky crown. look: -1 left, 1 right.
 	var center := p + Vector2(55, 65)
 	draw_set_transform(center, 0, Vector2(1, 65.0 / 55.0))  # squash a circle into an oval
-	draw_circle(Vector2.ZERO, 55, Color(BOSS_COLOURS[level]))                 # body
+	draw_circle(Vector2.ZERO, 55, colour)                                     # body
 	draw_arc(Vector2.ZERO, 55, 0, TAU, 48, Color.BLACK, 3.0)
 	draw_set_transform(Vector2.ZERO)
 	for eye_x in [p.x + 35, p.x + 75]:
 		draw_circle(Vector2(eye_x, p.y + 45), 10, Color.WHITE)
-		draw_circle(Vector2(eye_x - 2, p.y + 46), 4, Color.BLACK)                  # looks left
+		draw_circle(Vector2(eye_x + 2 * look, p.y + 46), 4, Color.BLACK)
 	draw_arc(p + Vector2(55, 105), 28, deg_to_rad(-160), deg_to_rad(-20), 16, Color.BLACK, 3.0)  # grumpy mouth
 	var crown := PackedVector2Array([p + Vector2(25, 12), p + Vector2(25, -18), p + Vector2(40, -2),
 			p + Vector2(55, -22), p + Vector2(70, -2), p + Vector2(85, -18), p + Vector2(85, 12)])
 	draw_colored_polygon(crown, Color.GOLD)                                    # wonky crown
 	crown.append(crown[0])
 	draw_polyline(crown, Color.BLACK, 2.0)
-	text_centered(p + Vector2(55, 150), "GOBLIN KING", 15, Color.WHITE)
+	text_centered(p + Vector2(55, 150), label, 15, Color.WHITE)
 
 
 # ---------- Floating damage numbers ----------

@@ -24,6 +24,12 @@ static func draw(ci: CanvasItem, unit_name: String, center: Vector2, size: float
 		"Inebriated Goblin": goblin(ci, center, k)
 		"Mr Skelly": skelly(ci, center, k)
 		"Bulbous Kondor": kondor(ci, center, k)
+		"Mini Battle Frog": frog(ci, center, k)
+		"Piranha Plant": piranha(ci, center, k)
+		"Giant Mechanical Bear": bear(ci, center, k)
+		"Swarm of Bees": bees(ci, center, k)
+		"Helicopter": helicopter(ci, center, k)
+		"Headless Horseman": horseman(ci, center, k)
 		_: ci.draw_circle(center, 18 * k, Color.GRAY)
 
 
@@ -125,6 +131,109 @@ static func turtle_cracks(ci: CanvasItem, c: Vector2, k: float) -> void:
 	line(ci, c, k, [-6, 4], [-9, 9], Color.BLACK, 1.3)
 	line(ci, c, k, [2, -3], [5, 3], Color.BLACK, 1.3)
 	line(ci, c, k, [5, 3], [1, 8], Color.BLACK, 1.3)
+
+
+# ---------- Unlockable cards (Pietr: frog, plant, bear; Goblin King: bees, helicopter, horseman) ----------
+
+static func frog(ci: CanvasItem, c: Vector2, k: float) -> void:
+	# A tiny frog in a tiny helmet, with a tiny sword.
+	shape(ci, c, k, [[-15, 20], [-8, 10], [-4, 20]], Color("#43a047"))              # folded legs
+	shape(ci, c, k, [[15, 20], [8, 10], [4, 20]], Color("#43a047"))
+	ci.draw_colored_polygon(ellipse(c + Vector2(0, 9) * k, 14 * k, 10 * k), Color("#66bb6a"))  # body
+	ci.draw_colored_polygon(ellipse(c + Vector2(0, 12) * k, 8 * k, 6 * k), Color("#c5e1a5"))   # belly
+	for x in [-6, 6]:
+		ring(ci, c, k, x, -2, 5, Color("#66bb6a"))                                # bulging eyes
+		dot(ci, c, k, x, -2, 3, Color.WHITE)
+		dot(ci, c, k, x + 1, -2, 1.4, Color.BLACK)
+	shape(ci, c, k, [[-9, -6], [9, -6], [6, -12], [-6, -12]], Color("#90a4ae"))     # helmet
+	shape(ci, c, k, [[-1, -12], [1, -12], [0, -17]], Color("#b0bec5"))              # its spike
+	ci.draw_arc(c + Vector2(0, 4) * k, 6 * k, deg_to_rad(20), deg_to_rad(160), 8, Color.BLACK, k)  # grin
+	line(ci, c, k, [13, 6], [22, -10], Color("#cfd8dc"), 2.0)                       # sword
+	line(ci, c, k, [10, 4], [16, 8], Color("#6d4c41"), 2.0)                         # hilt
+
+
+static func piranha(ci: CanvasItem, c: Vector2, k: float) -> void:
+	# A snapping red plant in a flower pot.
+	shape(ci, c, k, [[-8, 12], [8, 12], [6, 22], [-6, 22]], Color("#a1887f"))       # pot
+	shape(ci, c, k, [[-10, 9], [10, 9], [10, 13], [-10, 13]], Color("#8d6e63"))     # rim
+	line(ci, c, k, [0, 10], [-1, -3], Color("#2e7d32"), 3.0)                        # stem
+	shape(ci, c, k, [[0, 6], [-12, 0], [-3, 9]], Color("#43a047"))                  # leaves
+	shape(ci, c, k, [[0, 4], [12, -1], [3, 8]], Color("#43a047"))
+	ring(ci, c, k, -2, -11, 10, Color("#e53935"))                                    # head
+	for spot in [[-7, -15], [-4, -5], [-9, -9]]:
+		dot(ci, c, k, spot[0], spot[1], 1.8, Color.WHITE)
+	shape(ci, c, k, [[1, -11], [12, -19], [12, -3]], Color("#4a0e0e"))              # open mouth
+	shape(ci, c, k, [[5, -14], [8, -12], [8, -16]], Color.WHITE)                    # teeth
+	shape(ci, c, k, [[5, -8], [8, -10], [8, -6]], Color.WHITE)
+
+
+static func bear(ci: CanvasItem, c: Vector2, k: float) -> void:
+	# A clanking metal bear with rivets, a red eye glow and a puff of steam.
+	shape(ci, c, k, [[-12, 14], [-5, 14], [-5, 22], [-12, 22]], Color("#546e7a"))   # legs
+	shape(ci, c, k, [[5, 14], [12, 14], [12, 22], [5, 22]], Color("#546e7a"))
+	ci.draw_colored_polygon(ellipse(c + Vector2(0, 7) * k, 16 * k, 12 * k), Color("#78909c"))  # body
+	shape(ci, c, k, [[-6, 2], [6, 2], [6, 13], [-6, 13]], Color("#90a4ae"))         # belly hatch
+	for rivet in [[-12, 4], [12, 4], [-10, 12], [10, 12], [-4, 4], [4, 4]]:
+		dot(ci, c, k, rivet[0], rivet[1], 1.1, Color("#37474f"))
+	ring(ci, c, k, -8, -17, 3.5, Color("#90a4ae"))                                   # ears
+	ring(ci, c, k, 8, -17, 3.5, Color("#90a4ae"))
+	ring(ci, c, k, 0, -10, 9, Color("#90a4ae"))                                      # head
+	ring(ci, c, k, 0, -6, 3.5, Color("#b0bec5"))                                     # snout
+	dot(ci, c, k, 0, -7, 1.3, Color.BLACK)
+	dot(ci, c, k, -4, -12, 1.8, Color("#ff1744"))                                    # glowing eyes
+	dot(ci, c, k, 4, -12, 1.8, Color("#ff1744"))
+	dot(ci, c, k, 13, -20, 2.5, Color(1, 1, 1, 0.6))                                 # steam
+	dot(ci, c, k, 17, -23, 1.8, Color(1, 1, 1, 0.45))
+
+
+static func bees(ci: CanvasItem, c: Vector2, k: float) -> void:
+	# An angry little swarm: four bees, buzzing about.
+	for bee in [[-9, -8], [8, -11], [-4, 8], [10, 7]]:
+		var x: float = bee[0]
+		var y: float = bee[1]
+		ci.draw_colored_polygon(ellipse(c + Vector2(x - 1, y - 4) * k, 3 * k, 2.2 * k), Color(1, 1, 1, 0.75))
+		ci.draw_colored_polygon(ellipse(c + Vector2(x + 2, y - 4) * k, 3 * k, 2.2 * k), Color(1, 1, 1, 0.75))
+		ci.draw_colored_polygon(ellipse(c + Vector2(x, y) * k, 5 * k, 3.5 * k), Color("#fdd835"))
+		line(ci, c, k, [x - 1, y - 3], [x - 1, y + 3], Color.BLACK, 1.2)              # stripes
+		line(ci, c, k, [x + 2, y - 3], [x + 2, y + 3], Color.BLACK, 1.2)
+		shape(ci, c, k, [[x + 5, y - 1], [x + 8, y], [x + 5, y + 1]], Color.BLACK)   # stinger
+		dot(ci, c, k, x - 4, y - 1, 0.8, Color.BLACK)                                 # eye
+	# Buzz lines
+	ci.draw_arc(c + Vector2(0, -1) * k, 17 * k, deg_to_rad(200), deg_to_rad(250), 6, Color(0, 0, 0, 0.35), k)
+	ci.draw_arc(c + Vector2(0, -1) * k, 17 * k, deg_to_rad(20), deg_to_rad(70), 6, Color(0, 0, 0, 0.35), k)
+
+
+static func helicopter(ci: CanvasItem, c: Vector2, k: float) -> void:
+	# An army-green helicopter with a goblin pilot.
+	line(ci, c, k, [6, 1], [21, -3], Color("#558b2f"), 3.0)                         # tail boom
+	ring(ci, c, k, 21, -3, 3, Color(0.8, 0.8, 0.8, 0.5))                             # tail rotor
+	ci.draw_colored_polygon(ellipse(c + Vector2(-3, 3) * k, 12 * k, 9 * k), Color("#689f38"))  # body
+	ci.draw_colored_polygon(ellipse(c + Vector2(-8, 1) * k, 5.5 * k, 4.5 * k), Color("#b3e5fc"))  # window
+	dot(ci, c, k, -8, 1, 2.5, Color("#7cb342"))                                      # goblin pilot
+	dot(ci, c, k, -9, 0, 0.7, Color.BLACK)
+	line(ci, c, k, [-3, -6], [-3, -11], Color("#37474f"), 2.0)                       # rotor mast
+	line(ci, c, k, [-23, -12], [17, -11], Color("#37474f"), 2.0)                     # rotor blade
+	line(ci, c, k, [-9, 11], [-9, 16], Color("#37474f"), 1.5)                        # skid struts
+	line(ci, c, k, [3, 11], [3, 16], Color("#37474f"), 1.5)
+	line(ci, c, k, [-14, 16], [8, 16], Color("#37474f"), 2.0)                        # skid
+
+
+static func horseman(ci: CanvasItem, c: Vector2, k: float) -> void:
+	# A headless rider on a black horse, lance forward, pumpkin head under his arm.
+	for leg in [-9, -4, 5, 10]:
+		line(ci, c, k, [leg, 12], [leg, 22], Color("#3e2723"), 2.0)                   # horse legs
+	ci.draw_colored_polygon(ellipse(c + Vector2(0, 8) * k, 14 * k, 7 * k), Color("#3e2723"))   # horse
+	shape(ci, c, k, [[-11, 5], [-21, -4], [-23, 1], [-15, 10]], Color("#3e2723"))  # horse head
+	dot(ci, c, k, -19, -1, 1.2, Color("#ff1744"))                                    # red eye
+	shape(ci, c, k, [[12, 5], [20, 12], [14, 12]], Color("#212121"))                 # tail
+	shape(ci, c, k, [[-5, -12], [5, -12], [6, 4], [-6, 4]], Color("#4a148c"))       # rider
+	shape(ci, c, k, [[5, -12], [12, 2], [6, 4]], Color("#311b92"))                   # cape
+	dot(ci, c, k, 0, -12, 2.5, Color("#b71c1c"))                                     # no head!
+	ring(ci, c, k, 6, -3, 3.8, Color("#fb8c00"))                                     # pumpkin head
+	dot(ci, c, k, 5, -4, 0.8, Color.BLACK)
+	dot(ci, c, k, 7.5, -4, 0.8, Color.BLACK)
+	line(ci, c, k, [4, -5], [-24, -16], Color("#bdbdbd"), 2.0)                      # joust lance
+	shape(ci, c, k, [[-24, -16], [-19, -16], [-21, -12]], Color("#eeeeee"))
 
 
 # ---------- The Goblin King's units ----------

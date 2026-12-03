@@ -1,12 +1,12 @@
 class_name Compendium
 extends Control
 ## The compendium: a book with every unit, its stats and what it does.
-## Your troops on the left page, the Goblin King's on the right. Your stats include
+## Your hero's troops on the left page, the boss's on the right. Your stats include
 ## your shop upgrades. Opened with the book button in the top left corner.
 ## Click outside the book, the X, or press Escape to close it.
 
-const BOOK_SIZE := Vector2(1140, 940)
-const ENTRY_HEIGHT := 192
+const BOOK_SIZE := Vector2(1140, 1000)
+const ENTRY_HEIGHT := 122
 const INK := Color("#3e2723")
 const FADED_INK := Color("#6d4c41")
 # Stat colours, the same in every entry
@@ -25,6 +25,12 @@ var descriptions := {
 	"Mr Skelly": "Back row. Rolls his wheel over your whole front row. With a Kondor around, the wheel rolls down its back into your back row for %dx damage." % Units.WHEEL_COMBO,
 	"Turtle": "A monocled gentleman tank with a thick shell: it shrugs off the first wheel hit (then the shell cracks). Hits for only 1, but has a huge HP pool.",
 	"Harpy": "Back row. Doesn't attack: screeches insults at a Gnome or Elven Archer, who then takes double damage for the rest of the fight and the next %d." % Units.WEAKENED_FIGHTS,
+	"Mini Battle Frog": "A tiny frog in a tiny helmet, ready for war. Cheap front-liner.",
+	"Piranha Plant": "Snaps at the enemy back row from its flower pot.",
+	"Giant Mechanical Bear": "Clanking, steaming, enormous. A heavy front-line tank that hits hard.",
+	"Swarm of Bees": "Angry, buzzing and cheap. Front-liners.",
+	"Helicopter": "Whirrs over the back row and shoots it up. Where did the goblins even get this?",
+	"Headless Horseman": "Charges in with a joust, head tucked under his arm. A heavy front-line hitter.",
 	"Bulbous Kondor": "Big, bulbous tank. Doesn't attack: it throws Goblins at you, and every %d rounds bites your priciest troop (or you) for %d." % [Units.KONDOR["bite_cooldown"], Units.KONDOR["bite"]],
 }
 
@@ -83,8 +89,10 @@ func _draw() -> void:
 	draw_line(close + Vector2(-6, -6), close + Vector2(6, 6), Color("#f5ecd7"), 3)
 	draw_line(close + Vector2(6, -6), close + Vector2(-6, 6), Color("#f5ecd7"), 3)
 
-	draw_page(left, "Your Troops", Units.PLAYER_UNITS, true)
-	draw_page(right, "The Goblin King's Troops", Units.ENEMY_UNITS, false)
+	var hero_key: String = game.hero_key if game else "pietr"
+	var boss: String = Units.title(Units.HEROES[Units.OTHER_HERO[hero_key]]["name"])
+	draw_page(left, "Your Troops", Units.HEROES[hero_key]["units"], true)
+	draw_page(right, "%s's Troops" % boss, Units.HEROES[Units.OTHER_HERO[hero_key]]["units"], false)
 
 
 func draw_page(page: Rect2, title: String, unit_types: Array, yours: bool) -> void:
@@ -93,19 +101,19 @@ func draw_page(page: Rect2, title: String, unit_types: Array, yours: bool) -> vo
 	var y := page.position.y + 70
 	for unit_type in unit_types:
 		var stats: Dictionary = game.upgraded(unit_type) if yours and game else unit_type
-		draw_entry(Vector2(page.position.x + 20, y), page.size.x - 40, stats)
+		draw_entry(Vector2(page.position.x + 20, y), page.size.x - 40, stats, yours)
 		y += ENTRY_HEIGHT
 	if yours and game:
 		draw_upgrades(Vector2(page.position.x + 24, page.end.y - 30))
 
 
-func draw_entry(pos: Vector2, width: float, unit_type: Dictionary) -> void:
+func draw_entry(pos: Vector2, width: float, unit_type: Dictionary, yours: bool) -> void:
 	# The picture in a little frame
-	var frame := Rect2(pos, Vector2(96, 96))
+	var frame := Rect2(pos, Vector2(88, 88))
 	draw_rect(frame, Color("#e8dcc0"))
 	draw_rect(frame, FADED_INK, false, 2.0)
-	UnitArt.draw(self, unit_type["name"], frame.get_center() - Vector2(0, 2), 74)
-	var x := pos.x + 114
+	UnitArt.draw(self, unit_type["name"], frame.get_center() - Vector2(0, 2), 68)
+	var x := pos.x + 104
 	draw_string(bold, Vector2(x, pos.y + 24), unit_type["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, INK)
 	# Where it stands, next to the name
 	var rows := " or ".join(PackedStringArray(unit_type["rows"])) + " row"
@@ -113,6 +121,15 @@ func draw_entry(pos: Vector2, width: float, unit_type: Dictionary) -> void:
 	var where := "· " + rows
 	if unit_type.get("from_boss", 1) > 1:
 		where += "  · from boss %d" % unit_type["from_boss"]
+	var text: String = descriptions.get(unit_type["name"], "")
+	if unit_type.has("unlock"):
+		if yours and game and unit_type["name"] in game.unlocked:
+			text += " Unlocked: in your deck."
+		elif yours:
+			text += " Unlock it after a boss for %d chips." % unit_type["unlock"]
+		else:  # the boss gets one unlockable card per level after the first, cheapest first
+			var boss_key: String = Units.OTHER_HERO[game.hero_key] if game else "goblin_king"
+			text += " In the boss's deck from boss %d." % (TroopDeck.unlockable(boss_key).find(unit_type) + 2)
 	draw_string(font, Vector2(x + name_width + 12, pos.y + 24), where, HORIZONTAL_ALIGNMENT_LEFT,
 			-1, 15, ROW_COLOUR)
 	# Stats, each in its own colour
@@ -122,11 +139,11 @@ func draw_entry(pos: Vector2, width: float, unit_type: Dictionary) -> void:
 		["HP %d" % unit_type["hp"], HP_COLOUR], [speed, SPEED_COLOUR]]
 	var sx := x
 	for part in parts:
-		draw_string(bold, Vector2(sx, pos.y + 50), part[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, part[1])
+		draw_string(bold, Vector2(sx, pos.y + 46), part[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, part[1])
 		sx += bold.get_string_size(part[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 16
-	draw_multiline_string(font, Vector2(x, pos.y + 76), descriptions.get(unit_type["name"], ""),
-			HORIZONTAL_ALIGNMENT_LEFT, width - 114, 15, 5, INK)
-	draw_line(Vector2(pos.x, pos.y + ENTRY_HEIGHT - 14), Vector2(pos.x + width, pos.y + ENTRY_HEIGHT - 14),
+	draw_multiline_string(font, Vector2(x, pos.y + 68), text,
+			HORIZONTAL_ALIGNMENT_LEFT, width - 104, 14, 3, INK)
+	draw_line(Vector2(pos.x, pos.y + ENTRY_HEIGHT - 8), Vector2(pos.x + width, pos.y + ENTRY_HEIGHT - 8),
 			Color(FADED_INK, 0.3), 1)
 
 
