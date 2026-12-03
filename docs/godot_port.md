@@ -10,6 +10,8 @@ Lives in the root Godot project: `scenes/main.tscn` (main scene) and `scripts/`.
 | scripts/rules.gd | rules.py | cards, hand scoring, showdown |
 | scripts/unit.gd + units.gd | units.py | unit stats, fighting, heroes, AI buying |
 | scripts/troop_deck.gd | deck.py | troop decks: starting cards, drawing, unlocking cards |
+| scripts/trouble.gd | trouble.py | Look for Trouble (the gamble pile) |
+| scripts/profile.gd | (new) | profiles saved in user://profiles (permanent unlocks, heroes, stats) |
 | scripts/shop.gd | shop.py | hero shop and Dwarf Shop upgrades (chips), boss scaling |
 | scripts/poker_game.gd | poker.py | one Hold'em game, betting, enemy betting AI |
 | scripts/main.gd | (was gui.py) | the window, game flow, log |
@@ -28,7 +30,7 @@ Notes:
   Swap in real scenes/art later.
 - Cards are `Vector2i(rank, suit_index)`. Python tuple comparisons are done by `Rules.compare()`.
 - sim.py was not ported.
-- Smoke test (plays 4 full runs with a bot, alternating heroes, headless):
+- Smoke test (plays 4 full runs with a bot, alternating heroes, using a throwaway profile, headless):
   `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://scripts/tests/autoplay_test.gd`
 - Card animations: main.gd changes the game state first, then `present()` writes the log
   and animates the cards to match (deal from the deck, flip, showdown reveal) before the game

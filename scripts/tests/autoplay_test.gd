@@ -8,6 +8,8 @@ var dwarf_visits := 0
 var lens_uses := 0
 var unlocks := 0
 var cards_bought := 0
+var trouble_uses := 0
+var stances_used := {}
 
 func _initialize():
 	Engine.time_scale = 50
@@ -23,6 +25,10 @@ func _process(_delta):
 	if main.busy:
 		return false  # cards are animating
 	match main.phase:
+		"menu":
+			if main.profile == null:  # a throwaway profile, deleted at the end
+				main.profile = Profile.create("autotest_bot")
+			main.new_game()
 		"choose":
 			main.choose_hero(["pietr", "goblin_king"][runs % 2])  # take turns
 		"map":
@@ -51,6 +57,19 @@ func _process(_delta):
 			main.selected = Rules.best_scoring_hand(main.hand.hole["you"] + main.hand.board)
 			main.confirm_hand()
 		"buy":
+			if main.overlay.visible:  # Look for Trouble was played: close it
+				main.close_popup()
+				return false
+			if not main.trouble_button.disabled and randf() < 0.25:
+
+				main.open_trouble()
+				main.pick_trouble(randi() % 3)
+				trouble_uses += 1
+
+
+				return false
+			main.stance = Units.STANCES.pick_random()
+			stances_used[main.stance] = stances_used.get(main.stance, 0) + 1
 			for t in main.your_deck.choices():
 				if main.points >= t["cost"] and randf() < 0.7:
 					var before: int = main.army.size()
@@ -92,7 +111,9 @@ func _process(_delta):
 			if runs >= 4:
 				print("unlocks: ", unlocks, ", troop cards picked: ", cards_bought, ", unlocked last run: ", main.unlocked)
 				print("artefacts used: ", artefacts_used, ", lens uses: ", lens_uses, ", dwarf shop visits: ", dwarf_visits, ", sounds loaded: ", main.sfx.streams.size())
+				print("trouble: %d uses; stances: %s; profile: %s" % [trouble_uses, stances_used, main.profile.summary()])
 				print("log top: ", main.log_box.get_parsed_text().left(300))
+				Profile.delete_named("autotest_bot")
 				return true
 			main.new_game()
 	return false

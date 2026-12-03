@@ -70,8 +70,40 @@ def upgraded(unit_type, upgrades):
     return boosted
 
 
+# ---------- Run structure ----------
+# A biome has BOSSES_PER_BIOME bosses; the last one is the final boss (more HP, more loot).
+# Beat it and you go on to the next biome, where everything ramps up. Boss levels keep
+# counting (boss 7 is the first boss of biome 2). Biome 1 is the ~1 hour run.
+BOSSES_PER_BIOME = 6
+FINAL_BOSS_HP = 1.5     # the final boss has this much more HP...
+FINAL_BOSS_LOOT = 500   # ...and drops these chips instead of BOSS_LOOT
+BIOME_RAMP = 1.25       # every biome after the first multiplies boss HP by this
+
+
+def biome(level):
+    return (level - 1) // BOSSES_PER_BIOME + 1
+
+
+def boss_in_biome(level):
+    """1 to BOSSES_PER_BIOME: which boss of its biome this level is."""
+    return (level - 1) % BOSSES_PER_BIOME + 1
+
+
+def is_final_boss(level):
+    return boss_in_biome(level) == BOSSES_PER_BIOME
+
+
 def boss_hp(level):
-    return int(200 * (1.15 ** (level - 1)))  # boss 1 has 200 HP (sim: ~8 poker games), +15% per boss
+    """Boss 1 has 200 HP (sim: ~8 poker games), +15% per boss, more for the final boss and
+    in later biomes."""
+    hp = 200 * (1.15 ** (level - 1)) * BIOME_RAMP ** (biome(level) - 1)
+    if is_final_boss(level):
+        hp *= FINAL_BOSS_HP
+    return int(hp)
+
+
+def boss_loot(level):
+    return FINAL_BOSS_LOOT if is_final_boss(level) else BOSS_LOOT
 
 
 def enemy_starting_points(level):

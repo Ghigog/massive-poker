@@ -4,29 +4,31 @@
 A poker-hand incremental card game with a silly, Munchkin-style tone. Small team: Kai (rules, economy, Python prototype), Dylan (Godot build), Paolo (art). Rules are prototyped in Python and then ported to Godot, which is the game we actually play and test.
 
 ## Glossary
-- **Run**: one game from hero choice to game over.
+- **Run**: one game from hero choice to game over. A run is ~1 hour: a biome of 6 bosses, the 6th the **final boss**; then the next (harder) biome.
 - **Hero**: Pietr or the Goblin King. You pick one at the start of a run; the other is the boss.
 - **Boss / boss level**: the AI hero, back stronger each level (more HP and chips).
-- **Poker game** (also "hand" in the UI): one Hold'em deal with 4 betting rounds, then scoring, buying and a fight.
+- **Poker game** (also "hand" in the UI): one Hold'em deal with 2 betting rounds, then scoring, buying and a fight.
 - **Fight**: the units' turns after each poker game. A unit's "round" inside a fight is one turn.
 - **Deployment**: before the first poker game of each boss, spend the starting pool.
 - **Troop deck**: each hero's personal deck of unit cards (not the poker deck).
+- **Profile**: the player's saved progress (Godot `profile.gd`): permanent card unlocks, unlocked heroes, stats.
 
 ## Core loop (current design)
 Exact numbers live in the code (see Files). This section is about mechanics.
 - **Heroes.** You start a run by choosing Pietr or the Goblin King; the other hero is the boss. Boss 1 is Gnomes vs Goblins. More units join both decks at later bosses (`from_boss`): Archer/Skelly (boss 2), Phoenix/Kondor (3), Turtle/Harpy (4). The armies are balanced against each other; the boss's handicap is half its hand score (`rules.BOSS_POINT_RATE`) and a slightly smaller pool (`shop.enemy_starting_points`).
 - **Deployment.** Both sides get a starting pool, smaller at boss 1 and growing every boss (`rules.starting_pool`). You buy any troop in your deck, as often as you like. The AI buys its hero's opening army (the units it has), then fills up from its deck.
-- **Poker.** Heads-up Texas Hold'em, fresh 52-card deck each game, blinds 5/10, 4 betting rounds, max one bet + one raise per round. Bet buttons: min, half pot, pot, all-in. Chips are only for betting (and unlocking cards). Pot goes to the best 7-card hand or whoever didn't fold.
-- **Enemy betting AI.** Bets by hand strength (discounts a scary table), calls by pot odds, bluffs sometimes. A hurt boss folds less when it has most of the chips and more when it's short (`poker.STUBBORN`).
+- **Poker.** Heads-up Texas Hold'em, fresh 52-card deck each game, blinds 5/10. Only **2 betting rounds** (pre-flop, flop; `poker.BETTING_ROUNDS`): the turn and river are then dealt together and go to showdown. Max one bet + one raise per round. Bet buttons: min, half pot, pot, all-in. Chips are for betting and the shops. Pot goes to the best 7-card hand or whoever didn't fold.
+- **Enemy betting AI.** Bets by hand strength (discounts a scary table), calls by pot odds (its `EQUITY` is set a bit high so it doesn't fold too easily to big raises), bluffs sometimes. A hurt boss folds less when it has most of the chips and more when it's short (`poker.STUBBORN`).
 - **Scoring.** After the betting you click 1-5 cards (yours + table). Balatro-style: only scoring cards count, (base + card values) x mult. High card is halved so it buys nothing. Folding = no score; the other side gets a small consolation. A guaranteed bit of points every poker game. Your best cards pulse gold.
 - **Troop deck.** After the betting you pick up to 3 troop *types* (`deck.PICKS`) from your draw pile and buy as many of each as your points allow. Each picked type uses one card (to the discard pile); the deck decides which types you can get. Empty draw pile = discard pile reshuffled. Each boss starts with a fresh deck: starting cards + cards of units that have turned up by this boss + your unlocks. The boss does the same with its own deck.
-- **Unlocking cards.** After each boss (after the hero shop) you can unlock new cards with **chips** (350 / 500 / 650: a winning player can afford about one after boss 1). Each unlock adds copies to your deck for the rest of the run. The boss gets the unlockable cards for free as levels go up (cheapest first). Unlockable cards have plain stats for now.
+- **Unlocking cards.** After each boss (after the hero shop) you can unlock new cards with **chips** (350 / 500 / 650: a winning player can afford about one after boss 1). **Unlocks are permanent** (saved in the profile, per hero): the cards are in your deck in every later run. The boss gets the unlockable cards for free as levels go up (cheapest first). Unlockable cards have plain stats for now.
 - **Fight.** Every unit has a role: support, melee, ranged or tank. Turn order (`units.turn_order`): on each side, units placed since the last fight first, then by role (support → melee → ranged → tank); sides alternate, and who strikes first alternates every fight. The game shows each unit's number in the coming order. Front units hit the front row, then the back row, then the hero; back units hit the back row first and never the hero. A unit's favourite target is hit first (any row) for x2; otherwise it hits the front of the formation, preferring units that already acted this fight. **Formation** (`units.formation`, drawn by `battle_field.gd`): each row has bands from the middle outward (cheap melee, melee, tanks...).
-- **Win / lose.** Beat a boss: its HP hits 0 or it runs out of chips. Lose: your HP hits 0 or you run out of chips (this wins over killing the boss in the same fight).
+- **Stances** (`units.STANCES`, picked before each fight; the AI always fights normal): **Charge!** (units with a plain attack hit the enemy hero directly, even from the back row, but each takes a free attack of opportunity from the front enemy unit), **Shield wall** (take half damage, deal half). Sim: charging every fight is suicide (~3% wins), as a finisher it's neutral; shield wall wins a bit less and doubles fight length.
+- **Win / lose.** Beat a boss: its HP hits 0 or it runs out of chips. Lose: your HP hits 0 or you run out of chips (this wins over killing the boss in the same fight). **Biomes** (`shop.BOSSES_PER_BIOME` = 6): the 6th boss is the final boss (`shop.FINAL_BOSS_HP` x HP, bigger loot); then the next biome (boss levels keep counting, `shop.BIOME_RAMP` more HP each biome; the map changes land and colours).
 - **Between bosses.** Hero shop (hero upgrades) → card unlock shop → world map. From boss 2 a Dwarf Shop (unit upgrades for your hero's troops) comes before each boss. All shops cost chips.
 - **Chips are the only shop currency** (essence was merged into chips): every upgrade or unlock shrinks your betting stack, and you must keep at least 1 chip. Bosses drop chips (`shop.BOSS_LOOT`); enemy units your units kill may drop a few (`units.LOOT_CHIPS`, chance per unit: `loot`). Fold penalties and hero retaliation never drop any.
 - **Artefacts.** Free cards in a row under the field. Forward March! (one-use, 1 per boss: back-row troop to the front). Lens of Truth (start of every run: reusable, shows the coming table cards, recharges).
-- **"Look for Trouble" gamble pile:** only a placeholder in the layout. Planned comeback deck.
+- **Look for Trouble** (`trouble.py`): pick 1 of 3 face-down cards of different ranks; if it's the highest (1 in 3): +150 points, +200 chips, full HP. Otherwise your whole army runs away. Once every 4 poker games, during deployment or buying.
 
 ## Units
 - **Pietr:** Gnome (cheap melee), Elven Archer (ranged, back, x2 vs Kondor), Phoenix (melee, front or back, rebirth, x2 vs Skelly), Turtle (tank, shell blocks one wheel hit). Unlockable: Mini Battle Frog (cheap), Piranha Plant (medium), Giant Mechanical Bear (expensive tank).
@@ -39,8 +41,9 @@ Exact numbers live in the code (see Files). This section is about mechanics.
 - `prototype/shop.py`: hero shop and Dwarf Shop items, boss HP/chips scaling, `upgraded()`.
 - `prototype/poker.py`: one Hold'em game: blinds, bet sizes, pot, enemy betting AI.
 - `prototype/artefacts.py`: artefact cards.
+- `prototype/trouble.py`: Look for Trouble.
 - `prototype/sim.py`: balance sim (no betting/chips/folds, best hands, both heroes, troop decks).
-- Godot (root project, Godot 4.7): `scenes/main.tscn` + `scripts/*.gd`, one script per Python file (`deck.py` → `troop_deck.gd`), plus Godot-only presentation: `card_view.gd`, `sfx.gd` (sounds in `assets/sounds/`), `world_map.gd`, `compendium.gd`, `unit_art.gd` (unit drawings), `stat_badge.gd`, `battle_field.gd`. See `docs/godot_port.md`. `prototype/.gdignore` keeps Godot out of the Python folder.
+- Godot (root project, Godot 4.7): `scenes/main.tscn` + `scripts/*.gd`, one script per Python file (`deck.py` → `troop_deck.gd`, `trouble.py` → `trouble.gd`), plus Godot-only presentation and saving: `profile.gd` (profiles, main menu in `main.gd`), `card_view.gd`, `sfx.gd` (sounds in `assets/sounds/`), `world_map.gd` (biomes), `compendium.gd`, `unit_art.gd` (unit drawings), `stat_badge.gd`, `battle_field.gd`. See `docs/godot_port.md`. `prototype/.gdignore` keeps Godot out of the Python folder.
 
 ## Commands
 - Sim: from `prototype/`: `python sim.py [boss levels]`, `python sim.py cards [levels]` (unlockable card stats), `python sim.py tune`.
