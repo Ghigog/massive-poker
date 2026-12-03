@@ -82,6 +82,7 @@ var unlocked := []     # names of the troop cards you unlocked with chips (whole
 var your_deck: TroopDeck
 var boss_deck: TroopDeck
 var picked := []       # names of the units you picked from your deck this poker game
+var discovered := []   # names of the units you've met this run (the compendium hides the rest)
 
 # ---------- UI nodes ----------
 var sfx: Sfx
@@ -493,6 +494,7 @@ func show_card_shop() -> void:
 	make_label(popup_box, 13, false,
 			"Each unlock adds %d copies of the card to your deck. Keep enough chips to bet!"
 			% TroopDeck.UNLOCK_COPIES)
+	discover(TroopDeck.unlockable(hero_key).map(func(t): return t["name"]))
 	for card in TroopDeck.unlockable(hero_key):
 		var owned: bool = card["name"] in unlocked
 		var text := "%s - %s\n%d points  ·  ATK %d  ·  HP %d  ·  %s row" % [card["name"],
@@ -547,6 +549,7 @@ func new_game() -> void:
 	your_deck = null
 	boss_deck = null
 	picked = []
+	discovered = []
 	field.marked = null
 	log_lines.clear()
 	log_box.text = ""
@@ -581,6 +584,13 @@ func choose_hero(key: String) -> void:
 	world_map.reset()
 	write_log(["You play %s. Beware, %s!" % [Units.HEROES[key]["name"], boss_name()]])
 	show_map()
+
+
+func discover(names: Array) -> void:
+	# The compendium shows a unit once you've met it.
+	for unit_name in names:
+		if not unit_name in discovered:
+			discovered.append(unit_name)
 
 
 func boss_name() -> String:
@@ -630,7 +640,9 @@ func start_deployment() -> void:
 	if not boss_unlocks.is_empty():
 		log.append("%s's deck holds: %s." % [Units.title(boss_name()), ", ".join(PackedStringArray(boss_unlocks))])
 	enemy_points += pool  # the boss gets the same pool
-	enemy_points = Units.ai_deploy(boss_key, enemy_points, enemy_army, log)
+	enemy_points = Units.ai_deploy(boss_key, enemy_points, enemy_army, army, boss_deck.card_types(),
+			log, boss_level)
+	discover(your_deck.card_types().map(func(t): return t["name"]))
 	log.append("You get +%d points to recruit troops from your deck (%d cards)."
 			% [pool, your_deck.draw_pile.size()])
 	write_log(log)
@@ -1051,7 +1063,22 @@ func refresh() -> void:
 	update_hand_label()
 	update_buttons()
 	update_artefacts()
+	discover(enemy_army.map(func(unit): return unit.name))  # seen on the boss's side
+	field.order = turn_numbers()
 	field.refresh()
+
+
+func turn_numbers() -> Dictionary:
+	# unit -> its place in the turn order, shown on the field: the rest of the turns during
+	# a fight, otherwise the order the next fight would have (Units.planned_order).
+	var queue := turn_queue
+	if phase != "fighting":
+		queue = Units.planned_order(army, enemy_army, fight_count % 2 == 0)
+	var numbers := {}
+	for unit in queue:
+		if unit in army or unit in enemy_army:
+			numbers[unit] = numbers.size() + 1
+	return numbers
 
 
 # ---------- Cards on screen ----------
@@ -1227,6 +1254,7 @@ func update_unit_row() -> void:
 	for unit_type in offer:
 		var button := make_button(unit_row, "", func(): buy(unit_type))
 		button.custom_minimum_size = Vector2(158, 54)
+		button.tooltip_text = Compendium.unit_tooltip(upgraded(unit_type))
 		var face := HBoxContainer.new()
 		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		face.set_anchors_preset(Control.PRESET_FULL_RECT)

@@ -6,8 +6,9 @@ the discard pile (the troops stay on the field); the rest stay in the deck. So t
 decides what you can buy: once your Phoenix cards are used, no Phoenix until the reshuffle.
 When the draw pile runs out, the discard pile is shuffled back in.
 
-Each boss starts with a fresh deck: your starting cards, the cards of units that turn up
-at this boss (the Turtle and the Harpy, from boss 2), and the cards you unlocked.
+Each boss starts with a fresh deck: your starting cards, the cards of the units that have
+turned up by this boss (from_boss in units.py: boss 1 is Gnomes vs Goblins, then Archers and
+Skellies, Phoenixes and Kondors, Turtles and Harpies), and the cards you unlocked.
 After a boss you may unlock new cards with chips (units with an "unlock" cost in units.py).
 The AI boss gets the unlockable cards on its own as the levels go up, cheapest first.
 
@@ -18,13 +19,13 @@ import random
 import units
 
 PICKS = 3              # cards (all different units) you may pick after every poker game
-LEVEL_COPIES = 2       # copies of a unit that turns up at a later boss (Turtle, Harpy)
+LEVEL_COPIES = 2       # copies of a unit that turns up at a later boss (from_boss)
 UNLOCK_COPIES = 2      # copies added to your deck when you unlock a card
 
 # Starting decks, by unit name: how many copies
 STARTING_DECK = {
-    "pietr": {"Gnome": 4, "Elven Archer": 2, "Phoenix": 2},
-    "goblin_king": {"Inebriated Goblin": 4, "Mr Skelly": 2, "Bulbous Kondor": 2},
+    "pietr": {"Gnome": 6},
+    "goblin_king": {"Inebriated Goblin": 6},
 }
 
 

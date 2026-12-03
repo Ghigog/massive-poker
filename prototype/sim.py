@@ -77,8 +77,9 @@ def play(hero_key, strategy, level, unlocked=(), boss_unlocked=None):
     army, enemy = [], []
     # Deployment: both sides spend the starting pool before any cards are dealt
     boss_points = units.ai_deploy(boss, shop.enemy_starting_points(level) + rules.starting_pool(level),
-                                  enemy, [])
-    points = units.ai_deploy(hero, rules.starting_pool(level), army, [])
+                                  enemy, army, boss_deck.card_types(), [], level)
+    points = units.ai_deploy(hero, rules.starting_pool(level), army, enemy,
+                             your_deck.card_types(), [], level)
     buys = []
     result = "timeout"
     for game in range(1, MAX_GAMES + 1):

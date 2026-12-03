@@ -30,8 +30,9 @@ func _process(_delta):
 				main.world_map.travel(main.world_map.choices().pick_random())
 		"deploy":
 			var types: Array = main.your_deck.card_types()
-			if main.points >= types[0]["cost"]:
-				main.buy_in_row(types[0], types[0]["rows"][0])
+			while main.points >= types[0]["cost"]:  # spend the whole pool
+				var t: Dictionary = types.filter(func(x): return x["cost"] <= main.points).pick_random()
+				main.buy_in_row(t, t["rows"][0])
 			main.start_poker_game()
 		"betting":
 			if main.hand.to_act == "you":

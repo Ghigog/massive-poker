@@ -20,6 +20,8 @@ var bite_charge := 0      # has to work up an appetite first
 var shell: bool           # the Turtle's shell, until the wheel cracks it
 var weakened := 0         # fights left of taking double damage (Harpy insults)
 var fresh := true         # placed since the last fight: acts first in the next one
+var role: String          # "support", "melee", "ranged" or "tank" (turn order, formation)
+var acted := false        # had its turn in this fight (others prefer to hit those)
 
 
 func _init(unit_type: Dictionary, chosen_row := "") -> void:
@@ -38,3 +40,4 @@ func _init(unit_type: Dictionary, chosen_row := "") -> void:
 	bite = unit_type.get("bite", 0)
 	bite_cooldown = unit_type.get("bite_cooldown", 0)
 	shell = ability == "shell"
+	role = unit_type.get("role", "melee")

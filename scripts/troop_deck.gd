@@ -8,18 +8,18 @@ extends RefCounted
 ## deck decides what you can buy: once your Phoenix cards are used, no Phoenix until the
 ## reshuffle. When the draw pile runs out, the discard pile is shuffled back in.
 ##
-## Each boss starts with a fresh deck: your starting cards, the cards of units that turn up
-## at this boss (Turtle, Harpy: boss 2), and the cards you unlocked with chips after a boss.
+## Each boss starts with a fresh deck: your starting cards, the cards of the units that have
+## turned up by this boss (from_boss: boss 1 is Gnomes vs Goblins), and your unlocks.
 ## The AI boss gets the unlockable cards on its own as the levels go up, cheapest first.
 
 const PICKS := 3           # cards (all different units) you may pick after every poker game
-const LEVEL_COPIES := 2    # copies of a unit that turns up at a later boss (Turtle, Harpy)
+const LEVEL_COPIES := 2    # copies of a unit that turns up at a later boss (from_boss)
 const UNLOCK_COPIES := 2   # copies added to your deck when you unlock a card
 
 # Starting decks, by unit name: how many copies
 const STARTING_DECK := {
-	"pietr": {"Gnome": 4, "Elven Archer": 2, "Phoenix": 2},
-	"goblin_king": {"Inebriated Goblin": 4, "Mr Skelly": 2, "Bulbous Kondor": 2},
+	"pietr": {"Gnome": 6},
+	"goblin_king": {"Inebriated Goblin": 6},
 }
 
 var draw_pile := []

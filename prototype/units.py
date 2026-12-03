@@ -45,6 +45,15 @@ WEAKENED_MULTIPLIER = 2  # an insulted (weakened) unit takes double damage...
 WEAKENED_FIGHTS = 2      # ...for the rest of this fight and the next 2
 INSULT_TARGETS = ("Gnome", "Elven Archer")  # who the Harpy's insults hurt
 
+# Turn order in every fight: units bought since the last fight first, then by role.
+ROLE_ORDER = ["support", "melee", "ranged", "tank"]
+# Where units stand in a row, from the middle of the field outwards ("cheap melee": melee
+# units costing less than CHEAP_MELEE, the super frontliners). Units nearer the middle
+# are also hit first.
+CHEAP_MELEE = 50
+BANDS = {"front": ["cheap melee", "melee", "tank", "support", "ranged"],
+         "back": ["ranged", "support", "cheap melee", "melee", "tank"]}
+
 # rows: where the unit may stand. The first one is the default.
 # key: the name used by shop upgrades (e.g. "archer_attack")
 # Optional keys (a unit without them just doesn't have that trick):
@@ -53,52 +62,55 @@ INSULT_TARGETS = ("Gnome", "Elven Archer")  # who the Harpy's insults hurt
 #            "wheel"   - hits every unit in a row (see the top of this file)
 #            "support" - doesn't attack normally, makes the other units better
 #            "shell"   - the first wheel hit does nothing, but cracks the shell
-#            "insult"  - weakens a Gnome or Archer and hits it (else hits the nearest troop)
-#   from_boss: the first boss where the unit can be bought (default 1)
+#            "insult"  - weakens every Gnome and Archer, then hits one (else the nearest troop)
+#   from_boss: the first boss where the unit joins the decks (default 1)
 #   bite, bite_cooldown: a heavy attack on its own, slower timer (the Kondor)
 #   prefers: the unit it attacks first, for double damage
 #   essence: % chance to drop 1 essence when killed by the player's units
 #   unlock: chip cost to unlock the card after a boss (see deck.py)
-# Pietr's troops. The first four are in the starting deck (the Turtle joins at boss 2).
-# "unlock": the last three are cards you unlock with chips after a boss (see deck.py).
+# role: "support", "melee", "ranged" or "tank": sets the turn order and where the unit
+#       stands in its row (see formation)
+# Pietr's troops. Boss 1 is Gnomes vs Goblins; the others join the decks at later bosses
+# (from_boss). The last three are cards you unlock with chips after a boss (see deck.py).
+# Unlock costs: a winning player can afford about one after boss 1.
 PIETR_UNITS = [
-    {"name": "Gnome", "key": "gnome", "cost": 25, "attack": 3, "hp": 12, "cooldown": 1,
+    {"name": "Gnome", "role": "melee", "key": "gnome", "cost": 25, "attack": 3, "hp": 14, "cooldown": 1,
      "rows": ["front"], "essence": 5},
-    {"name": "Elven Archer", "key": "archer", "cost": 70, "attack": 9, "hp": 18, "cooldown": 2,
-     "rows": ["back"], "prefers": "Bulbous Kondor", "essence": 10},
-    {"name": "Phoenix", "key": "phoenix", "cost": 100, "attack": 22, "hp": 35, "cooldown": 3,
-     "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "essence": 15},
-    {"name": "Turtle", "key": "turtle", "cost": 50, "attack": 1, "hp": 45, "cooldown": 1,
-     "rows": ["front"], "ability": "shell", "from_boss": 2, "essence": 10},
+    {"name": "Elven Archer", "role": "ranged", "key": "archer", "cost": 70, "attack": 9, "hp": 18, "cooldown": 2,
+     "rows": ["back"], "prefers": "Bulbous Kondor", "essence": 10, "from_boss": 2},
+    {"name": "Phoenix", "role": "melee", "key": "phoenix", "cost": 100, "attack": 22, "hp": 35, "cooldown": 3,
+     "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "essence": 15, "from_boss": 3},
+    {"name": "Turtle", "role": "tank", "key": "turtle", "cost": 50, "attack": 1, "hp": 45, "cooldown": 1,
+     "rows": ["front"], "ability": "shell", "from_boss": 4, "essence": 10},
     # Unlockable cards: plain stats for now (tricks later). Tuned with python sim.py cards:
     # each is about as good as 2 more of the starting card of the same price (boss 2-3).
-    {"name": "Mini Battle Frog", "key": "frog", "cost": 30, "attack": 4, "hp": 12, "cooldown": 1,
-     "rows": ["front"], "unlock": 50, "essence": 5},
-    {"name": "Piranha Plant", "key": "piranha", "cost": 60, "attack": 8, "hp": 30, "cooldown": 2,
-     "rows": ["front"], "unlock": 100, "essence": 10},  # in the back row it was too weak (sim)
-    {"name": "Giant Mechanical Bear", "key": "bear", "cost": 130, "attack": 17, "hp": 70,
-     "cooldown": 2, "rows": ["front"], "unlock": 150, "essence": 15},
+    {"name": "Mini Battle Frog", "role": "melee", "key": "frog", "cost": 30, "attack": 4, "hp": 12, "cooldown": 1,
+     "rows": ["front"], "unlock": 350, "essence": 5},
+    {"name": "Piranha Plant", "role": "melee", "key": "piranha", "cost": 60, "attack": 8, "hp": 30, "cooldown": 2,
+     "rows": ["front"], "unlock": 500, "essence": 10},  # in the back row it was too weak (sim)
+    {"name": "Giant Mechanical Bear", "role": "tank", "key": "bear", "cost": 130, "attack": 17, "hp": 70,
+     "cooldown": 2, "rows": ["front"], "unlock": 650, "essence": 15},
 ]
 GNOME, ARCHER, PHOENIX, TURTLE, FROG, PIRANHA, BEAR = PIETR_UNITS
 
 # The Goblin King's troops (essence: % chance to drop 1 essence when your units kill it)
 GOBLIN_UNITS = [
-    {"name": "Inebriated Goblin", "key": "goblin", "cost": 20, "attack": 4, "hp": 8, "cooldown": 1,
+    {"name": "Inebriated Goblin", "role": "melee", "key": "goblin", "cost": 20, "attack": 4, "hp": 8, "cooldown": 1,
      "rows": ["front"], "ability": "drunk", "essence": 5},
-    {"name": "Mr Skelly", "key": "skelly", "cost": 60, "attack": 3, "hp": 14, "cooldown": 3,
-     "rows": ["back"], "ability": "wheel", "essence": 10},
-    {"name": "Bulbous Kondor", "key": "kondor", "cost": 100, "attack": 0, "hp": 50, "cooldown": 2,
-     "rows": ["front"], "ability": "support", "bite": 18, "bite_cooldown": 4, "essence": 15},
-    {"name": "Harpy", "key": "harpy", "cost": 40, "attack": 3, "hp": 10, "cooldown": 2,
-     "rows": ["back"], "ability": "insult", "essence": 10, "from_boss": 2},
+    {"name": "Mr Skelly", "role": "ranged", "key": "skelly", "cost": 60, "attack": 3, "hp": 14, "cooldown": 3,
+     "rows": ["back"], "ability": "wheel", "essence": 10, "from_boss": 2},
+    {"name": "Bulbous Kondor", "role": "tank", "key": "kondor", "cost": 100, "attack": 0, "hp": 50, "cooldown": 2,
+     "rows": ["front"], "ability": "support", "bite": 18, "bite_cooldown": 4, "essence": 15, "from_boss": 3},
+    {"name": "Harpy", "role": "support", "key": "harpy", "cost": 40, "attack": 3, "hp": 10, "cooldown": 2,
+     "rows": ["back"], "ability": "insult", "essence": 10, "from_boss": 4},
     # Unlockable cards: plain stats for now. Tuned with python sim.py cards. Cheap cards
     # that are too weak make your draws worse (3/9 Bees did), so they hit a bit harder.
-    {"name": "Swarm of Bees", "key": "bees", "cost": 25, "attack": 4, "hp": 9, "cooldown": 1,
-     "rows": ["front"], "unlock": 50, "essence": 5},
-    {"name": "Helicopter", "key": "helicopter", "cost": 70, "attack": 10, "hp": 20, "cooldown": 2,
-     "rows": ["back"], "unlock": 100, "essence": 10},
-    {"name": "Headless Horseman", "key": "horseman", "cost": 130, "attack": 18, "hp": 56,
-     "cooldown": 2, "rows": ["front"], "unlock": 150, "essence": 15},
+    {"name": "Swarm of Bees", "role": "melee", "key": "bees", "cost": 25, "attack": 4, "hp": 9, "cooldown": 1,
+     "rows": ["front"], "unlock": 350, "essence": 5},
+    {"name": "Helicopter", "role": "ranged", "key": "helicopter", "cost": 70, "attack": 10, "hp": 20, "cooldown": 2,
+     "rows": ["back"], "unlock": 500, "essence": 10},
+    {"name": "Headless Horseman", "role": "melee", "key": "horseman", "cost": 130, "attack": 18, "hp": 56,
+     "cooldown": 2, "rows": ["front"], "unlock": 650, "essence": 15},
 ]
 GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN = GOBLIN_UNITS
 
@@ -136,6 +148,8 @@ class Unit:
         self.shell = self.ability == "shell"  # the Turtle's shell, until the wheel cracks it
         self.weakened = 0     # fights left of taking double damage (Harpy insults)
         self.fresh = True     # placed since the last fight: acts first in the next one
+        self.role = unit_type.get("role", "melee")
+        self.acted = False    # had its turn in this fight (others prefer to hit those)
 
 
 def available(unit_type, boss_level):
@@ -157,6 +171,19 @@ def row_of(army, row):
     return [unit for unit in army if unit.row == row]
 
 
+def band(unit):
+    """The unit's place in its row: cheap melee units are the super frontliners."""
+    if unit.role == "melee" and unit.cost < CHEAP_MELEE:
+        return "cheap melee"
+    return unit.role
+
+
+def formation(army, row):
+    """The units of a row from the middle of the field outwards: by band, then in the
+    order they were bought. Attackers hit the front of the formation first."""
+    return sorted(row_of(army, row), key=lambda unit: BANDS[row].index(band(unit)))
+
+
 def has_kondor(army):
     return any(unit.ability == "support" for unit in army)
 
@@ -165,9 +192,17 @@ def has_kondor(army):
 
 def turn_order(army, enemy_army, you_first=True):
     """Units take turns: your 1st, their 1st, your 2nd, their 2nd... (or theirs first).
-    Units placed since the last fight go first on each side.
-    When one side runs out, the other side's remaining units go one after another."""
-    army, enemy_army = fresh_first(army), fresh_first(enemy_army)
+    On each side: units placed since the last fight first, then by role (ROLE_ORDER:
+    support, melee, ranged, tank). When one side runs out, the other side's remaining
+    units go one after another. Also starts the fight: nobody has acted yet."""
+    for unit in army + enemy_army:
+        unit.acted = False
+    return planned_order(army, enemy_army, you_first)
+
+
+def planned_order(army, enemy_army, you_first=True):
+    """The turn order a fight would have now (the game shows it before the fight)."""
+    army, enemy_army = side_order(army), side_order(enemy_army)
     first, second = (army, enemy_army) if you_first else (enemy_army, army)
     order = []
     for a, b in zip_longest(first, second):
@@ -175,8 +210,9 @@ def turn_order(army, enemy_army, you_first=True):
     return order
 
 
-def fresh_first(army):
-    return [u for u in army if u.fresh] + [u for u in army if not u.fresh]
+def side_order(army):
+    """One side's turn order: new units first, then by role (stable: buy order otherwise)."""
+    return sorted(army, key=lambda u: (not u.fresh, ROLE_ORDER.index(u.role)))
 
 
 def end_of_fight(*armies):
@@ -208,6 +244,7 @@ def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log):
     """One unit's turn: charge up, and attack if charged.
     Returns (hero hp, essence dropped by defenders that died)."""
     essence = 0
+    unit.acted = True
     if unit.bite:
         hero_hp, essence = kondor_bite(unit, defenders, hero_hp, hero_name, log)
     unit.charge += 1
@@ -220,7 +257,7 @@ def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log):
     elif unit.ability == "wheel":
         essence += wheel_attack(unit, attackers, defenders, log)
     elif unit.ability == "insult":
-        # Insults a Gnome or Archer and pecks it (weakened: double damage at once).
+        # Insults every Gnome and Archer and pecks one (weakened: double damage at once).
         # Nobody to insult: it just pecks the nearest troop.
         target = insult(unit, defenders, log) or pick_target(unit, defenders)
         if target is not None:
@@ -235,13 +272,20 @@ def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log):
 
 
 def pick_target(unit, defenders):
-    """Favourite target first (any row), then the row the unit can reach."""
+    """Favourite target first (any row). Otherwise the row the unit can reach, front of the
+    formation first, preferring units that already had their turn this fight (so every
+    unit gets a chance to act before it's knocked out)."""
     favourites = [d for d in defenders if d.name == unit.prefers]
     if favourites:
         return favourites[0]
+    return nearest(unit, defenders)
+
+
+def nearest(unit, defenders):
     first, second = ("back", "front") if unit.row == "back" else ("front", "back")
-    reachable = row_of(defenders, first) or row_of(defenders, second)
-    return reachable[0] if reachable else None
+    reachable = formation(defenders, first) or formation(defenders, second)
+    acted = [d for d in reachable if d.acted]
+    return (acted or reachable or [None])[0]
 
 
 def is_drunk_miss(unit, log):
@@ -296,17 +340,16 @@ def kondor_bite(kondor, defenders, hero_hp, hero_name, log):
 
 
 def insult(harpy, defenders, log):
-    """The Harpy screeches insults at a Gnome or Archer (one that isn't upset yet, if it
-    can find one). Weakened, it takes double damage for a while. Returns the target or None."""
+    """The Harpy screeches insults at every Gnome and Archer: weakened, they take double
+    damage for a while. Returns the one it pecks (the nearest of them), or None."""
     targets = [d for d in defenders if d.name in INSULT_TARGETS]
-    calm = [d for d in targets if not d.weakened]
     if not targets:
         return None
-    target = random.choice(calm or targets)
-    target.weakened = WEAKENED_FIGHTS + 1  # this fight counts too: it wears off at fight ends
-    log.append(f"{harpy.name} screeches insults at the {target.name}! "
-               f"It's weakened: double damage for {WEAKENED_FIGHTS} more fights.")
-    return target
+    for target in targets:
+        target.weakened = WEAKENED_FIGHTS + 1  # this fight counts too: wears off at fight ends
+    log.append(f"{harpy.name} screeches insults at all the Gnomes and Archers! "
+               f"They're weakened: double damage for {WEAKENED_FIGHTS} more fights.")
+    return nearest(harpy, targets)
 
 
 def wheel_attack(skelly, army, defenders, log):
@@ -431,12 +474,21 @@ def title(name):
 
 # ---------- AI shopping ----------
 
-def ai_deploy(hero, points, army, log):
-    """An AI hero's opening army, before any cards are dealt. The rest is saved."""
+def ai_deploy(hero, points, army, opponent, card_types, log, boss_level=1):
+    """An AI hero's deployment, before any cards are dealt: its opening army (the units
+    it has at this boss), then what it wants most from its deck until the points run out.
+    card_types: the different units in its deck."""
+    owner = title(hero["name"])
     for unit_type in hero["opening"]:
-        if points >= unit_type["cost"]:
-            points = buy_unit(unit_type, army, points, log, title(hero["name"]))
-    return points
+        if unit_type in card_types and points >= unit_type["cost"]:
+            points = buy_unit(unit_type, army, points, log, owner)
+    while True:
+        affordable = [t for t in card_types if t["cost"] <= points]
+        if not affordable:
+            return points
+        wish = hero["wish"](army, opponent, boss_level)
+        card = wish if wish in affordable else max(affordable, key=lambda t: t["cost"])
+        points = buy_unit(card, army, points, log, owner)
 
 
 def ai_buy(hero, points, choices, army, opponent, log, boss_level=1, picks=3):
