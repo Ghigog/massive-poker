@@ -14,12 +14,12 @@ A poker-hand incremental card game with a silly, Munchkin-style tone. Small team
 
 ## Core loop (current design)
 Exact numbers live in the code (see Files). This section is about mechanics.
-- **Heroes.** You start a run by choosing Pietr (Gnomes, Archers, Phoenix, Turtle) or the Goblin King (Goblins, Skelly, Kondor, Harpy). The other hero is the boss. The Goblin army is weaker (it was built as a boss army), so a player Goblin King gets a points bonus (`units.HEROES`, placeholder).
-- **Deployment.** Both sides get the same starting pool (`rules.STARTING_POOL`). You buy any troop in your deck. The AI buys its hero's opening army (3 cheap, 2 medium, 1 expensive).
+- **Heroes.** You start a run by choosing Pietr (Gnomes, Archers, Phoenix, Turtle) or the Goblin King (Goblins, Skelly, Kondor, Harpy). The other hero is the boss. The two armies are balanced against each other; the AI boss's handicap is that it only gets half its hand score (`rules.BOSS_POINT_RATE`).
+- **Deployment.** Both sides get the same starting pool, smaller at boss 1 and growing every boss (`rules.starting_pool`). You buy any troop in your deck. The AI buys its hero's opening army (3 cheap, 2 medium, 1 expensive).
 - **Poker.** Heads-up Texas Hold'em, fresh 52-card deck each game, blinds 5/10, 4 betting rounds, max one bet + one raise per round. Bet buttons: min, half pot, pot, all-in. Chips are only for betting (and unlocking cards). Pot goes to the best 7-card hand or whoever didn't fold.
 - **Enemy betting AI.** Bets by hand strength (discounts a scary table), calls by pot odds, bluffs sometimes. A hurt boss folds less when it has most of the chips and more when it's short (`poker.STUBBORN`).
 - **Scoring.** After the betting you click 1-5 cards (yours + table). Balatro-style: only scoring cards count, (base + card values) x mult. High card is halved so it buys nothing. Folding = no score; the other side gets a small consolation. A guaranteed bit of points every poker game. Your best cards pulse gold.
-- **Troop deck.** After the betting you draw 3 troop cards (`deck.HAND_SIZE`) and may buy each once with points. When the fight starts, all 3 go to the discard pile (troops stay on the field). Empty draw pile = discard pile reshuffled. Each boss starts with a fresh deck: starting cards + cards of units that turn up at this boss + your unlocks. The boss does the same with its own deck.
+- **Troop deck.** After the betting you pick up to 3 cards (`deck.PICKS`) of *different* units from your draw pile and buy them with points. Picked cards go to the discard pile (troops stay on the field); the rest stay in the deck, so the deck limits what you can buy. Empty draw pile = discard pile reshuffled. Each boss starts with a fresh deck: starting cards + cards of units that turn up at this boss + your unlocks. The boss does the same with its own deck.
 - **Unlocking cards.** After each boss (after the essence shop) you can unlock new cards with **chips**: cheap, medium and expensive cards cost more chips. Each unlock adds copies to your deck for the rest of the run. The boss gets the unlockable cards for free as levels go up (cheapest first). Unlockable cards have plain stats for now.
 - **Fight.** Units take turns one at a time, alternating sides; who strikes first alternates every fight; units placed since the last fight act first. Front units hit the front row, then the back row, then the hero; back units hit the back row first and never the hero. A unit's favourite target is hit first (any row) for x2.
 - **Win / lose.** Beat a boss: its HP hits 0 or it runs out of chips. Lose: your HP hits 0 or you run out of chips (this wins over killing the boss in the same fight).
@@ -29,8 +29,8 @@ Exact numbers live in the code (see Files). This section is about mechanics.
 - **"Look for Trouble" gamble pile:** only a placeholder in the layout. Planned comeback deck.
 
 ## Units
-- **Pietr:** Gnome (cheap front, x2 vs Goblins), Elven Archer (back, x2 vs Kondor), Phoenix (front or back, rebirth, x2 vs Skelly), Turtle (boss 2+, tank, shell blocks one wheel hit). Unlockable: Mini Battle Frog (cheap), Piranha Plant (medium, back), Giant Mechanical Bear (expensive).
-- **Goblin King:** Inebriated Goblin (cheap front, may miss), Mr Skelly (back, wheel hits the whole front row), Bulbous Kondor (support: throws Goblins at the hero, powers up the wheel into the back row, bites the priciest unit), Harpy (boss 2+, insults Gnomes/Archers: 2x damage taken for a while). Unlockable: Swarm of Bees (cheap), Helicopter (medium, back), Headless Horseman (expensive).
+- **Pietr:** Gnome (cheap front), Elven Archer (back, x2 vs Kondor), Phoenix (front or back, rebirth, x2 vs Skelly), Turtle (boss 2+, tank, shell blocks one wheel hit). Unlockable: Mini Battle Frog (cheap), Piranha Plant (medium), Giant Mechanical Bear (expensive).
+- **Goblin King:** Inebriated Goblin (cheap front, may miss), Mr Skelly (back, wheel hits the whole front row), Bulbous Kondor (support: throws Goblins at the hero, powers up the wheel into the back row, bites the priciest unit), Harpy (boss 2+, insults a Gnome/Archer and pecks it: 2x damage taken for a while; otherwise pecks the nearest troop). Unlockable: Swarm of Bees (cheap), Helicopter (medium, back), Headless Horseman (expensive).
 
 ## Files
 - `prototype/rules.py`: cards, hand scoring, showdown ranking, player HP, starting pool.
@@ -69,5 +69,5 @@ Exact numbers live in the code (see Files). This section is about mechanics.
 
 ## Current status (Dec 2026)
 - Playable in Godot with hero choice, troop decks and card unlocks (branch `feature/deckbuilding`).
-- Sim (no betting): Pietr wins boss 1 ~98% in ~10 poker games; a player Goblin King only ~75% even with its +150% points bonus. Hero balance is an open question.
-- Next ideas: tricks for the unlockable cards, hero balance, the gamble pile, more artefacts.
+- Hero balance pass (Dec 2026, sim, no betting): Gnomes lost x2 vs Goblins, Goblin 3/6 -> 4/8, Harpy pecks for 3, boss gets 50% of its hand score. Both heroes win boss 1 ~94% in ~10-11 poker games. Then: unique picks from the deck, starting pool 200 +100 per boss.
+- Next ideas: tricks for the unlockable cards, the gamble pile, more artefacts.

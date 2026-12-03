@@ -21,7 +21,7 @@ Lives in the root Godot project: `scenes/main.tscn` (main scene) and `scripts/`.
 | scripts/unit_art.gd | (new) | crude unit drawings used on the field, buy buttons and compendium |
 | scripts/stat_badge.gd | (new) | coloured chips / points / essence / pot counters |
 | scripts/world_map.gd | (new) | top-down map with waypoints between bosses (Godot only) |
-| scripts/tools/make_unit_sounds.gd | (new) | makes recruit_gnome/archer/phoenix.wav (run headless with --script) |
+| scripts/tools/make_unit_sounds.gd | (new) | makes recruit_<unit key>.wav for all 14 units (run headless with --script) |
 
 Notes:
 - The UI is built in code (scenes/main.tscn is a single empty Control), so no scene editing is needed.

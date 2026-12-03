@@ -8,8 +8,8 @@ A silly poker-powered auto-battler. Play as Pietr or the Goblin King, play heads
 
 0. **Choose your hero.** Pietr (Gnomes, Elven Archers, Phoenixes) or the Goblin King (Goblins, Mr Skelly, the Bulbous Kondor). The other one is the boss.
 1. **Bet.** Each round is one game of Hold'em (blinds 5/10) against the boss. You start with 800 chips. The best 7-card hand wins the pot.
-2. **Score.** Click 1 to 5 cards (yours and the table's) to build a hand, then confirm. Only the scoring cards count: `(base + card values) x mult`. Your best pick glows gold. Winning the pot gives bonus points. If one player folds, nobody scores that game, and the player who stayed in gets a small consolation.
-3. **Recruit.** You draw 3 cards from your troop deck and can buy each one once with points. Unspent points carry over. When the fight starts, the drawn cards go to the discard pile, which is shuffled back in when the deck runs out. The boss draws from its own deck and recruits too.
+2. **Score.** Click 1 to 5 cards (yours and the table's) to build a hand, then confirm. Only the scoring cards count: `(base + card values) x mult`. Your best pick glows gold. Winning the pot gives bonus points. If one player folds, nobody scores that game, and the player who stayed in gets a small consolation. The boss scores its best hand too, but only gets half the points: that's your edge.
+3. **Recruit.** Pick up to 3 cards of different units from your troop deck and buy them with points. Unspent points carry over. Picked cards go to the discard pile, which is shuffled back in when the deck runs out, so your deck decides what you can buy. Before the first poker game of each boss you get a pool of points to deploy with (bigger every boss). The boss picks from its own deck and recruits too.
 4. **Fight.** Units take turns one at a time, alternating sides. Who strikes first alternates every fight. Floating red numbers show the damage. Fight speed can be set to x1, x2 or x5.
 
 **Win:** bring the boss to 0 HP or take all its chips. You then visit the essence shop, can **unlock new troop cards with chips** (so it pays to save some), and face a tougher boss.
@@ -19,12 +19,12 @@ A silly poker-powered auto-battler. Play as Pietr or the Goblin King, play heads
 
 | Pietr's | | The Goblin King's | |
 |---|---|---|---|
-| **Gnome** | Cheap front line, x2 vs Goblins | **Inebriated Goblin** | Super cheap, sometimes too drunk to hit |
+| **Gnome** | Cheap front line | **Inebriated Goblin** | Super cheap, sometimes too drunk to hit |
 | **Elven Archer** | Back row, hard hitter, x2 vs Kondor | **Mr Skelly with the Wheel** | Rolls a wheel over your whole front row |
 | **Phoenix** | Front or back, may rise from the ashes, x2 vs Skelly | **Bulbous Kondor** | Tank that throws Goblins at your face, powers up the wheel and bites your priciest unit |
-| **Turtle** (boss 2+) | Monocled tank, shell blocks one wheel hit | **Harpy** (boss 2+) | Insults Gnomes and Archers: they take double damage for a while |
+| **Turtle** (boss 2+) | Monocled tank, shell blocks one wheel hit | **Harpy** (boss 2+) | Insults and pecks a Gnome or Archer: it takes double damage for a while |
 | *Mini Battle Frog* | Unlockable, cheap front-liner | *Swarm of Bees* | Unlockable, cheap front-liner |
-| *Piranha Plant* | Unlockable, back row | *Helicopter* | Unlockable, back row |
+| *Piranha Plant* | Unlockable, sturdy front-liner | *Helicopter* | Unlockable, back row |
 | *Giant Mechanical Bear* | Unlockable, heavy front-liner | *Headless Horseman* | Unlockable, heavy front-liner |
 
 Front-row units hit the enemy front row, then the back row, then the hero. Back-row units go for the back row first and never hit the hero. A unit always attacks its favourite target first, in any row, for double damage.

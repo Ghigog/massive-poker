@@ -2,16 +2,17 @@ class_name TroopDeck
 extends RefCounted
 ## Your personal deck of troop cards (not the poker deck). Port of prototype/deck.py.
 ##
-## Every card is a troop. After each poker game you draw HAND_SIZE cards and may buy
-## each of them once with your points. When the fight starts, all drawn cards (bought or
-## not) go to the discard pile. Troops you bought stay on the field.
-## When the draw pile runs out, the discard pile is shuffled back in.
+## Every card is a troop. After each poker game you choose up to PICKS cards from your
+## draw pile, each a different unit, and buy them with your points. The cards you pick go
+## to the discard pile (the troops stay on the field); the rest stay in the deck. So the
+## deck decides what you can buy: once your Phoenix cards are used, no Phoenix until the
+## reshuffle. When the draw pile runs out, the discard pile is shuffled back in.
 ##
 ## Each boss starts with a fresh deck: your starting cards, the cards of units that turn up
 ## at this boss (Turtle, Harpy: boss 2), and the cards you unlocked with chips after a boss.
 ## The AI boss gets the unlockable cards on its own as the levels go up, cheapest first.
 
-const HAND_SIZE := 3       # cards drawn after every poker game
+const PICKS := 3           # cards (all different units) you may pick after every poker game
 const LEVEL_COPIES := 2    # copies of a unit that turns up at a later boss (Turtle, Harpy)
 const UNLOCK_COPIES := 2   # copies added to your deck when you unlock a card
 
@@ -23,7 +24,6 @@ const STARTING_DECK := {
 
 var draw_pile := []
 var discard_pile := []
-var hand := []
 
 
 func _init(cards: Array) -> void:
@@ -31,29 +31,35 @@ func _init(cards: Array) -> void:
 	draw_pile.shuffle()
 
 
-func draw(log: Array, count := HAND_SIZE) -> Array:
-	# Draw cards into the hand. An empty draw pile takes the shuffled discard pile.
-	for i in count:
-		if draw_pile.is_empty():
-			if discard_pile.is_empty():
-				break
-			draw_pile = discard_pile
-			discard_pile = []
-			draw_pile.shuffle()
-			log.append("The discard pile is shuffled back into the deck.")
-		hand.append(draw_pile.pop_back())
-	return hand
+func choices() -> Array:
+	# The different units you can pick from the draw pile, cheapest first.
+	return unique(draw_pile)
 
 
-func discard_hand() -> void:
-	discard_pile += hand
-	hand = []
+func count(card: Dictionary) -> int:
+	return draw_pile.count(card)
+
+
+func take(card: Dictionary, log: Array) -> void:
+	# Play a card: it goes from the draw pile to the discard pile. An empty draw pile
+	# takes the shuffled discard pile.
+	draw_pile.erase(card)
+	discard_pile.append(card)
+	if draw_pile.is_empty():
+		draw_pile = discard_pile
+		discard_pile = []
+		draw_pile.shuffle()
+		log.append("The discard pile is shuffled back into the deck.")
 
 
 func card_types() -> Array:
-	# Every different troop in the deck, cheapest first (the deployment shop).
+	# Every different troop in the whole deck, cheapest first (the deployment shop).
+	return unique(draw_pile + discard_pile)
+
+
+static func unique(cards: Array) -> Array:
 	var found := []
-	for card in draw_pile + discard_pile + hand:
+	for card in cards:
 		if not card in found:
 			found.append(card)
 	found.sort_custom(func(a, b): return a["cost"] < b["cost"])

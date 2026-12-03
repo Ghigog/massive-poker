@@ -7,9 +7,9 @@ Run from the prototype folder:
     python sim.py tune       try starting pool / points per hand / Gnome cost (Pietr)
 
 Simplified on purpose: no betting or chips, both sides play their best-scoring hand
-every poker game (yours plus the hero's point_bonus). Both sides deploy the
-hero's opening army (units.HEROES), then draw
-deck.HAND_SIZE troop cards after every poker game and buy from them with a strategy.
+every poker game (the boss gets rules.BOSS_POINT_RATE of its score). Both sides
+deploy the hero's opening army (units.HEROES), then pick up to deck.PICKS different
+troops from their troop deck after every poker game, with a buying strategy.
 """
 import random
 import statistics
@@ -26,25 +26,30 @@ CARD_RUNS = 400  # fights per line in cards mode
 TUNE_RUNS = 200  # fights per setting in tune mode
 
 
-# ---------- Buying strategies: buy from the drawn cards, returns points left ----------
+# ---------- Buying strategies ----------
+# (hero, points, choices: the different units left in your deck, armies, level)
+# -> (points left, the cards bought: at most deck.PICKS, all different)
 
-def smart(hero, points, hand, army, enemy, level):
+def smart(hero, points, choices, army, enemy, level):
     """The same logic as the AI boss: the troop it wants most, else the priciest."""
-    return units.ai_buy(hero, points, hand, army, enemy, [], level)[0]
+    return units.ai_buy(hero, points, choices, army, enemy, [], level, deck.PICKS)
 
 
-def priciest(hero, points, hand, army, enemy, level):
-    for card in sorted(hand, key=lambda c: -c["cost"]):
-        if points >= card["cost"]:
+def priciest(hero, points, choices, army, enemy, level):
+    return buy_in_order(points, sorted(choices, key=lambda c: -c["cost"]), army)
+
+
+def cheapest(hero, points, choices, army, enemy, level):
+    return buy_in_order(points, sorted(choices, key=lambda c: c["cost"]), army)
+
+
+def buy_in_order(points, choices, army):
+    bought = []
+    for card in choices:
+        if points >= card["cost"] and len(bought) < deck.PICKS:
             points = units.buy_unit(card, army, points, [], "You")
-    return points
-
-
-def cheapest(hero, points, hand, army, enemy, level):
-    for card in sorted(hand, key=lambda c: c["cost"]):
-        if points >= card["cost"]:
-            points = units.buy_unit(card, army, points, [], "You")
-    return points
+            bought.append(card)
+    return points, bought
 
 
 STRATEGIES = {"smart": smart, "priciest": priciest, "cheapest": cheapest}
@@ -71,24 +76,25 @@ def play(hero_key, strategy, level, unlocked=(), boss_unlocked=None):
     hp, boss_hp = rules.PLAYER_HP, shop.boss_hp(level)
     army, enemy = [], []
     # Deployment: both sides spend the starting pool before any cards are dealt
-    boss_points = units.ai_deploy(boss, shop.enemy_starting_points(level) + rules.STARTING_POOL,
+    boss_points = units.ai_deploy(boss, shop.enemy_starting_points(level) + rules.starting_pool(level),
                                   enemy, [])
-    points = units.ai_deploy(hero, rules.STARTING_POOL, army, [])
+    points = units.ai_deploy(hero, rules.starting_pool(level), army, [])
     buys = []
     result = "timeout"
     for game in range(1, MAX_GAMES + 1):
         cards = rules.make_deck()
         random.shuffle(cards)
         yours, theirs, board = cards[0:2], cards[2:4], cards[4:9]
-        boss_points += best_score(theirs + board)
-        boss_points = units.ai_buy(boss, boss_points, boss_deck.draw([]), enemy, army, [], level)[0]
-        boss_deck.discard_hand()
-        before = len(army)
-        points += best_score(yours + board) * (100 + hero["point_bonus"]) // 100
-        points += rules.POINTS_PER_HAND
-        points = strategy(hero, points, your_deck.draw([]), army, enemy, level)
-        your_deck.discard_hand()
-        buys.append(len(army) > before)
+        boss_points += best_score(theirs + board) * rules.BOSS_POINT_RATE // 100
+        boss_points, bought = units.ai_buy(boss, boss_points, boss_deck.choices(), enemy, army,
+                                           [], level, deck.PICKS)
+        for card in bought:
+            boss_deck.take(card, [])
+        points += best_score(yours + board) + rules.POINTS_PER_HAND
+        points, bought = strategy(hero, points, your_deck.choices(), army, enemy, level)
+        for card in bought:
+            your_deck.take(card, [])
+        buys.append(bool(bought))
         # The side that strikes first alternates every fight (you start)
         hp, boss_hp, _ = units.fight_round(army, enemy, hp, boss_hp, [],
                                            you_first=game % 2 == 1)
@@ -116,8 +122,8 @@ def idle_share(results):
 
 def report(level):
     print(f"--- Boss {level}: boss HP {shop.boss_hp(level)}, your HP {rules.PLAYER_HP}, "
-          f"pool {rules.STARTING_POOL}, +{rules.POINTS_PER_HAND}/hand, "
-          f"draw {deck.HAND_SIZE} cards")
+          f"pool {rules.starting_pool(level)}, +{rules.POINTS_PER_HAND}/hand, "
+          f"pick {deck.PICKS} troops")
     for hero_key in units.HEROES:
         boss_key = units.OTHER_HERO[hero_key]
         print(f"  You: {units.HEROES[hero_key]['name']}  (boss deck unlocks: "

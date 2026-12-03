@@ -1,8 +1,9 @@
 """Your personal deck of troop cards (not the poker deck).
 
-Every card is a troop. After each poker game you draw HAND_SIZE cards and may buy
-each of them once with your points, as before. When the fight starts, all drawn cards
-(bought or not) go to the discard pile. Troops you bought stay on the field.
+Every card is a troop. After each poker game you choose up to PICKS cards from your
+draw pile, each a different unit, and buy them with your points. The cards you pick go to
+the discard pile (the troops stay on the field); the rest stay in the deck. So the deck
+decides what you can buy: once your Phoenix cards are used, no Phoenix until the reshuffle.
 When the draw pile runs out, the discard pile is shuffled back in.
 
 Each boss starts with a fresh deck: your starting cards, the cards of units that turn up
@@ -16,7 +17,7 @@ import random
 
 import units
 
-HAND_SIZE = 3          # cards drawn after every poker game
+PICKS = 3              # cards (all different units) you may pick after every poker game
 LEVEL_COPIES = 2       # copies of a unit that turns up at a later boss (Turtle, Harpy)
 UNLOCK_COPIES = 2      # copies added to your deck when you unlock a card
 
@@ -32,32 +33,35 @@ class Deck:
         self.draw_pile = list(cards)
         random.shuffle(self.draw_pile)
         self.discard_pile = []
-        self.hand = []
 
-    def draw(self, log, count=HAND_SIZE):
-        """Draw cards into the hand. An empty draw pile takes the shuffled discard pile."""
-        for _ in range(count):
-            if not self.draw_pile:
-                if not self.discard_pile:
-                    break
-                self.draw_pile, self.discard_pile = self.discard_pile, []
-                random.shuffle(self.draw_pile)
-                log.append("The discard pile is shuffled back into the deck.")
-            self.hand.append(self.draw_pile.pop())
-        return self.hand
+    def choices(self):
+        """The different units you can pick from the draw pile, cheapest first."""
+        return unique(self.draw_pile)
 
-    def discard_hand(self):
-        self.discard_pile += self.hand
-        self.hand = []
+    def count(self, card):
+        return self.draw_pile.count(card)
+
+    def take(self, card, log):
+        """Play a card: it goes from the draw pile to the discard pile. An empty draw pile
+        takes the shuffled discard pile."""
+        self.draw_pile.remove(card)
+        self.discard_pile.append(card)
+        if not self.draw_pile:
+            self.draw_pile, self.discard_pile = self.discard_pile, []
+            random.shuffle(self.draw_pile)
+            log.append("The discard pile is shuffled back into the deck.")
 
     def card_types(self):
-        """Every different troop in the deck, cheapest first (the deployment shop)."""
-        cards = self.draw_pile + self.discard_pile + self.hand
-        found = []
-        for card in sorted(cards, key=lambda c: c["cost"]):
-            if card not in found:
-                found.append(card)
-        return found
+        """Every different troop in the whole deck, cheapest first (the deployment shop)."""
+        return unique(self.draw_pile + self.discard_pile)
+
+
+def unique(cards):
+    found = []
+    for card in sorted(cards, key=lambda c: c["cost"]):
+        if card not in found:
+            found.append(card)
+    return found
 
 
 def unit_type(hero_key, name):
