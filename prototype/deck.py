@@ -1,9 +1,9 @@
 """Your personal deck of troop cards (not the poker deck).
 
-Every card is a troop. After each poker game you choose up to PICKS cards from your
-draw pile, each a different unit, and buy them with your points. The cards you pick go to
-the discard pile (the troops stay on the field); the rest stay in the deck. So the deck
-decides what you can buy: once your Phoenix cards are used, no Phoenix until the reshuffle.
+Every card is a troop type. After each poker game you choose up to PICKS different units
+from your draw pile, and buy as many of them as your points allow. Each type you pick uses
+one card: it goes to the discard pile (the troops stay on the field). So the deck decides
+which troops you can get: once your Phoenix cards are used, no Phoenix until the reshuffle.
 When the draw pile runs out, the discard pile is shuffled back in.
 
 Each boss starts with a fresh deck: your starting cards, the cards of the units that have
@@ -18,7 +18,7 @@ import random
 
 import units
 
-PICKS = 3              # cards (all different units) you may pick after every poker game
+PICKS = 3              # troop types (cards) you may pick after every poker game
 LEVEL_COPIES = 2       # copies of a unit that turns up at a later boss (from_boss)
 UNLOCK_COPIES = 2      # copies added to your deck when you unlock a card
 

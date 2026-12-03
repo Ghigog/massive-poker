@@ -70,7 +70,7 @@ static func upgraded(unit_type: Dictionary, upgrades: Dictionary) -> Dictionary:
 
 
 static func boss_hp(level: int) -> int:
-	return int(125 * pow(1.20, level - 1))  # boss 1 has 125 HP (sim: ~10 poker games), +20% per boss
+	return int(200 * pow(1.15, level - 1))  # boss 1 has 200 HP (sim: ~8 poker games), +15% per boss
 
 
 static func enemy_starting_points(level: int) -> int:

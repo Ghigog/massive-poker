@@ -57,8 +57,9 @@ func _process(_delta):
 					main.buy_in_row(t, t["rows"].pick_random())
 					if main.army.size() > before:
 						cards_bought += 1
-						main.buy_in_row(t, t["rows"][0])  # the same unit twice: not allowed
-						assert(main.army.size() == before + 1, "picked the same unit twice")
+						if main.points >= t["cost"]:  # a picked type can be bought again
+							main.buy_in_row(t, t["rows"][0])
+							assert(main.army.size() == before + 2, "couldn't buy a picked type twice")
 			assert(main.picked.size() <= TroopDeck.PICKS, "picked more than 3 troops")
 			var backs := Units.row_of(main.army, "back")
 			var marches: Array = main.artefacts.filter(func(a): return a.target == "back troop")

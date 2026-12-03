@@ -17,7 +17,7 @@ const FOLD_DAMAGE := 2        # folding hurts the folder's units a little
 
 const DRUNK_MISS := 10        # % chance an Inebriated Goblin misses
 const THROW_MULTIPLIER := 3   # a thrown Goblin hits your hero for 3x its attack (and dies)
-const WHEEL_COMBO := 3        # the wheel rolled down a Kondor's back hits 3x harder
+const WHEEL_COMBO := 2        # the wheel rolled down a Kondor's back hits 2x harder
 const WEAKENED_MULTIPLIER := 2  # an insulted (weakened) unit takes double damage...
 const WEAKENED_FIGHTS := 2      # ...for the rest of this fight and the next 2
 const LOOT_CHIPS := 25        # chips a unit drops when your units kill it (chance: "loot")
@@ -454,16 +454,19 @@ static func ai_deploy(hero_key: String, points: int, army: Array, opponent: Arra
 
 static func ai_buy(hero_key: String, points: int, choices: Array, army: Array, opponent: Array,
 		log: Array, boss_level := 1, picks := 3) -> Array:
-	# The AI picks up to `picks` different troops from `choices` (the units left in its
-	# deck): the troop it wants most, otherwise the priciest it can afford. It saves up if
-	# a wanted troop is nearly affordable. Returns [points left, the cards it bought].
+	# The AI picks up to `picks` troop types from `choices` (the different units left in its
+	# deck) and buys as many of them as it likes: the troop it wants most, otherwise the
+	# priciest it can afford. It saves up if a wanted troop is nearly affordable.
+	# Returns [points left, the types it picked: each uses one card].
 	var owner := title(HEROES[hero_key]["name"])
-	choices = choices.duplicate()
-	var bought := []
-	while not choices.is_empty() and bought.size() < picks:
+	var picked := []
+	while true:
+		var allowed := picked.duplicate()
+		if picked.size() < picks:
+			allowed += choices.filter(func(c): return not c in picked)
 		var wanted := wish(hero_key, army, opponent, boss_level)
-		var affordable := choices.filter(func(card): return card["cost"] <= points)
-		if wanted in choices and not wanted in affordable and points >= wanted["cost"] / 2:
+		var affordable := allowed.filter(func(card): return card["cost"] <= points)
+		if wanted in allowed and not wanted in affordable and points >= wanted["cost"] / 2:
 			log.append("%s is saving up for a %s..." % [owner, wanted["name"]])
 			break
 		if affordable.is_empty():
@@ -475,6 +478,6 @@ static func ai_buy(hero_key: String, points: int, choices: Array, army: Array, o
 		if wanted in affordable:
 			card = wanted
 		points = buy_unit(card, army, points, log, owner)
-		choices.erase(card)
-		bought.append(card)
-	return [points, bought]
+		if not card in picked:
+			picked.append(card)
+	return [points, picked]
