@@ -29,7 +29,7 @@ variants of `name`: the game picks one at random.
 | wheel / wheel_combo | Mr Skelly's wheel / the wheel rolled down a Kondor's back |
 | throw | the Kondor throws a Goblin at you |
 | bite | the Kondor's bite |
-| essence | essence dropped or looted |
+| essence | chips dropped by a unit or looted from a boss |
 | boss_appear | deployment, when a boss turns up |
 | boss_defeated | a boss is beaten |
 | game_over | you lose |

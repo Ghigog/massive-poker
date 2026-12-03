@@ -43,6 +43,7 @@ THROW_MULTIPLIER = 3   # a thrown Goblin hits your hero for 3x its attack (and d
 WHEEL_COMBO = 3        # the wheel rolled down a Kondor's back hits 3x harder
 WEAKENED_MULTIPLIER = 2  # an insulted (weakened) unit takes double damage...
 WEAKENED_FIGHTS = 2      # ...for the rest of this fight and the next 2
+LOOT_CHIPS = 25         # chips a unit drops when your units kill it (chance: "loot")
 INSULT_TARGETS = ("Gnome", "Elven Archer")  # who the Harpy's insults hurt
 
 # Turn order in every fight: units bought since the last fight first, then by role.
@@ -66,7 +67,7 @@ BANDS = {"front": ["cheap melee", "melee", "tank", "support", "ranged"],
 #   from_boss: the first boss where the unit joins the decks (default 1)
 #   bite, bite_cooldown: a heavy attack on its own, slower timer (the Kondor)
 #   prefers: the unit it attacks first, for double damage
-#   essence: % chance to drop 1 essence when killed by the player's units
+#   loot: % chance to drop LOOT_CHIPS chips when killed by the player's units
 #   unlock: chip cost to unlock the card after a boss (see deck.py)
 # role: "support", "melee", "ranged" or "tank": sets the turn order and where the unit
 #       stands in its row (see formation)
@@ -75,42 +76,42 @@ BANDS = {"front": ["cheap melee", "melee", "tank", "support", "ranged"],
 # Unlock costs: a winning player can afford about one after boss 1.
 PIETR_UNITS = [
     {"name": "Gnome", "role": "melee", "key": "gnome", "cost": 25, "attack": 3, "hp": 14, "cooldown": 1,
-     "rows": ["front"], "essence": 5},
+     "rows": ["front"], "loot": 5},
     {"name": "Elven Archer", "role": "ranged", "key": "archer", "cost": 70, "attack": 9, "hp": 18, "cooldown": 2,
-     "rows": ["back"], "prefers": "Bulbous Kondor", "essence": 10, "from_boss": 2},
+     "rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10, "from_boss": 2},
     {"name": "Phoenix", "role": "melee", "key": "phoenix", "cost": 100, "attack": 22, "hp": 35, "cooldown": 3,
-     "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "essence": 15, "from_boss": 3},
-    {"name": "Turtle", "role": "tank", "key": "turtle", "cost": 50, "attack": 1, "hp": 45, "cooldown": 1,
-     "rows": ["front"], "ability": "shell", "from_boss": 4, "essence": 10},
+     "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15, "from_boss": 3},
+    {"name": "Turtle", "role": "tank", "key": "turtle", "cost": 50, "attack": 3, "hp": 40, "cooldown": 1,
+     "rows": ["front"], "ability": "shell", "from_boss": 4, "loot": 10},
     # Unlockable cards: plain stats for now (tricks later). Tuned with python sim.py cards:
     # each is about as good as 2 more of the starting card of the same price (boss 2-3).
     {"name": "Mini Battle Frog", "role": "melee", "key": "frog", "cost": 30, "attack": 4, "hp": 12, "cooldown": 1,
-     "rows": ["front"], "unlock": 350, "essence": 5},
+     "rows": ["front"], "unlock": 350, "loot": 5},
     {"name": "Piranha Plant", "role": "melee", "key": "piranha", "cost": 60, "attack": 8, "hp": 30, "cooldown": 2,
-     "rows": ["front"], "unlock": 500, "essence": 10},  # in the back row it was too weak (sim)
+     "rows": ["front"], "unlock": 500, "loot": 10},  # in the back row it was too weak (sim)
     {"name": "Giant Mechanical Bear", "role": "tank", "key": "bear", "cost": 130, "attack": 17, "hp": 70,
-     "cooldown": 2, "rows": ["front"], "unlock": 650, "essence": 15},
+     "cooldown": 2, "rows": ["front"], "unlock": 650, "loot": 15},
 ]
 GNOME, ARCHER, PHOENIX, TURTLE, FROG, PIRANHA, BEAR = PIETR_UNITS
 
-# The Goblin King's troops (essence: % chance to drop 1 essence when your units kill it)
+# The Goblin King's troops
 GOBLIN_UNITS = [
     {"name": "Inebriated Goblin", "role": "melee", "key": "goblin", "cost": 20, "attack": 4, "hp": 8, "cooldown": 1,
-     "rows": ["front"], "ability": "drunk", "essence": 5},
+     "rows": ["front"], "ability": "drunk", "loot": 5},
     {"name": "Mr Skelly", "role": "ranged", "key": "skelly", "cost": 60, "attack": 3, "hp": 14, "cooldown": 3,
-     "rows": ["back"], "ability": "wheel", "essence": 10, "from_boss": 2},
+     "rows": ["back"], "ability": "wheel", "loot": 10, "from_boss": 2},
     {"name": "Bulbous Kondor", "role": "tank", "key": "kondor", "cost": 100, "attack": 0, "hp": 50, "cooldown": 2,
-     "rows": ["front"], "ability": "support", "bite": 18, "bite_cooldown": 4, "essence": 15, "from_boss": 3},
+     "rows": ["front"], "ability": "support", "bite": 18, "bite_cooldown": 4, "loot": 15, "from_boss": 3},
     {"name": "Harpy", "role": "support", "key": "harpy", "cost": 40, "attack": 3, "hp": 10, "cooldown": 2,
-     "rows": ["back"], "ability": "insult", "essence": 10, "from_boss": 4},
+     "rows": ["back"], "ability": "insult", "loot": 10, "from_boss": 4},
     # Unlockable cards: plain stats for now. Tuned with python sim.py cards. Cheap cards
     # that are too weak make your draws worse (3/9 Bees did), so they hit a bit harder.
     {"name": "Swarm of Bees", "role": "melee", "key": "bees", "cost": 25, "attack": 4, "hp": 9, "cooldown": 1,
-     "rows": ["front"], "unlock": 350, "essence": 5},
+     "rows": ["front"], "unlock": 350, "loot": 5},
     {"name": "Helicopter", "role": "ranged", "key": "helicopter", "cost": 70, "attack": 10, "hp": 20, "cooldown": 2,
-     "rows": ["back"], "unlock": 500, "essence": 10},
+     "rows": ["back"], "unlock": 500, "loot": 10},
     {"name": "Headless Horseman", "role": "melee", "key": "horseman", "cost": 130, "attack": 18, "hp": 56,
-     "cooldown": 2, "rows": ["front"], "unlock": 650, "essence": 15},
+     "cooldown": 2, "rows": ["front"], "unlock": 650, "loot": 15},
 ]
 GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN = GOBLIN_UNITS
 
@@ -140,7 +141,7 @@ class Unit:
         self.ability = unit_type.get("ability")  # .get gives None if the key is missing
         self.prefers = unit_type.get("prefers")
         self.rebirth = unit_type.get("rebirth", REBIRTH_CHANCE)  # shop upgrades can raise it
-        self.essence = unit_type.get("essence", 0)  # % chance to drop essence
+        self.loot = unit_type.get("loot", 0)  # % chance to drop chips when killed
         self.charge = self.cooldown  # newly recruited units are ready immediately
         self.bite = unit_type.get("bite", 0)
         self.bite_cooldown = unit_type.get("bite_cooldown", 0)
@@ -225,50 +226,50 @@ def end_of_fight(*armies):
 
 def fight_round(army, enemy_army, hp, boss_hp, log, you_first=True):
     """A whole fight in alternating turns (used by the sim; the GUI plays the turns
-    one by one). Stops as soon as a hero drops. Returns (your hp, boss hp, essence)."""
-    essence = 0
+    one by one). Stops as soon as a hero drops. Returns (your hp, boss hp, loot)."""
+    loot = 0
     for unit in turn_order(army, enemy_army, you_first):
         if hp <= 0 or boss_hp <= 0:
             break
         if unit in army:
             boss_hp, dropped = unit_turn(unit, army, enemy_army, boss_hp, "the Goblin King", log)
-            essence += dropped
+            loot += dropped
         elif unit in enemy_army:
             hp, _ = unit_turn(unit, enemy_army, army, hp, "you", log)
         # else: it died (or got thrown) before its turn
     end_of_fight(army, enemy_army)
-    return hp, boss_hp, essence
+    return hp, boss_hp, loot
 
 
 def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log):
     """One unit's turn: charge up, and attack if charged.
-    Returns (hero hp, essence dropped by defenders that died)."""
-    essence = 0
+    Returns (hero hp, loot dropped by defenders that died)."""
+    loot = 0
     unit.acted = True
     if unit.bite:
-        hero_hp, essence = kondor_bite(unit, defenders, hero_hp, hero_name, log)
+        hero_hp, loot = kondor_bite(unit, defenders, hero_hp, hero_name, log)
     unit.charge += 1
     if unit.charge < unit.cooldown:
-        return hero_hp, essence
+        return hero_hp, loot
     unit.charge = 0
 
     if unit.ability == "support":
         hero_hp = kondor_throw(unit, attackers, hero_hp, hero_name, log)
     elif unit.ability == "wheel":
-        essence += wheel_attack(unit, attackers, defenders, log)
+        loot += wheel_attack(unit, attackers, defenders, log)
     elif unit.ability == "insult":
         # Insults every Gnome and Archer and pecks one (weakened: double damage at once).
         # Nobody to insult: it just pecks the nearest troop.
         target = insult(unit, defenders, log) or pick_target(unit, defenders)
         if target is not None:
-            essence += hit(unit, target, unit.attack, defenders, log)
+            loot += hit(unit, target, unit.attack, defenders, log)
     else:
         target = pick_target(unit, defenders)
         if target is not None:
-            essence += hit(unit, target, unit.attack, defenders, log)
+            loot += hit(unit, target, unit.attack, defenders, log)
         elif unit.row == "front":  # back-row units never hit the hero
             hero_hp = hit_hero(unit, attackers, hero_hp, hero_name, log)
-    return hero_hp, essence
+    return hero_hp, loot
 
 
 def pick_target(unit, defenders):
@@ -326,7 +327,7 @@ def kondor_throw(kondor, army, hero_hp, hero_name, log):
 
 def kondor_bite(kondor, defenders, hero_hp, hero_name, log):
     """Every few rounds the Kondor bites the juiciest target: your priciest unit
-    in any row, or you if you have no units. Returns (hero hp, essence dropped)."""
+    in any row, or you if you have no units. Returns (hero hp, loot dropped)."""
     kondor.bite_charge += 1
     if kondor.bite_charge < kondor.bite_cooldown:
         return hero_hp, 0
@@ -363,14 +364,14 @@ def wheel_attack(skelly, army, defenders, log):
         log.append(f"{skelly.name} rolls the wheel down the Kondor's back!")
     elif targets:
         log.append(f"{skelly.name} launches the wheel!")
-    essence = 0
+    loot = 0
     for target in targets:
-        essence += hit(skelly, target, damage, defenders, log)
-    return essence
+        loot += hit(skelly, target, damage, defenders, log)
+    return loot
 
 
 def hit(unit, target, damage, defenders, log):
-    """One unit hits another. Returns 1 if the target died and dropped essence, else 0."""
+    """One unit hits another. Returns the chips the target dropped (if it died), else 0."""
     if is_drunk_miss(unit, log):
         return 0
     if unit.ability == "wheel" and target.shell:
@@ -399,18 +400,18 @@ def hit(unit, target, damage, defenders, log):
         log.append(f"{target.name} stays in the ashes. (rolled {roll})")
     log.append(f"{target.name} has fallen!")
     defenders.remove(target)
-    return drop_essence(target, log)
+    return drop_loot(target, log)
 
 
-def drop_essence(unit, log):
+def drop_loot(unit, log):
     """Only called when your units kill an enemy, so folds and retaliation never drop any."""
-    if not unit.essence:
+    if not unit.loot:
         return 0
     roll = random.randint(1, 100)
-    if roll > unit.essence:
+    if roll > unit.loot:
         return 0
-    log.append(f"The {unit.name} drops 1 essence! (rolled {roll}, needed {unit.essence} or less)")
-    return 1
+    log.append(f"The {unit.name} drops {LOOT_CHIPS} chips! (rolled {roll}, needed {unit.loot} or less)")
+    return LOOT_CHIPS
 
 
 def fold_penalty(army, log):

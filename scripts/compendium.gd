@@ -39,7 +39,7 @@ static func describe(unit_name: String) -> String:
 		"Gnome": "Cheap and cheerful front-liner. Short, but there are lots of them.",
 		"Elven Archer": "Stays safe in the back row and fires heavy single arrows. Double damage against the Bulbous Kondor.",
 		"Phoenix": "Stands front or back. When it falls it has a %d%% chance to rise again with half its HP. Double damage against Mr Skelly." % Units.REBIRTH_CHANCE,
-		"Turtle": "A monocled gentleman tank with a thick shell: it shrugs off the first wheel hit (then the shell cracks). Hits for only 1, but has a huge HP pool.",
+		"Turtle": "A monocled gentleman tank with a thick shell: it shrugs off the first wheel hit (then the shell cracks). Hits softly, but has a big HP pool.",
 		"Mini Battle Frog": "A tiny frog in a tiny helmet, ready for war. Cheap front-liner.",
 		"Piranha Plant": "Snaps at anything that comes near its flower pot. Sturdy for a plant.",
 		"Giant Mechanical Bear": "Clanking, steaming, enormous. A heavy front-line tank that hits hard.",

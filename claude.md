@@ -20,11 +20,11 @@ Exact numbers live in the code (see Files). This section is about mechanics.
 - **Enemy betting AI.** Bets by hand strength (discounts a scary table), calls by pot odds, bluffs sometimes. A hurt boss folds less when it has most of the chips and more when it's short (`poker.STUBBORN`).
 - **Scoring.** After the betting you click 1-5 cards (yours + table). Balatro-style: only scoring cards count, (base + card values) x mult. High card is halved so it buys nothing. Folding = no score; the other side gets a small consolation. A guaranteed bit of points every poker game. Your best cards pulse gold.
 - **Troop deck.** After the betting you pick up to 3 cards (`deck.PICKS`) of *different* units from your draw pile and buy them with points. Picked cards go to the discard pile (troops stay on the field); the rest stay in the deck, so the deck limits what you can buy. Empty draw pile = discard pile reshuffled. Each boss starts with a fresh deck: starting cards + cards of units that turn up at this boss + your unlocks. The boss does the same with its own deck.
-- **Unlocking cards.** After each boss (after the essence shop) you can unlock new cards with **chips** (350 / 500 / 650: a winning player can afford about one after boss 1). Each unlock adds copies to your deck for the rest of the run. The boss gets the unlockable cards for free as levels go up (cheapest first). Unlockable cards have plain stats for now.
+- **Unlocking cards.** After each boss (after the hero shop) you can unlock new cards with **chips** (350 / 500 / 650: a winning player can afford about one after boss 1). Each unlock adds copies to your deck for the rest of the run. The boss gets the unlockable cards for free as levels go up (cheapest first). Unlockable cards have plain stats for now.
 - **Fight.** Every unit has a role: support, melee, ranged or tank. Turn order (`units.turn_order`): on each side, units placed since the last fight first, then by role (support → melee → ranged → tank); sides alternate, and who strikes first alternates every fight. The game shows each unit's number in the coming order. Front units hit the front row, then the back row, then the hero; back units hit the back row first and never the hero. A unit's favourite target is hit first (any row) for x2; otherwise it hits the front of the formation, preferring units that already acted this fight. **Formation** (`units.formation`, drawn by `battle_field.gd`): each row has bands from the middle outward (cheap melee, melee, tanks...).
 - **Win / lose.** Beat a boss: its HP hits 0 or it runs out of chips. Lose: your HP hits 0 or you run out of chips (this wins over killing the boss in the same fight).
-- **Between bosses.** Essence shop (hero upgrades) → card unlock shop (chips) → world map. From boss 2 a Dwarf Shop (unit upgrades for your hero's troops) comes before each boss.
-- **Essence.** Rare shop currency. Bosses drop some; units your units kill may drop 1. Fold penalties and hero retaliation never drop any.
+- **Between bosses.** Hero shop (hero upgrades) → card unlock shop → world map. From boss 2 a Dwarf Shop (unit upgrades for your hero's troops) comes before each boss. All shops cost chips.
+- **Chips are the only shop currency** (essence was merged into chips): every upgrade or unlock shrinks your betting stack, and you must keep at least 1 chip. Bosses drop chips (`shop.BOSS_LOOT`); enemy units your units kill may drop a few (`units.LOOT_CHIPS`, chance per unit: `loot`). Fold penalties and hero retaliation never drop any.
 - **Artefacts.** Free cards in a row under the field. Forward March! (one-use, 1 per boss: back-row troop to the front). Lens of Truth (start of every run: reusable, shows the coming table cards, recharges).
 - **"Look for Trouble" gamble pile:** only a placeholder in the layout. Planned comeback deck.
 
@@ -36,7 +36,7 @@ Exact numbers live in the code (see Files). This section is about mechanics.
 - `prototype/rules.py`: cards, hand scoring, showdown ranking, player HP, starting pool.
 - `prototype/units.py`: unit stats, fighting, the heroes (`HEROES`) and the AI's buying.
 - `prototype/deck.py`: troop decks: starting decks, drawing, unlocking cards.
-- `prototype/shop.py`: essence shop and Dwarf Shop items, boss HP/chips scaling, `upgraded()`.
+- `prototype/shop.py`: hero shop and Dwarf Shop items, boss HP/chips scaling, `upgraded()`.
 - `prototype/poker.py`: one Hold'em game: blinds, bet sizes, pot, enemy betting AI.
 - `prototype/artefacts.py`: artefact cards.
 - `prototype/sim.py`: balance sim (no betting/chips/folds, best hands, both heroes, troop decks).
@@ -69,5 +69,5 @@ Exact numbers live in the code (see Files). This section is about mechanics.
 
 ## Current status (Dec 2026)
 - Playable in Godot with hero choice, troop decks and card unlocks (branch `feature/deckbuilding`).
-- Balance (Dec 2026, sim, no betting, no unlocks/upgrades): both heroes win boss 1 100% in ~10-11 poker games; boss 2 ~90-95% (Pietr fights are long, ~23 games); boss 3 Pietr 97% / King 82%; **boss 4 Pietr ~66% vs King ~99%: the Goblin army is too strong with big pools (not the Harpy). To fix.**
+- Balance (Dec 2026, sim, no betting, no unlocks/upgrades): both heroes win boss 1 100% in ~10-11 poker games; boss 2 ~90-95% (Pietr fights are long, ~23 games); boss 3 Pietr 97% / King 82%; boss 4 Pietr 83% / King 91% (after Turtle 1/45 -> 3/40); **boss 5 Pietr ~69% vs King ~96%: to fix.**
 - Next ideas: tricks for the unlockable cards, the gamble pile, more artefacts.

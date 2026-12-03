@@ -20,6 +20,7 @@ const THROW_MULTIPLIER := 3   # a thrown Goblin hits your hero for 3x its attack
 const WHEEL_COMBO := 3        # the wheel rolled down a Kondor's back hits 3x harder
 const WEAKENED_MULTIPLIER := 2  # an insulted (weakened) unit takes double damage...
 const WEAKENED_FIGHTS := 2      # ...for the rest of this fight and the next 2
+const LOOT_CHIPS := 25        # chips a unit drops when your units kill it (chance: "loot")
 const INSULT_TARGETS := ["Gnome", "Elven Archer"]  # who the Harpy's insults hurt
 
 # Turn order in every fight: units bought since the last fight first, then by role.
@@ -36,42 +37,42 @@ const BANDS := {"front": ["cheap melee", "melee", "tank", "support", "ranged"],
 # from_boss: the first boss where the unit joins the decks (default 1). Boss 1 is Gnomes
 #   vs Goblins, then Archers/Skellies, Phoenixes/Kondors, Turtles/Harpies.
 # role: "support", "melee", "ranged" or "tank": turn order and place in the row (formation)
-# essence: % chance to drop 1 essence when killed by the player's units
+# loot: % chance to drop LOOT_CHIPS chips when killed by the player's units
 # unlock: chip cost to unlock the card after a boss (see troop_deck.gd). A winning player
 #   can afford about one after boss 1.
 # abilities: see units.py ("shell": the first wheel hit does nothing but cracks the shell,
 # "insult": weakens every Gnome and Archer, then hits one, else hits the nearest troop)
 const GNOME := {"name": "Gnome", "role": "melee", "key": "gnome", "cost": 25, "attack": 3, "hp": 14, "cooldown": 1,
-	"rows": ["front"], "essence": 5}
+	"rows": ["front"], "loot": 5}
 const ARCHER := {"name": "Elven Archer", "role": "ranged", "key": "archer", "cost": 70, "attack": 9, "hp": 18, "cooldown": 2,
-	"rows": ["back"], "prefers": "Bulbous Kondor", "essence": 10, "from_boss": 2}
+	"rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10, "from_boss": 2}
 const PHOENIX := {"name": "Phoenix", "role": "melee", "key": "phoenix", "cost": 100, "attack": 22, "hp": 35, "cooldown": 3,
-	"rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "essence": 15, "from_boss": 3}
-const TURTLE := {"name": "Turtle", "role": "tank", "key": "turtle", "cost": 50, "attack": 1, "hp": 45, "cooldown": 1,
-	"rows": ["front"], "ability": "shell", "from_boss": 4, "essence": 10}
+	"rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15, "from_boss": 3}
+const TURTLE := {"name": "Turtle", "role": "tank", "key": "turtle", "cost": 50, "attack": 3, "hp": 40, "cooldown": 1,
+	"rows": ["front"], "ability": "shell", "from_boss": 4, "loot": 10}
 # Unlockable cards: plain stats for now (tricks later). Tuned with python sim.py cards
 const FROG := {"name": "Mini Battle Frog", "role": "melee", "key": "frog", "cost": 30, "attack": 4, "hp": 12, "cooldown": 1,
-	"rows": ["front"], "unlock": 350, "essence": 5}
+	"rows": ["front"], "unlock": 350, "loot": 5}
 const PIRANHA := {"name": "Piranha Plant", "role": "melee", "key": "piranha", "cost": 60, "attack": 8, "hp": 30, "cooldown": 2,
-	"rows": ["front"], "unlock": 500, "essence": 10}  # in the back row it was too weak (sim)
+	"rows": ["front"], "unlock": 500, "loot": 10}  # in the back row it was too weak (sim)
 const BEAR := {"name": "Giant Mechanical Bear", "role": "tank", "key": "bear", "cost": 130, "attack": 17, "hp": 70,
-	"cooldown": 2, "rows": ["front"], "unlock": 650, "essence": 15}
+	"cooldown": 2, "rows": ["front"], "unlock": 650, "loot": 15}
 const PIETR_UNITS := [GNOME, ARCHER, PHOENIX, TURTLE, FROG, PIRANHA, BEAR]
 
 const GOBLIN := {"name": "Inebriated Goblin", "role": "melee", "key": "goblin", "cost": 20, "attack": 4, "hp": 8, "cooldown": 1,
-	"rows": ["front"], "ability": "drunk", "essence": 5}
+	"rows": ["front"], "ability": "drunk", "loot": 5}
 const SKELLY := {"name": "Mr Skelly", "role": "ranged", "key": "skelly", "cost": 60, "attack": 3, "hp": 14, "cooldown": 3,
-	"rows": ["back"], "ability": "wheel", "essence": 10, "from_boss": 2}
+	"rows": ["back"], "ability": "wheel", "loot": 10, "from_boss": 2}
 const KONDOR := {"name": "Bulbous Kondor", "role": "tank", "key": "kondor", "cost": 100, "attack": 0, "hp": 50, "cooldown": 2,
-	"rows": ["front"], "ability": "support", "bite": 18, "bite_cooldown": 4, "essence": 15, "from_boss": 3}
+	"rows": ["front"], "ability": "support", "bite": 18, "bite_cooldown": 4, "loot": 15, "from_boss": 3}
 const HARPY := {"name": "Harpy", "role": "support", "key": "harpy", "cost": 40, "attack": 3, "hp": 10, "cooldown": 2,
-	"rows": ["back"], "ability": "insult", "essence": 10, "from_boss": 4}
+	"rows": ["back"], "ability": "insult", "loot": 10, "from_boss": 4}
 const BEES := {"name": "Swarm of Bees", "role": "melee", "key": "bees", "cost": 25, "attack": 4, "hp": 9, "cooldown": 1,
-	"rows": ["front"], "unlock": 350, "essence": 5}
+	"rows": ["front"], "unlock": 350, "loot": 5}
 const HELICOPTER := {"name": "Helicopter", "role": "ranged", "key": "helicopter", "cost": 70, "attack": 10, "hp": 20,
-	"cooldown": 2, "rows": ["back"], "unlock": 500, "essence": 10}
+	"cooldown": 2, "rows": ["back"], "unlock": 500, "loot": 10}
 const HORSEMAN := {"name": "Headless Horseman", "role": "melee", "key": "horseman", "cost": 130, "attack": 18, "hp": 56,
-	"cooldown": 2, "rows": ["front"], "unlock": 650, "essence": 15}
+	"cooldown": 2, "rows": ["front"], "unlock": 650, "loot": 15}
 const GOBLIN_UNITS := [GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN]
 
 # Each boss fight opens with a pool of points (Rules.starting_pool). An AI hero buys its
@@ -184,22 +185,22 @@ static func end_of_fight(army: Array, enemy_army: Array) -> void:
 static func unit_turn(unit: Unit, attackers: Array, defenders: Array, hero_hp: int,
 		hero_name: String, log: Array) -> Array:
 	# One unit's turn: charge up, and attack if charged.
-	# Returns [hero hp, essence dropped by defenders that died].
-	var essence := 0
+	# Returns [hero hp, loot dropped by defenders that died].
+	var loot := 0
 	unit.acted = true
 	if unit.bite:
 		var bitten := kondor_bite(unit, defenders, hero_hp, hero_name, log)
 		hero_hp = bitten[0]
-		essence = bitten[1]
+		loot = bitten[1]
 	unit.charge += 1
 	if unit.charge < unit.cooldown:
-		return [hero_hp, essence]
+		return [hero_hp, loot]
 	unit.charge = 0
 
 	if unit.ability == "support":
 		hero_hp = kondor_throw(unit, attackers, hero_hp, hero_name, log)
 	elif unit.ability == "wheel":
-		essence += wheel_attack(unit, attackers, defenders, log)
+		loot += wheel_attack(unit, attackers, defenders, log)
 	elif unit.ability == "insult":
 		# Insults every Gnome and Archer and pecks one (weakened: double damage at once).
 		# Nobody to insult: it just pecks the nearest troop.
@@ -207,14 +208,14 @@ static func unit_turn(unit: Unit, attackers: Array, defenders: Array, hero_hp: i
 		if pecked == null:
 			pecked = pick_target(unit, defenders)
 		if pecked != null:
-			essence += hit(unit, pecked, unit.attack, defenders, log)
+			loot += hit(unit, pecked, unit.attack, defenders, log)
 	else:
 		var target = pick_target(unit, defenders)
 		if target != null:
-			essence += hit(unit, target, unit.attack, defenders, log)
+			loot += hit(unit, target, unit.attack, defenders, log)
 		elif unit.row == "front":  # back-row units never hit the hero
 			hero_hp = hit_hero(unit, attackers, hero_hp, hero_name, log)
-	return [hero_hp, essence]
+	return [hero_hp, loot]
 
 
 static func pick_target(unit: Unit, defenders: Array):
@@ -278,7 +279,7 @@ static func kondor_throw(kondor: Unit, army: Array, hero_hp: int, hero_name: Str
 static func kondor_bite(kondor: Unit, defenders: Array, hero_hp: int, hero_name: String,
 		log: Array) -> Array:
 	# Every few rounds the Kondor bites your priciest unit (any row), or you if you
-	# have no units. Returns [hero hp, essence dropped].
+	# have no units. Returns [hero hp, loot dropped].
 	kondor.bite_charge += 1
 	if kondor.bite_charge < kondor.bite_cooldown:
 		return [hero_hp, 0]
@@ -320,14 +321,14 @@ static func wheel_attack(skelly: Unit, army: Array, defenders: Array, log: Array
 		log.append("%s rolls the wheel down the Kondor's back!" % skelly.name)
 	elif not targets.is_empty():
 		log.append("%s launches the wheel!" % skelly.name)
-	var essence := 0
+	var loot := 0
 	for target in targets:
-		essence += hit(skelly, target, damage, defenders, log)
-	return essence
+		loot += hit(skelly, target, damage, defenders, log)
+	return loot
 
 
 static func hit(unit: Unit, target: Unit, damage: int, defenders: Array, log: Array) -> int:
-	# One unit hits another. Returns 1 if the target died and dropped essence, else 0.
+	# One unit hits another. Returns the chips the target dropped (if it died), else 0.
 	if is_drunk_miss(unit, log):
 		return 0
 	if unit.ability == "wheel" and target.shell:
@@ -356,18 +357,18 @@ static func hit(unit: Unit, target: Unit, damage: int, defenders: Array, log: Ar
 		log.append("%s stays in the ashes. (rolled %d)" % [target.name, roll])
 	log.append("%s has fallen!" % target.name)
 	defenders.erase(target)
-	return drop_essence(target, log)
+	return drop_loot(target, log)
 
 
-static func drop_essence(unit: Unit, log: Array) -> int:
+static func drop_loot(unit: Unit, log: Array) -> int:
 	# Only called when your units kill an enemy, so folds and retaliation never drop any.
-	if not unit.essence:
+	if not unit.loot:
 		return 0
 	var roll := randi_range(1, 100)
-	if roll > unit.essence:
+	if roll > unit.loot:
 		return 0
-	log.append("The %s drops 1 essence! (rolled %d, needed %d or less)" % [unit.name, roll, unit.essence])
-	return 1
+	log.append("The %s drops %d chips! (rolled %d, needed %d or less)" % [unit.name, LOOT_CHIPS, roll, unit.loot])
+	return LOOT_CHIPS
 
 
 static func fold_penalty(army: Array, log: Array) -> void:
