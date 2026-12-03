@@ -25,33 +25,59 @@ const INSULT_TARGETS := ["Gnome", "Elven Archer"]  # who the Harpy's insults hur
 # rows: where the unit may stand. The first one is the default.
 # key: the name used by shop upgrades (e.g. "archer_attack")
 # from_boss: the first boss where the unit can be bought (default 1)
+# essence: % chance to drop 1 essence when killed by the player's units
+# unlock: chip cost to unlock the card after a boss (see troop_deck.gd)
 # abilities: see units.py ("shell": the first wheel hit does nothing but cracks the shell,
 # "insult": doesn't attack, weakens a Gnome or Archer instead)
-const PLAYER_UNITS := [
-	{"name": "Gnome", "key": "gnome", "cost": 25, "attack": 3, "hp": 12, "cooldown": 1,
-		"rows": ["front"], "prefers": "Inebriated Goblin"},
-	{"name": "Elven Archer", "key": "archer", "cost": 70, "attack": 9, "hp": 18, "cooldown": 2,
-		"rows": ["back"], "prefers": "Bulbous Kondor"},
-	{"name": "Phoenix", "key": "phoenix", "cost": 100, "attack": 22, "hp": 35, "cooldown": 3,
-		"rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly"},
-	{"name": "Turtle", "key": "turtle", "cost": 50, "attack": 1, "hp": 45, "cooldown": 1,
-		"rows": ["front"], "ability": "shell", "from_boss": 2},
-]
+const GNOME := {"name": "Gnome", "key": "gnome", "cost": 25, "attack": 3, "hp": 12, "cooldown": 1,
+	"rows": ["front"], "prefers": "Inebriated Goblin", "essence": 5}
+const ARCHER := {"name": "Elven Archer", "key": "archer", "cost": 70, "attack": 9, "hp": 18, "cooldown": 2,
+	"rows": ["back"], "prefers": "Bulbous Kondor", "essence": 10}
+const PHOENIX := {"name": "Phoenix", "key": "phoenix", "cost": 100, "attack": 22, "hp": 35, "cooldown": 3,
+	"rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "essence": 15}
+const TURTLE := {"name": "Turtle", "key": "turtle", "cost": 50, "attack": 1, "hp": 45, "cooldown": 1,
+	"rows": ["front"], "ability": "shell", "from_boss": 2, "essence": 10}
+# Unlockable cards: plain stats for now (tricks later). Tuned with python sim.py cards
+const FROG := {"name": "Mini Battle Frog", "key": "frog", "cost": 30, "attack": 4, "hp": 12, "cooldown": 1,
+	"rows": ["front"], "unlock": 50, "essence": 5}
+const PIRANHA := {"name": "Piranha Plant", "key": "piranha", "cost": 60, "attack": 8, "hp": 22, "cooldown": 2,
+	"rows": ["back"], "unlock": 100, "essence": 10}
+const BEAR := {"name": "Giant Mechanical Bear", "key": "bear", "cost": 130, "attack": 17, "hp": 70,
+	"cooldown": 2, "rows": ["front"], "unlock": 150, "essence": 15}
+const PIETR_UNITS := [GNOME, ARCHER, PHOENIX, TURTLE, FROG, PIRANHA, BEAR]
 
-const GOBLIN := {"name": "Inebriated Goblin", "cost": 20, "attack": 3, "hp": 6, "cooldown": 1,
+const GOBLIN := {"name": "Inebriated Goblin", "key": "goblin", "cost": 20, "attack": 3, "hp": 6, "cooldown": 1,
 	"rows": ["front"], "ability": "drunk", "essence": 5}
-const SKELLY := {"name": "Mr Skelly", "cost": 60, "attack": 3, "hp": 14, "cooldown": 3,
+const SKELLY := {"name": "Mr Skelly", "key": "skelly", "cost": 60, "attack": 3, "hp": 14, "cooldown": 3,
 	"rows": ["back"], "ability": "wheel", "essence": 10}
-const KONDOR := {"name": "Bulbous Kondor", "cost": 100, "attack": 0, "hp": 50, "cooldown": 2,
+const KONDOR := {"name": "Bulbous Kondor", "key": "kondor", "cost": 100, "attack": 0, "hp": 50, "cooldown": 2,
 	"rows": ["front"], "ability": "support", "bite": 18, "bite_cooldown": 4, "essence": 15}
-const HARPY := {"name": "Harpy", "cost": 40, "attack": 0, "hp": 10, "cooldown": 2,
+const HARPY := {"name": "Harpy", "key": "harpy", "cost": 40, "attack": 0, "hp": 10, "cooldown": 2,
 	"rows": ["back"], "ability": "insult", "essence": 10, "from_boss": 2}
-const ENEMY_UNITS := [GOBLIN, SKELLY, KONDOR, HARPY]
+const BEES := {"name": "Swarm of Bees", "key": "bees", "cost": 25, "attack": 4, "hp": 9, "cooldown": 1,
+	"rows": ["front"], "unlock": 50, "essence": 5}
+const HELICOPTER := {"name": "Helicopter", "key": "helicopter", "cost": 70, "attack": 10, "hp": 20,
+	"cooldown": 2, "rows": ["back"], "unlock": 100, "essence": 10}
+const HORSEMAN := {"name": "Headless Horseman", "key": "horseman", "cost": 130, "attack": 18, "hp": 56,
+	"cooldown": 2, "rows": ["front"], "unlock": 150, "essence": 15}
+const GOBLIN_UNITS := [GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN]
 
-# The boss starts each fight with the same strength you can buy at deployment
-# (3 Gnomes, 2 Archers, 1 Phoenix), mirrored: 3 Goblins, 2 Skellies and a Kondor.
-# Whatever's left of its starting points it spends as usual.
+# Each boss fight opens with the same strength for both sides: the starting pool buys
+# 3 Gnomes, 2 Archers and a Phoenix, or, mirrored, 3 Goblins, 2 Skellies and a Kondor.
+# An AI hero buys exactly that; you choose.
 const OPENING_ARMY := [GOBLIN, GOBLIN, GOBLIN, SKELLY, SKELLY, KONDOR]
+const PIETR_OPENING := [GNOME, GNOME, GNOME, ARCHER, ARCHER, PHOENIX]
+
+# You pick a hero at the start of a run; the other one is the boss.
+# name: how the logs call the hero. point_bonus: % extra points from your scored hands
+# when you play this hero. PLACEHOLDER: the Goblin army is much weaker than Pietr's
+# (it was built as a boss army). Sim: +150% -> ~75% wins vs Pietr's ~98%.
+const HEROES := {
+	"pietr": {"name": "Pietr", "units": PIETR_UNITS, "opening": PIETR_OPENING, "point_bonus": 0},
+	"goblin_king": {"name": "the Goblin King", "units": GOBLIN_UNITS, "opening": OPENING_ARMY,
+		"point_bonus": 150},
+}
+const OTHER_HERO := {"pietr": "goblin_king", "goblin_king": "pietr"}
 
 # What each row means for a unit that can choose (shown in the placement popup)
 const ROW_HELP := {
@@ -296,44 +322,82 @@ static func fold_penalty(army: Array, log: Array) -> void:
 			army.erase(unit)
 
 
-# ---------- Enemy shopping ----------
+# ---------- Heroes ----------
 
-static func enemy_deploy(points: int, enemy_army: Array, player_army: Array, log: Array,
-		boss_level := 1) -> int:
-	# The boss's opening army (OPENING_ARMY), then normal shopping with the rest.
-	for unit_type in OPENING_ARMY:
+static func title(hero_name: String) -> String:
+	# For the start of a sentence: "the Goblin King" -> "The Goblin King".
+	return hero_name.left(1).to_upper() + hero_name.substr(1)
+
+
+static func count_named(army: Array, unit_name: String) -> int:
+	return army.filter(func(unit): return unit.name == unit_name).size()
+
+
+static func wish(hero_key: String, army: Array, opponent: Array, boss_level := 1) -> Dictionary:
+	# The troop an AI hero wants most.
+	if hero_key == "pietr":
+		return pietr_wish(army, opponent, boss_level)
+	return goblin_wish(army, opponent, boss_level)
+
+
+static func pietr_wish(army: Array, opponent: Array, boss_level := 1) -> Dictionary:
+	# Archers against a Kondor, a Phoenix against Skellies, a Turtle for every 3 other
+	# troops (boss 2+), Gnomes otherwise.
+	if count_named(opponent, "Bulbous Kondor") > 0 and count_named(army, "Elven Archer") < 2:
+		return ARCHER
+	if count_named(opponent, "Mr Skelly") >= 2 and count_named(army, "Phoenix") == 0:
+		return PHOENIX
+	var turtles := count_named(army, "Turtle")
+	if available(TURTLE, boss_level) and turtles < (army.size() - turtles + 2) / 3:
+		return TURTLE
+	return GNOME
+
+
+static func goblin_wish(army: Array, opponent: Array, boss_level := 1) -> Dictionary:
+	var insultable := opponent.filter(func(unit): return unit.name in INSULT_TARGETS).size()
+	# A Kondor once there's an army for it to help
+	if count_named(army, "Bulbous Kondor") == 0 and army.size() >= 3:
+		return KONDOR
+	# About one Skelly for every 3 of your units
+	if count_named(army, "Mr Skelly") < max(1, opponent.size() / 3):
+		return SKELLY
+	# From boss 2: a Harpy for every 3 Gnomes and Archers you have
+	if available(HARPY, boss_level) and count_named(army, "Harpy") < insultable / 3:
+		return HARPY
+	return GOBLIN
+
+
+# ---------- AI shopping ----------
+
+static func ai_deploy(hero_key: String, points: int, army: Array, log: Array) -> int:
+	# An AI hero's opening army, before any cards are dealt. The rest is saved.
+	var hero: Dictionary = HEROES[hero_key]
+	for unit_type in hero["opening"]:
 		if points >= unit_type["cost"]:
-			points = buy_unit(unit_type, enemy_army, points, log, "The Goblin King")
-	return enemy_shopping(points, enemy_army, player_army, log, boss_level)
-
-
-static func enemy_shopping(points: int, enemy_army: Array, player_army: Array, log: Array,
-		boss_level := 1) -> int:
-	# Buy what the Goblin King wants most. Save up if it's nearly affordable.
-	while true:
-		var wish := enemy_wish(enemy_army, player_army, boss_level)
-		if points >= wish["cost"]:
-			points = buy_unit(wish, enemy_army, points, log, "The Goblin King")
-		elif points >= wish["cost"] / 2:
-			log.append("The Goblin King is saving up for a %s..." % wish["name"])
-			return points
-		elif points >= GOBLIN["cost"]:
-			points = buy_unit(GOBLIN, enemy_army, points, log, "The Goblin King")
-		else:
-			return points
+			points = buy_unit(unit_type, army, points, log, title(hero["name"]))
 	return points
 
 
-static func enemy_wish(enemy_army: Array, player_army: Array, boss_level := 1) -> Dictionary:
-	var names := enemy_army.map(func(unit): return unit.name)
-	var insultable := player_army.filter(func(unit): return unit.name in INSULT_TARGETS).size()
-	# A Kondor once there's an army for it to help
-	if not "Bulbous Kondor" in names and enemy_army.size() >= 3:
-		return KONDOR
-	# About one Skelly for every 3 of your units
-	if names.count("Mr Skelly") < max(1, player_army.size() / 3):
-		return SKELLY
-	# From boss 2: a Harpy for every 3 Gnomes and Archers you have
-	if available(HARPY, boss_level) and names.count("Harpy") < insultable / 3:
-		return HARPY
-	return GOBLIN
+static func ai_buy(hero_key: String, points: int, hand: Array, army: Array, opponent: Array,
+		log: Array, boss_level := 1) -> int:
+	# The AI buys from the cards it drew (each card once): the troop it wants most,
+	# otherwise the priciest it can afford. It saves up if a wanted card is nearly affordable.
+	var owner := title(HEROES[hero_key]["name"])
+	hand = hand.duplicate()
+	while not hand.is_empty():
+		var wanted := wish(hero_key, army, opponent, boss_level)
+		var affordable := hand.filter(func(card): return card["cost"] <= points)
+		if wanted in hand and not wanted in affordable and points >= wanted["cost"] / 2:
+			log.append("%s is saving up for a %s..." % [owner, wanted["name"]])
+			break
+		if affordable.is_empty():
+			break
+		var card: Dictionary = affordable[0]
+		for other in affordable:
+			if other["cost"] > card["cost"]:
+				card = other
+		if wanted in affordable:
+			card = wanted
+		points = buy_unit(card, army, points, log, owner)
+		hand.erase(card)
+	return points

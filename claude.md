@@ -1,54 +1,73 @@
 # Card game prototype
 
 ## What this is
-A poker-hand incremental card game with a silly, Munchkin-style tone. Small team: Kai (rules, economy, Python prototype), Dylan (Godot build, later), Paolo (art). First goal is a simple playable Python prototype, later ported to Godot.
+A poker-hand incremental card game with a silly, Munchkin-style tone. Small team: Kai (rules, economy, Python prototype), Dylan (Godot build), Paolo (art). Rules are prototyped in Python and then ported to Godot, which is the game we actually play and test.
+
+## Glossary
+- **Run**: one game from hero choice to game over.
+- **Hero**: Pietr or the Goblin King. You pick one at the start of a run; the other is the boss.
+- **Boss / boss level**: the AI hero, back stronger each level (more HP and chips).
+- **Poker game** (also "hand" in the UI): one Hold'em deal with 4 betting rounds, then scoring, buying and a fight.
+- **Fight**: the units' turns after each poker game. A unit's "round" inside a fight is one turn.
+- **Deployment**: before the first poker game of each boss, spend the starting pool.
+- **Troop deck**: each hero's personal deck of unit cards (not the poker deck).
 
 ## Core loop (current design)
-- Heads-up Texas Hold'em against the AI. Each poker game uses a fresh 52-card deck: 2 hole cards each (enemy's hidden), then flop (3), turn (1), river (1) on the table.
-- Deployment: each boss starts with a 355-point pool (`rules.STARTING_POOL`: 3 Gnomes + 2 Archers + 1 Phoenix) and the troop shop open before any cards are dealt. The boss gets the same pool and shops at the same time.
-- 4 betting rounds per poker game (pre-flop, flop, turn, river). Blinds 5/10. Bet buttons: min (10 pre-flop/flop, 20 turn/river), half pot, pot, all-in; max one bet + one raise per round. You start with 800 chips; boss 1 has 800, +200 per later boss.
-- Enemy betting AI: bets by hand strength (own cards + table, discounts a scary table), calls by pot odds, bluffs half-pot/pot 8% of the time. A hurt boss folds less when it has most of the chips (folds feed your troops) and more when it's short (`poker.STUBBORN`).
-- Chips and points are separate. Chips are only for betting; the pot goes to the best 7-card poker hand (or to whoever didn't fold).
-- After the betting, the player clicks 1-5 cards (own + table) to build a hand, then confirms to score points. Folding = no points that game; the other player gets a small consolation (10 points). Your best-scoring cards always have a pulsing gold border.
-- Points, Balatro-style: only the scoring cards count. (base + card values) x mult. Face cards 10, ace 11, numbers face value. High card = one card, value halved (1-5 pts), so it can't buy anything; a pair is the minimum for a Gnome.
-- Points are spent on troops. Unspent points carry over (no decay). +5 guaranteed points every poker game, even after a fold (`rules.POINTS_PER_HAND`). Gnome costs 25. Pool, per-hand points and Gnome cost were tuned together with `python sim.py tune`.
-- The enemy (the Goblin King) also scores its best hand each game and buys units with the points.
-- Fight: units take turns one at a time, alternating sides (your 1st, the King's 1st, your 2nd...). Who strikes first alternates every fight. Units placed since the last fight act first on each side. Two rows: front units hit the front row, then the back row, then the hero; back units hit the back row first and never the hero. A unit's favourite target is hit first (any row) for x2.
-- Beat a boss: enemy HP 0 or enemy out of chips. Then the essence shop (hero upgrades: +5% points, +10 max HP), then the next boss (more HP, more chips, a scarier colour). From boss 2 a Dwarf Shop (unit stat upgrades, essence) comes before each boss (on the Godot map). Lose: your HP 0 or you're out of chips (this wins over killing the boss in the same fight).
-- Essence: rare shop currency (upgrades cost 1-5). Bosses drop 3. Enemy units killed by your units may drop 1 (Goblin 5%, Skelly 10%, Kondor 15%); fold penalties and hero retaliation never drop any.
-- HP: you 50, boss 1 125 (+20% per boss). Sim: boss 1 in a median ~10 poker games (target 9-12). Numbers are placeholders.
-- Balance pass (Dec 2026, sim): Phoenix 140->100, Archer HP 12->18, Goblin 15->20, boss HP 100->125. An all-Phoenix army went from 0% to ~20-30% wins; mixed armies ~98% in the sim (it has no betting, so real games are harder).
+Exact numbers live in the code (see Files). This section is about mechanics.
+- **Heroes.** You start a run by choosing Pietr (Gnomes, Archers, Phoenix, Turtle) or the Goblin King (Goblins, Skelly, Kondor, Harpy). The other hero is the boss. The Goblin army is weaker (it was built as a boss army), so a player Goblin King gets a points bonus (`units.HEROES`, placeholder).
+- **Deployment.** Both sides get the same starting pool (`rules.STARTING_POOL`). You buy any troop in your deck. The AI buys its hero's opening army (3 cheap, 2 medium, 1 expensive).
+- **Poker.** Heads-up Texas Hold'em, fresh 52-card deck each game, blinds 5/10, 4 betting rounds, max one bet + one raise per round. Bet buttons: min, half pot, pot, all-in. Chips are only for betting (and unlocking cards). Pot goes to the best 7-card hand or whoever didn't fold.
+- **Enemy betting AI.** Bets by hand strength (discounts a scary table), calls by pot odds, bluffs sometimes. A hurt boss folds less when it has most of the chips and more when it's short (`poker.STUBBORN`).
+- **Scoring.** After the betting you click 1-5 cards (yours + table). Balatro-style: only scoring cards count, (base + card values) x mult. High card is halved so it buys nothing. Folding = no score; the other side gets a small consolation. A guaranteed bit of points every poker game. Your best cards pulse gold.
+- **Troop deck.** After the betting you draw 3 troop cards (`deck.HAND_SIZE`) and may buy each once with points. When the fight starts, all 3 go to the discard pile (troops stay on the field). Empty draw pile = discard pile reshuffled. Each boss starts with a fresh deck: starting cards + cards of units that turn up at this boss + your unlocks. The boss does the same with its own deck.
+- **Unlocking cards.** After each boss (after the essence shop) you can unlock new cards with **chips**: cheap, medium and expensive cards cost more chips. Each unlock adds copies to your deck for the rest of the run. The boss gets the unlockable cards for free as levels go up (cheapest first). Unlockable cards have plain stats for now.
+- **Fight.** Units take turns one at a time, alternating sides; who strikes first alternates every fight; units placed since the last fight act first. Front units hit the front row, then the back row, then the hero; back units hit the back row first and never the hero. A unit's favourite target is hit first (any row) for x2.
+- **Win / lose.** Beat a boss: its HP hits 0 or it runs out of chips. Lose: your HP hits 0 or you run out of chips (this wins over killing the boss in the same fight).
+- **Between bosses.** Essence shop (hero upgrades) → card unlock shop (chips) → world map. From boss 2 a Dwarf Shop (unit upgrades for your hero's troops) comes before each boss.
+- **Essence.** Rare shop currency. Bosses drop some; units your units kill may drop 1. Fold penalties and hero retaliation never drop any.
+- **Artefacts.** Free cards in a row under the field. Forward March! (one-use, 1 per boss: back-row troop to the front). Lens of Truth (start of every run: reusable, shows the coming table cards, recharges).
+- **"Look for Trouble" gamble pile:** only a placeholder in the layout. Planned comeback deck.
 
-## First prototype scope
-- Silly, Munchkin-style units. Each has cost, attack, HP, cooldown and row.
-- Player: Gnome (cheap front line, x2 vs Goblins), Elven Archer (back row, hard-hitting single target, faster than the Skelly's wheel, x2 vs Kondor), Phoenix (front or back, rebirth chance, x2 vs Skelly). From boss 2: Turtle (monocled tank, 1 attack, 45 HP, its shell blocks one Skelly wheel hit then cracks).
-- Goblin King: Inebriated Goblin (super cheap front line, 10% miss), Mr Skelly with the Wheel (back row, low AoE on the whole front row), Bulbous Kondor (support tank; every 4 rounds it bites for 18 your priciest unit in any row, or you if you have no units). While a Kondor lives it throws one Goblin per turn at the player's face (the Goblin dies), and the Skelly's wheel rolls down its back over the front row into the back row for 3x damage. From boss 2: Harpy (back row, insults a Gnome/Archer: it takes 2x damage for the rest of the fight and the next 2). The boss opens each fight with 3 Goblins, 2 Skellies and a Kondor (mirroring 3 Gnomes, 2 Archers, a Phoenix), then shops with the rest.
-- Troop cost is paid once, when bought.
-- Artefacts: free one-use cards in a row under the field, 1 per boss (unused ones carry over). Usable in deploy/buy phase: click the artefact, then a troop. Only one so far: Forward March! (back-row troop to the end of the front row). Add more in `artefacts.py`. You start every run with the Lens of Truth: reusable, shows all table cards still to come, recharges for 10 poker games.
-- "Look for Trouble" gamble pile: only a placeholder in the layout. Planned as a comeback deck (good and bad cards).
-- No map, no environments, no deck-building yet.
+## Units
+- **Pietr:** Gnome (cheap front, x2 vs Goblins), Elven Archer (back, x2 vs Kondor), Phoenix (front or back, rebirth, x2 vs Skelly), Turtle (boss 2+, tank, shell blocks one wheel hit). Unlockable: Mini Battle Frog (cheap), Piranha Plant (medium, back), Giant Mechanical Bear (expensive).
+- **Goblin King:** Inebriated Goblin (cheap front, may miss), Mr Skelly (back, wheel hits the whole front row), Bulbous Kondor (support: throws Goblins at the hero, powers up the wheel into the back row, bites the priciest unit), Harpy (boss 2+, insults Gnomes/Archers: 2x damage taken for a while). Unlockable: Swarm of Bees (cheap), Helicopter (medium, back), Headless Horseman (expensive).
 
 ## Files
-- `prototype/rules.py`: cards, hand scoring, showdown ranking. No print/input.
-- `prototype/units.py`: unit stats, fighting, the Goblin King's shopping AI. No print/input.
-- `prototype/shop.py`: essence shop and Dwarf Shop items, boss HP/chips scaling.
+- `prototype/rules.py`: cards, hand scoring, showdown ranking, player HP, starting pool.
+- `prototype/units.py`: unit stats, fighting, the heroes (`HEROES`) and the AI's buying.
+- `prototype/deck.py`: troop decks: starting decks, drawing, unlocking cards.
+- `prototype/shop.py`: essence shop and Dwarf Shop items, boss HP/chips scaling, `upgraded()`.
 - `prototype/poker.py`: one Hold'em game: blinds, bet sizes, pot, enemy betting AI.
-- `prototype/artefacts.py`: one-use artefact cards (name, effect, used flag).
-- `prototype/sim.py`: balance sim (no betting/chips/folds, best hands, a few buying strategies; reports how often you buy nothing). Run `python sim.py` or `python sim.py tune` from `prototype/`.
-- `prototype/gui.py`: Tkinter window (HP bars, table, clickable cards, troops drawn on the field). Run `python prototype/gui.py`.
-- Godot port (root Godot 4.7 project): `scenes/main.tscn` + `scripts/*.gd`, one script per Python file, plus Godot-only presentation: `card_view.gd` (animated cards), `sfx.gd` (sounds, files in `assets/sounds/`), `world_map.gd` (waypoint map), `compendium.gd` (unit book), `unit_art.gd` (unit drawings), `stat_badge.gd` (chips/points badges). Matches the Python rules as of Dec 2026. See `docs/godot_port.md`. `prototype/.gdignore` keeps Godot out of the Python folder.
+- `prototype/artefacts.py`: artefact cards.
+- `prototype/sim.py`: balance sim (no betting/chips/folds, best hands, both heroes, troop decks).
+- Godot (root project, Godot 4.7): `scenes/main.tscn` + `scripts/*.gd`, one script per Python file (`deck.py` → `troop_deck.gd`), plus Godot-only presentation: `card_view.gd`, `sfx.gd` (sounds in `assets/sounds/`), `world_map.gd`, `compendium.gd`, `unit_art.gd` (unit drawings), `stat_badge.gd`, `battle_field.gd`. See `docs/godot_port.md`. `prototype/.gdignore` keeps Godot out of the Python folder.
+
+## Commands
+- Sim: from `prototype/`: `python sim.py [boss levels]`, `python sim.py cards [levels]` (unlockable card stats), `python sim.py tune`.
+- Godot editor/game: `D:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe` (F5 runs the game).
+- Godot smoke test (bot plays 4 runs, alternating heroes):
+  `D:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://scripts/tests/autoplay_test.gd`
+  After adding a new `class_name` script, run once with `--headless --path . --import` first.
+
+## Definition of done (for a rules change)
+1. Python logic (`prototype/`), no print/input.
+2. Sim updated if the change affects balance; run it and report the numbers.
+3. Port to Godot (same names and numbers), plus any visuals (drawings, compendium text).
+4. Godot smoke test passes.
+5. Update this file, `README.md` and `docs/godot_port.md` if they mention the changed thing.
 
 ## How to work with me
-- Feel free to write large chunks of code
+- Feel free to write large chunks of code.
 - Keep the code simple and readable: plain Python, small functions, no heavy libraries.
 - Ask me questions instead of guessing design decisions.
 - Python (`prototype/`) is for game logic only. Visuals, sound, animation, the map: Godot only. Logic changes: Python first, then port to Godot.
+- I test in Godot (the old Tkinter GUI is gone).
 - Keep responses short.
-- You do not need to run simulation tests in Godot, as it should follow the same logic that is in Python.
-- You can take screenshots, test the game etc.
-- Feel free to modify the main README.md to reflect the changes that are being committed.
+- No need to run sims in Godot: it follows the Python logic.
+- You can take screenshots, run the game, etc.
+- Work on a feature branch; update README.md to match what's being committed.
 
-## Current status
-Hold'em version playable in the GUI (Dec 2026). Known issues to tune:
-- Enemy damage is spiky: a flush or better can nearly one-shot the player (60 HP).
-- Next ideas: tune numbers with a sim, cap enemy damage, enemy troops, deck-building.
+## Current status (Dec 2026)
+- Playable in Godot with hero choice, troop decks and card unlocks (branch `feature/deckbuilding`).
+- Sim (no betting): Pietr wins boss 1 ~98% in ~10 poker games; a player Goblin King only ~75% even with its +150% points bonus. Hero balance is an open question.
+- Next ideas: tricks for the unlockable cards, hero balance, the gamble pile, more artefacts.

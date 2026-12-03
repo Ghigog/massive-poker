@@ -1,7 +1,7 @@
 """Game rules for the poker-troop prototype.
 
 This file has no print() or input(). Functions that need to say something
-add text to a `log` list instead, and the window (gui.py) shows it.
+add text to a `log` list instead, and the game (Godot) shows it.
 Betting (chips, pot, blinds) lives in poker.py, units and fighting in units.py.
 """
 from itertools import combinations

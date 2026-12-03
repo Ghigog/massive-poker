@@ -41,6 +41,7 @@ var view_x := 0.0:     # how far the map has scrolled to the right
 		view_x = value
 		queue_redraw()
 var font := ThemeDB.fallback_font
+var boss_name := "Goblin King"   # the boss on this run (set by the main scene)
 
 
 func _init() -> void:
@@ -252,7 +253,7 @@ func draw_waypoint(waypoint: Dictionary) -> void:
 		_: draw_camp(pos, waypoint["level"], done)
 	var title: String = waypoint["name"]
 	var sub: String = {"start": "Start", "shop": "Dwarf Shop"}.get(waypoint["kind"],
-			"Goblin King lvl %d" % waypoint["level"])
+			"%s lvl %d" % [boss_name, waypoint["level"]])
 	label(pos + Vector2(0, 48), title, 15, Color.WHITE)
 	label(pos + Vector2(0, 66), sub, 12, Color("#fff59d") if open else Color("#e0e0e0"))
 
@@ -343,15 +344,16 @@ func label(center: Vector2, text: String, font_size: int, colour: Color) -> void
 
 func draw_banner() -> void:
 	draw_rect(Rect2(0, 0, size.x, 78), Color(0, 0, 0, 0.55))
-	draw_string(font, Vector2(24, 34), "The Road to the Goblin Throne", HORIZONTAL_ALIGNMENT_LEFT,
+	var road := "The Road to the Goblin Throne" if boss_name == "Goblin King" else "The Road to Pietr's Village"
+	draw_string(font, Vector2(24, 34), road, HORIZONTAL_ALIGNMENT_LEFT,
 			-1, 24, Color.GOLD)
 	var hint := "Your hero is on the way..."
 	if state == "choosing":
 		var options := choices()
 		var level: int = options[0]["level"]
-		hint = "Click the glowing waypoint to travel to Goblin King lvl %d." % level
+		hint = "Click the glowing waypoint to travel to %s lvl %d." % [boss_name, level]
 		if options[0]["kind"] == "shop":
 			hint = "The road passes a Dwarf Shop: stop in for unit upgrades."
 		elif options.size() > 1:
-			hint = "Pick a road: both lead to Goblin King lvl %d." % level
+			hint = "Pick a road: both lead to %s lvl %d." % [boss_name, level]
 	draw_string(font, Vector2(24, 62), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#e0e0e0"))
