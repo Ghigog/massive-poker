@@ -14,6 +14,13 @@ const PLAYER_HERO_SPOT := Vector2(15 + 45 - UNIT_SIZE / 2, 60)
 const ENEMY_HERO_SPOT := Vector2(FIELD_W - 121 + 55 - UNIT_SIZE / 2, 70)
 const FLOAT_RISE := 44              # pixels a damage number rises
 const FLOAT_TIME := 0.66            # seconds it takes (divided by the fight speed)
+# Formation: each row is split into bands (Units.BANDS: cheap melee nearest the middle, then
+# melee, tanks...). A band stacks up to PER_COLUMN units per column, vertically centred
+# (a lone Kondor stands in the middle). Crowded rows squeeze their columns together.
+const PER_COLUMN := 3
+const ROW_STEP := 60                # vertical distance between units in a column
+const BAND_GAP := 8                 # extra space between two bands
+const MIN_STEP := 24                # columns never squeeze closer than this
 
 # The four areas: [x of the edge nearest the middle, direction, columns].
 # Direction -1 grows to the left (your side), +1 to the right (enemy side).
@@ -33,6 +40,7 @@ signal unit_clicked(unit: Unit)
 var game  # the main scene: army, enemy_army, boss_level
 var marked = null  # top-left of the unit whose turn it is (gold ring), or null
 var targets := []  # units an artefact can be used on: outlined, clickable
+var order := {}    # unit -> its place in the coming turn order (1 = acts first), drawn on it
 var font := ThemeDB.fallback_font
 var grass_height := 0        # the grass below is made once per field height
 var grass_patches := []      # [centre, radius, colour]: lighter and darker patches
@@ -43,6 +51,7 @@ var flowers := []            # [position, colour]
 
 func _init() -> void:
 	custom_minimum_size = Vector2(FIELD_W, FIELD_H)
+	tooltip_text = " "  # turns tooltips on: _get_tooltip gives the text for the unit under the mouse
 	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	clip_contents = true
 
@@ -52,31 +61,76 @@ func armies() -> Dictionary:
 
 
 func field_height() -> int:
-	# Grow the field if one area holds more units than fit in one line
-	var lines := 1
-	for zone in ZONES:
-		var parts: PackedStringArray = zone.split(" ")
-		var count := Units.row_of(armies()[parts[0]], parts[1]).size()
-		var columns: int = ZONES[zone][2]
-		lines = max(lines, (count + columns - 1) / columns)
-	return max(FIELD_H, 40 + lines * (UNIT_SIZE + 26))
+	return FIELD_H  # crowded rows squeeze together instead of growing the field
 
 
 func compute_spots() -> Dictionary:
-	# unit -> top-left position on the field. The first unit stands nearest the middle.
+	# unit -> top-left position on the field, by formation (see the constants at the top).
 	var spots := {}
 	for zone in ZONES:
 		var parts: PackedStringArray = zone.split(" ")
 		var near_x: int = ZONES[zone][0]
 		var direction: int = ZONES[zone][1]
-		var columns: int = ZONES[zone][2]
-		var zone_units := Units.row_of(armies()[parts[0]], parts[1])
-		for i in zone_units.size():
-			var line := i / columns
-			var col := i % columns
-			var x := near_x - 5 - UNIT_SIZE - col * STEP if direction < 0 else near_x + 5 + col * STEP
-			spots[zone_units[i]] = Vector2(x, 30 + line * (UNIT_SIZE + 26))
+		var zone_width: int = ZONES[zone][2] * STEP
+		# Columns of each band, from the middle of the field outwards
+		var columns := []   # each column: the units in it, top to bottom
+		var gaps := []      # extra gap before each column (a new band starts)
+		for b in Units.BANDS[parts[1]]:
+			var band_units := Units.formation(armies()[parts[0]], parts[1]).filter(
+					func(unit): return Units.band(unit) == b)
+			for k in range(0, band_units.size(), PER_COLUMN):
+				gaps.append(BAND_GAP if k == 0 and not columns.is_empty() else 0)
+				columns.append(band_units.slice(k, k + PER_COLUMN))
+		var total_gap := 0
+		for gap in gaps:
+			total_gap += gap
+		var step: float = STEP
+		if columns.size() * STEP + total_gap > zone_width:
+			step = max(MIN_STEP, float(zone_width - total_gap - UNIT_SIZE) / max(1, columns.size() - 1))
+		var offset := 0.0
+		for c in columns.size():
+			offset += gaps[c]
+			var column: Array = columns[c]
+			for slot in column.size():
+				var unit: Unit = column[slot]
+				var y := FIELD_H / 2.0 - UNIT_SIZE / 2.0 - 8 + (slot - (column.size() - 1) / 2.0) * ROW_STEP
+				var x := near_x - 5 - UNIT_SIZE - offset if direction < 0 else near_x + 5 + offset
+				spots[unit] = Vector2(x, y) + jitter(unit)
+			offset += step
 	return spots
+
+
+func jitter(unit: Unit) -> Vector2:
+	# A small fixed nudge per unit, so the army looks like a crowd and not a grid.
+	var h := hash(unit.get_instance_id())
+	return Vector2(h % 9 - 4, (h / 9) % 7 - 3)
+
+
+func _get_tooltip(at_position: Vector2) -> String:
+	var spots := compute_spots()
+	for unit in spots:
+		if Rect2(spots[unit], Vector2.ONE * UNIT_SIZE).has_point(at_position):
+			var text := Compendium.unit_tooltip(unit_type_of(unit), unit.hp)
+			if unit.weakened:
+				text += "
+Insulted: takes double damage for %d more fights." % (unit.weakened - 1)
+			if order.has(unit):
+				text += "
+Acts #%d in the coming turn order." % order[unit]
+			return text
+	return ""
+
+
+func unit_type_of(unit: Unit) -> Dictionary:
+	# The unit's type, with the unit's own (possibly upgraded) numbers.
+	for hero in Units.HEROES.values():
+		for t in hero["units"]:
+			if t["name"] == unit.name:
+				var shown: Dictionary = t.duplicate()
+				shown["attack"] = unit.attack
+				shown["hp"] = unit.max_hp
+				return shown
+	return {}
 
 
 func refresh() -> void:
@@ -113,11 +167,11 @@ func _draw() -> void:
 		var direction: int = ZONES[zone][1]
 		var width: int = ZONES[zone][2] * STEP
 		var left := near_x - width if direction < 0 else near_x
-		var rect := Rect2(left, 6, width, height - 12)
+		var rect := Rect2(left, 4, width, height - 8)
 		draw_rect(rect, Color(1, 1, 1, 0.08))  # see-through, so the grass shows
 		draw_rect(rect, Color(0.15, 0.3, 0.05, 0.45), false, 1.0)
 		var row_name: String = zone.split(" ")[1]
-		text_centered(Vector2(left + width / 2.0, 16), row_name.to_upper() + " ROW", 11, Color("#2e4d12"))
+		text_centered(Vector2(left + width / 2.0, 11), row_name.to_upper() + " ROW", 11, Color("#2e4d12"))
 
 	var spots := compute_spots()
 	for unit in spots:
@@ -192,6 +246,11 @@ func draw_unit(unit: Unit, pos: Vector2) -> void:
 	if unit.weakened:  # insulted: takes double damage for a while
 		draw_circle(pos + Vector2(s - 4, 4), 9, Color("#c62828"))
 		text_centered(pos + Vector2(s - 4, 4), "x2", 11, Color.WHITE)
+	if order.has(unit):  # its place in the coming turn order, in its side's colour
+		var badge := pos + Vector2(3, 3)
+		draw_circle(badge, 8.5, Color("#0d47a1") if mine else Color("#8e0000"))
+		draw_arc(badge, 8.5, 0, TAU, 16, Color.WHITE, 1.2)
+		text_centered(badge, str(order[unit]), 11, Color.WHITE)
 
 	# Small HP bar under the unit
 	var bottom := pos.y + s

@@ -13,7 +13,7 @@ Lives in the root Godot project: `scenes/main.tscn` (main scene) and `scripts/`.
 | scripts/shop.gd | shop.py | essence and Dwarf Shop upgrades, boss scaling |
 | scripts/poker_game.gd | poker.py | one Hold'em game, betting, enemy betting AI |
 | scripts/main.gd | (was gui.py) | the window, game flow, log |
-| scripts/battle_field.gd, hp_bar.gd | (was gui.py) | field drawing, damage numbers, HP bars |
+| scripts/battle_field.gd, hp_bar.gd | (was gui.py) | field drawing (formation bands, turn-order numbers, unit tooltips), damage numbers, HP bars |
 | scripts/artefact.gd | artefacts.py | one-use artefact cards |
 | scripts/card_view.gd | (new) | one card: drawing, deal/flip/select/clear animations |
 | scripts/sfx.gd | (new) | sound effects via AudioStreamPlayers (files in assets/sounds) |

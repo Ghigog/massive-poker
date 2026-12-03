@@ -74,7 +74,9 @@ static func boss_hp(level: int) -> int:
 
 
 static func enemy_starting_points(level: int) -> int:
-	return (level - 1) * 25
+	# Extra points for the boss's deployment pool (on top of Rules.starting_pool): 50 fewer
+	# at boss 1, catching up by 25 per boss (Gnomes vs Goblins at boss 1 is a mirror match).
+	return (level - 1) * 25 - 50
 
 
 static func boss_chips(level: int) -> int:
