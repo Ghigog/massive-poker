@@ -1,6 +1,7 @@
 class_name BattleField
 extends Control
-## The field of play: your army on the left, the Goblin King's on the right.
+## The field of play: your army and hero on the left, the boss's on the right.
+## The heroes are Pietr and the Goblin King: either can be you (blue) or the boss.
 ## Placeholder shapes until Paolo's art arrives. Reads the armies from the main scene.
 
 const FIELD_W := 1260
@@ -13,6 +14,13 @@ const PLAYER_HERO_SPOT := Vector2(15 + 45 - UNIT_SIZE / 2, 60)
 const ENEMY_HERO_SPOT := Vector2(FIELD_W - 121 + 55 - UNIT_SIZE / 2, 70)
 const FLOAT_RISE := 44              # pixels a damage number rises
 const FLOAT_TIME := 0.66            # seconds it takes (divided by the fight speed)
+# Formation: each row is split into bands (Units.BANDS: cheap melee nearest the middle, then
+# melee, tanks...). A band stacks up to PER_COLUMN units per column, vertically centred
+# (a lone Kondor stands in the middle). Crowded rows squeeze their columns together.
+const PER_COLUMN := 3
+const ROW_STEP := 60                # vertical distance between units in a column
+const BAND_GAP := 8                 # extra space between two bands
+const MIN_STEP := 24                # columns never squeeze closer than this
 
 # The four areas: [x of the edge nearest the middle, direction, columns].
 # Direction -1 grows to the left (your side), +1 to the right (enemy side).
@@ -25,12 +33,14 @@ const ZONES := {
 
 # The boss gets scarier as you go: purple, blue, teal, orange, red, then black
 const BOSS_COLOURS := ["#8e24aa", "#3949ab", "#00897b", "#f4511e", "#c62828", "#212121"]
+const YOUR_COLOUR := Color("#1e88e5")
 
 signal unit_clicked(unit: Unit)
 
 var game  # the main scene: army, enemy_army, boss_level
 var marked = null  # top-left of the unit whose turn it is (gold ring), or null
 var targets := []  # units an artefact can be used on: outlined, clickable
+var order := {}    # unit -> its place in the coming turn order (1 = acts first), drawn on it
 var font := ThemeDB.fallback_font
 var grass_height := 0        # the grass below is made once per field height
 var grass_patches := []      # [centre, radius, colour]: lighter and darker patches
@@ -41,6 +51,7 @@ var flowers := []            # [position, colour]
 
 func _init() -> void:
 	custom_minimum_size = Vector2(FIELD_W, FIELD_H)
+	tooltip_text = " "  # turns tooltips on: _get_tooltip gives the text for the unit under the mouse
 	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	clip_contents = true
 
@@ -50,31 +61,76 @@ func armies() -> Dictionary:
 
 
 func field_height() -> int:
-	# Grow the field if one area holds more units than fit in one line
-	var lines := 1
-	for zone in ZONES:
-		var parts: PackedStringArray = zone.split(" ")
-		var count := Units.row_of(armies()[parts[0]], parts[1]).size()
-		var columns: int = ZONES[zone][2]
-		lines = max(lines, (count + columns - 1) / columns)
-	return max(FIELD_H, 40 + lines * (UNIT_SIZE + 26))
+	return FIELD_H  # crowded rows squeeze together instead of growing the field
 
 
 func compute_spots() -> Dictionary:
-	# unit -> top-left position on the field. The first unit stands nearest the middle.
+	# unit -> top-left position on the field, by formation (see the constants at the top).
 	var spots := {}
 	for zone in ZONES:
 		var parts: PackedStringArray = zone.split(" ")
 		var near_x: int = ZONES[zone][0]
 		var direction: int = ZONES[zone][1]
-		var columns: int = ZONES[zone][2]
-		var zone_units := Units.row_of(armies()[parts[0]], parts[1])
-		for i in zone_units.size():
-			var line := i / columns
-			var col := i % columns
-			var x := near_x - 5 - UNIT_SIZE - col * STEP if direction < 0 else near_x + 5 + col * STEP
-			spots[zone_units[i]] = Vector2(x, 30 + line * (UNIT_SIZE + 26))
+		var zone_width: int = ZONES[zone][2] * STEP
+		# Columns of each band, from the middle of the field outwards
+		var columns := []   # each column: the units in it, top to bottom
+		var gaps := []      # extra gap before each column (a new band starts)
+		for b in Units.BANDS[parts[1]]:
+			var band_units := Units.formation(armies()[parts[0]], parts[1]).filter(
+					func(unit): return Units.band(unit) == b)
+			for k in range(0, band_units.size(), PER_COLUMN):
+				gaps.append(BAND_GAP if k == 0 and not columns.is_empty() else 0)
+				columns.append(band_units.slice(k, k + PER_COLUMN))
+		var total_gap := 0
+		for gap in gaps:
+			total_gap += gap
+		var step: float = STEP
+		if columns.size() * STEP + total_gap > zone_width:
+			step = max(MIN_STEP, float(zone_width - total_gap - UNIT_SIZE) / max(1, columns.size() - 1))
+		var offset := 0.0
+		for c in columns.size():
+			offset += gaps[c]
+			var column: Array = columns[c]
+			for slot in column.size():
+				var unit: Unit = column[slot]
+				var y := FIELD_H / 2.0 - UNIT_SIZE / 2.0 - 8 + (slot - (column.size() - 1) / 2.0) * ROW_STEP
+				var x := near_x - 5 - UNIT_SIZE - offset if direction < 0 else near_x + 5 + offset
+				spots[unit] = Vector2(x, y) + jitter(unit)
+			offset += step
 	return spots
+
+
+func jitter(unit: Unit) -> Vector2:
+	# A small fixed nudge per unit, so the army looks like a crowd and not a grid.
+	var h := hash(unit.get_instance_id())
+	return Vector2(h % 9 - 4, (h / 9) % 7 - 3)
+
+
+func _get_tooltip(at_position: Vector2) -> String:
+	var spots := compute_spots()
+	for unit in spots:
+		if Rect2(spots[unit], Vector2.ONE * UNIT_SIZE).has_point(at_position):
+			var text := Compendium.unit_tooltip(unit_type_of(unit), unit.hp)
+			if unit.weakened:
+				text += "
+Insulted: takes double damage for %d more fights." % (unit.weakened - 1)
+			if order.has(unit):
+				text += "
+Acts #%d in the coming turn order." % order[unit]
+			return text
+	return ""
+
+
+func unit_type_of(unit: Unit) -> Dictionary:
+	# The unit's type, with the unit's own (possibly upgraded) numbers.
+	for hero in Units.HEROES.values():
+		for t in hero["units"]:
+			if t["name"] == unit.name:
+				var shown: Dictionary = t.duplicate()
+				shown["attack"] = unit.attack
+				shown["hp"] = unit.max_hp
+				return shown
+	return {}
 
 
 func refresh() -> void:
@@ -99,19 +155,23 @@ func _draw() -> void:
 	draw_grass(height)
 	draw_dashed_line(Vector2(MIDDLE, 0), Vector2(MIDDLE, height), Color("#558b2f"), 3, 8)
 
-	draw_player_hero(Vector2(15, 40))
-	draw_enemy_hero(Vector2(FIELD_W - 121, 30))
+	if game.hero_key == "pietr":
+		draw_pietr(Vector2(15, 40), YOUR_COLOUR, "YOU")
+		draw_king(Vector2(FIELD_W - 121, 30), boss_colour(), "GOBLIN KING", -1)
+	else:
+		draw_king(Vector2(5, 30), YOUR_COLOUR, "YOU", 1)
+		draw_pietr(Vector2(FIELD_W - 105, 40), boss_colour(), "PIETR")
 
 	for zone in ZONES:
 		var near_x: int = ZONES[zone][0]
 		var direction: int = ZONES[zone][1]
 		var width: int = ZONES[zone][2] * STEP
 		var left := near_x - width if direction < 0 else near_x
-		var rect := Rect2(left, 6, width, height - 12)
+		var rect := Rect2(left, 4, width, height - 8)
 		draw_rect(rect, Color(1, 1, 1, 0.08))  # see-through, so the grass shows
 		draw_rect(rect, Color(0.15, 0.3, 0.05, 0.45), false, 1.0)
 		var row_name: String = zone.split(" ")[1]
-		text_centered(Vector2(left + width / 2.0, 16), row_name.to_upper() + " ROW", 11, Color("#2e4d12"))
+		text_centered(Vector2(left + width / 2.0, 11), row_name.to_upper() + " ROW", 11, Color("#2e4d12"))
 
 	var spots := compute_spots()
 	for unit in spots:
@@ -176,7 +236,7 @@ func text_centered(center: Vector2, text: String, font_size: int, colour: Color)
 func draw_unit(unit: Unit, pos: Vector2) -> void:
 	var s := float(UNIT_SIZE)
 	var center := pos + Vector2(s / 2, s / 2)
-	# A coloured base shows whose side a unit is on: blue for you, red for the Goblin King
+	# A coloured base shows whose side a unit is on: blue for you, red for the boss
 	var mine: bool = unit in game.army
 	draw_colored_polygon(UnitArt.ellipse(center + Vector2(0, s * 0.42), s * 0.42, s * 0.14),
 			Color(0.12, 0.53, 0.9, 0.55) if mine else Color(0.78, 0.16, 0.16, 0.55))
@@ -186,6 +246,11 @@ func draw_unit(unit: Unit, pos: Vector2) -> void:
 	if unit.weakened:  # insulted: takes double damage for a while
 		draw_circle(pos + Vector2(s - 4, 4), 9, Color("#c62828"))
 		text_centered(pos + Vector2(s - 4, 4), "x2", 11, Color.WHITE)
+	if order.has(unit):  # its place in the coming turn order, in its side's colour
+		var badge := pos + Vector2(3, 3)
+		draw_circle(badge, 8.5, Color("#0d47a1") if mine else Color("#8e0000"))
+		draw_arc(badge, 8.5, 0, TAU, 16, Color.WHITE, 1.2)
+		text_centered(badge, str(order[unit]), 11, Color.WHITE)
 
 	# Small HP bar under the unit
 	var bottom := pos.y + s
@@ -202,35 +267,42 @@ func draw_unit(unit: Unit, pos: Vector2) -> void:
 		draw_circle(Vector2(pos.x + unit.cooldown * 9 + 3 + dot * 7 + 2.5, bottom + 15.5), 2.5, fill)
 
 
-func draw_player_hero(p: Vector2) -> void:
-	draw_rect(Rect2(p.x + 20, p.y + 42, 50, 68), Color("#1e88e5"))            # body
+func boss_colour() -> Color:
+	# Scarier every boss of a biome: the final boss (6th) is black
+	var level: int = min(Shop.boss_in_biome(game.boss_level), BOSS_COLOURS.size()) - 1
+	return Color(BOSS_COLOURS[level])
+
+
+func draw_pietr(p: Vector2, colour: Color, label: String) -> void:
+	# Pietr: a stout fellow in a tunic and a silly hat.
+	draw_rect(Rect2(p.x + 20, p.y + 42, 50, 68), colour)                      # body
 	draw_rect(Rect2(p.x + 20, p.y + 42, 50, 68), Color.BLACK, false, 2.0)
 	draw_circle(p + Vector2(45, 20), 20, Color("#ffcc80"))                    # head
 	draw_arc(p + Vector2(45, 20), 20, 0, TAU, 32, Color.BLACK, 2.0)
 	var hat := PackedVector2Array([p + Vector2(20, 0), p + Vector2(45, -30), p + Vector2(70, 0)])
-	draw_colored_polygon(hat, Color("#1565c0"))                                # silly hat
+	draw_colored_polygon(hat, colour.darkened(0.25))                          # silly hat
 	hat.append(hat[0])
 	draw_polyline(hat, Color.BLACK, 2.0)
-	text_centered(p + Vector2(45, 130), "YOU", 15, Color.WHITE)
+	text_centered(p + Vector2(45, 130), label, 15, Color.WHITE)
 
 
-func draw_enemy_hero(p: Vector2) -> void:
-	var level: int = min(game.boss_level, BOSS_COLOURS.size()) - 1  # past the last colour, stay black
+func draw_king(p: Vector2, colour: Color, label: String, look: int) -> void:
+	# The Goblin King: a big round grump with a wonky crown. look: -1 left, 1 right.
 	var center := p + Vector2(55, 65)
 	draw_set_transform(center, 0, Vector2(1, 65.0 / 55.0))  # squash a circle into an oval
-	draw_circle(Vector2.ZERO, 55, Color(BOSS_COLOURS[level]))                 # body
+	draw_circle(Vector2.ZERO, 55, colour)                                     # body
 	draw_arc(Vector2.ZERO, 55, 0, TAU, 48, Color.BLACK, 3.0)
 	draw_set_transform(Vector2.ZERO)
 	for eye_x in [p.x + 35, p.x + 75]:
 		draw_circle(Vector2(eye_x, p.y + 45), 10, Color.WHITE)
-		draw_circle(Vector2(eye_x - 2, p.y + 46), 4, Color.BLACK)                  # looks left
+		draw_circle(Vector2(eye_x + 2 * look, p.y + 46), 4, Color.BLACK)
 	draw_arc(p + Vector2(55, 105), 28, deg_to_rad(-160), deg_to_rad(-20), 16, Color.BLACK, 3.0)  # grumpy mouth
 	var crown := PackedVector2Array([p + Vector2(25, 12), p + Vector2(25, -18), p + Vector2(40, -2),
 			p + Vector2(55, -22), p + Vector2(70, -2), p + Vector2(85, -18), p + Vector2(85, 12)])
 	draw_colored_polygon(crown, Color.GOLD)                                    # wonky crown
 	crown.append(crown[0])
 	draw_polyline(crown, Color.BLACK, 2.0)
-	text_centered(p + Vector2(55, 150), "GOBLIN KING", 15, Color.WHITE)
+	text_centered(p + Vector2(55, 150), label, 15, Color.WHITE)
 
 
 # ---------- Floating damage numbers ----------

@@ -7,8 +7,9 @@ extends RefCounted
 
 const PLAYER_HP := 50   # your hero's HP (boss HP is in shop.gd)
 const FOLD_CONSOLATION := 10  # points for the player who did NOT fold
-const STARTING_POOL := 355    # troops before the first hand of each boss, for you AND the boss:
-                              # 3 Gnomes + 2 Elven Archers + 1 Phoenix = 75 + 140 + 100, and 40 spare
+const STARTING_POOL := 200    # points to deploy troops before the first hand of boss 1, for you
+const POOL_GROWTH := 100      # AND the boss, and how many more each later boss (see starting_pool)
+const BOSS_POINT_RATE := 50   # % of its hand score the AI boss gets: the player's edge (sim: ~93% wins at boss 1)
 const POINTS_PER_HAND := 5    # guaranteed points every poker game, even after a fold
 
 # Each hand type gives [base points, multiplier].
@@ -35,6 +36,11 @@ const RANK_NAMES := {11: "J", 12: "Q", 13: "K", 14: "A"}
 
 # ---------- Cards ----------
 # A card is a Vector2i: x = rank (2..14, 14 is the ace), y = suit index into SUITS.
+
+static func starting_pool(boss_level: int) -> int:
+	# Points to deploy troops with before the first hand of a boss (you and the boss).
+	return STARTING_POOL + POOL_GROWTH * (boss_level - 1)
+
 
 static func make_deck() -> Array:
 	var deck := []

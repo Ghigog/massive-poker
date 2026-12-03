@@ -6,6 +6,10 @@ var frames := 0
 var artefacts_used := 0
 var dwarf_visits := 0
 var lens_uses := 0
+var unlocks := 0
+var cards_bought := 0
+var trouble_uses := 0
+var stances_used := {}
 
 func _initialize():
 	Engine.time_scale = 50
@@ -21,12 +25,26 @@ func _process(_delta):
 	if main.busy:
 		return false  # cards are animating
 	match main.phase:
+		"menu":
+			if main.profile == null:  # a throwaway profile, deleted at the end
+				main.profile = Profile.create("autotest_bot")
+			main.new_game()
+		"choose":
+			main.choose_hero(["pietr", "goblin_king"][runs % 2])  # take turns
 		"map":
 			if main.world_map.state == "choosing":
 				main.world_map.travel(main.world_map.choices().pick_random())
 		"deploy":
-			if main.points >= Units.PLAYER_UNITS[0]["cost"]:
-				main.buy_in_row(Units.PLAYER_UNITS[0], "front")
+			if main.game_number == 0 and main.boss_level == 1:  # the pause menu stops time
+				var scale := Engine.time_scale
+				main.show_pause_menu()
+				assert(Engine.time_scale == 0 and main.overlay.visible, "pause menu should pause")
+				main.close_popup()
+				assert(Engine.time_scale == scale, "resume should restore the speed")
+			var types: Array = main.your_deck.card_types()
+			while main.points >= types[0]["cost"]:  # spend the whole pool
+				var t: Dictionary = types.filter(func(x): return x["cost"] <= main.points).pick_random()
+				main.buy_in_row(t, t["rows"][0])
 			main.start_poker_game()
 		"betting":
 			if main.hand.to_act == "you":
@@ -45,9 +63,29 @@ func _process(_delta):
 			main.selected = Rules.best_scoring_hand(main.hand.hole["you"] + main.hand.board)
 			main.confirm_hand()
 		"buy":
-			for t in Units.PLAYER_UNITS:
-				if main.points >= t["cost"] and randf() < 0.7 and Units.available(t, main.boss_level):
+			if main.overlay.visible:  # Look for Trouble was played: close it
+				main.close_popup()
+				return false
+			if not main.trouble_button.disabled and randf() < 0.25:
+
+				main.open_trouble()
+				main.pick_trouble(randi() % 3)
+				trouble_uses += 1
+
+
+				return false
+			main.stance = Units.STANCES.pick_random()
+			stances_used[main.stance] = stances_used.get(main.stance, 0) + 1
+			for t in main.your_deck.choices():
+				if main.points >= t["cost"] and randf() < 0.7:
+					var before: int = main.army.size()
 					main.buy_in_row(t, t["rows"].pick_random())
+					if main.army.size() > before:
+						cards_bought += 1
+						if main.points >= t["cost"]:  # a picked type can be bought again
+							main.buy_in_row(t, t["rows"][0])
+							assert(main.army.size() == before + 2, "couldn't buy a picked type twice")
+			assert(main.picked.size() <= TroopDeck.PICKS, "picked more than 3 troops")
 			var backs := Units.row_of(main.army, "back")
 			var marches: Array = main.artefacts.filter(func(a): return a.target == "back troop")
 			if not marches.is_empty() and not backs.is_empty():
@@ -57,9 +95,16 @@ func _process(_delta):
 				artefacts_used += 1
 			main.fight()
 		"shop":
+			if main.shop_kind == "cards":
+				for card in TroopDeck.unlockable(main.hero_key):
+					if main.chips["you"] > card["unlock"] + 300 and not card["name"] in main.unlocked:
+						main.unlock_card(card)
+						unlocks += 1
+				main.leave_card_shop()
+				return false
 			var dwarf: bool = main.shop_kind == "dwarf"
-			for item in (Shop.DWARF_ITEMS if dwarf else Shop.ESSENCE_ITEMS):
-				if main.essence >= item["cost"]:
+			for item in (Shop.DWARF_ITEMS[main.hero_key] if dwarf else Shop.HERO_ITEMS):
+				if main.chips["you"] > item["cost"] + 300:
 					main.buy_upgrade(item, func(): pass)
 			if dwarf:
 				dwarf_visits += 1
@@ -68,10 +113,13 @@ func _process(_delta):
 				main.leave_shop()
 		"over":
 			runs += 1
-			print("run %d over: boss %d, poker game %d, hp %d, chips %s, essence %d, upgrades %s" % [runs, main.boss_level, main.game_number, main.player_hp, main.chips, main.essence, main.upgrades])
+			print("run %d over (%s): boss %d, poker game %d, hp %d, chips %s, upgrades %s" % [runs, main.hero_key, main.boss_level, main.game_number, main.player_hp, main.chips, main.upgrades])
 			if runs >= 4:
+				print("unlocks: ", unlocks, ", troop cards picked: ", cards_bought, ", unlocked last run: ", main.unlocked)
 				print("artefacts used: ", artefacts_used, ", lens uses: ", lens_uses, ", dwarf shop visits: ", dwarf_visits, ", sounds loaded: ", main.sfx.streams.size())
+				print("trouble: %d uses; stances: %s; profile: %s" % [trouble_uses, stances_used, main.profile.summary()])
 				print("log top: ", main.log_box.get_parsed_text().left(300))
+				Profile.delete_named("autotest_bot")
 				return true
 			main.new_game()
 	return false
