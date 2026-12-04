@@ -336,7 +336,7 @@ func draw_charge(stack: Array, at: Vector2, width: float) -> void:
 	var text := ""
 	var colour := Color("#69f0ae")
 	if stack.all(func(u): return u.stunned):  # Storm: sits out the next fight
-		text = "grounded"
+		text = "GROUNDED"
 		colour = Color("#90caf9")
 	elif game.phase == "fighting":
 		if stack.all(func(u): return u.acted and u.charge > 0 and u.charge < u.cooldown):
@@ -354,9 +354,11 @@ func draw_charge(stack: Array, at: Vector2, width: float) -> void:
 			colour = Color("#bdbdbd")
 	if text == "":
 		return
-	var tag := Rect2(at, Vector2(width, 13))
+	# The tag grows past the unit's width for long words (GROUNDED), centred under it
+	var tag_width: float = max(width, font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 8)
+	var tag := Rect2(at + Vector2((width - tag_width) / 2, 0), Vector2(tag_width, 13))
 	draw_rect(tag, Color(0, 0, 0, 0.65))
-	draw_string(font, at + Vector2(0, 10.5), text, HORIZONTAL_ALIGNMENT_CENTER, width, 10, colour)
+	draw_string(font, tag.position + Vector2(0, 10.5), text, HORIZONTAL_ALIGNMENT_CENTER, tag_width, 10, colour)
 
 
 func boss_colour() -> Color:
