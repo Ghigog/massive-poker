@@ -3,13 +3,13 @@
 Run from the prototype folder:
     python sim.py            both heroes against boss 1
     python sim.py 1 3        both heroes against boss 1 and boss 3
-    python sim.py cards      the unlockable cards: how much each one helps (and stat variants)
     python sim.py tune       try starting pool / mana per hand / Gnome cost (Pietr)
 
 Simplified on purpose: no betting or chips, both sides play their best-scoring hand
-every poker game (the boss gets rules.BOSS_MANA_RATE of its score). Both sides
-deploy the hero's opening army (units.HEROES), then pick up to deck.PICKS different
-troops from their troop deck after every poker game, with a buying strategy.
+every poker game (the boss gets rules.BOSS_MANA_RATE of its score). Both sides use
+deck.default_deck (20 cards; effect cards aren't played yet), deploy the hero's opening
+army (units.HEROES), then pick up to deck.PICKS different troops from their deck after
+every poker game, with a buying strategy.
 """
 import random
 import statistics
@@ -22,7 +22,6 @@ import units
 
 MAX_GAMES = 40   # a fight still going after this many poker games counts as a timeout
 RUNS = 500       # fights per line in the report
-CARD_RUNS = 400  # fights per line in cards mode
 TUNE_RUNS = 200  # fights per setting in tune mode
 
 
@@ -72,29 +71,15 @@ def best_score(cards):
     return rules.score_hand(rules.best_scoring_hand(cards))[1]
 
 
-def sim_unlocks(hero_key, level):
-    """Your unlocks by this boss, played simply: after every boss beaten you unlock one
-    card from the shop's offer, the priciest."""
-    unlocked = []
-    for beaten in range(1, level):
-        cards = deck.offer(hero_key, beaten, unlocked)
-        if cards:
-            unlocked.append(max(cards, key=lambda t: t["cost"])["name"])
-    return unlocked
-
-
-def play(hero_key, strategy, level, unlocked=None):
-    """One boss fight. hero_key: the hero you play. unlocked: names of your unlocked cards
-    (default: sim_unlocks, one per boss beaten).
+def play(hero_key, strategy, level):
+    """One boss fight. hero_key: the hero you play. Both sides use their default deck.
     Returns a dict: result, games (poker games played), hp (yours left) and
     buys: for every poker game, whether you bought at least one troop."""
     hero = units.HEROES[hero_key]
     boss_key = units.OTHER_HERO[hero_key]
     boss = units.HEROES[boss_key]
-    if unlocked is None:
-        unlocked = sim_unlocks(hero_key, level)
-    your_deck = deck.Deck(deck.deck_cards(hero_key, unlocked))
-    boss_deck = deck.Deck(deck.boss_deck_cards(boss_key, level))
+    your_deck = deck.Deck(deck.default_deck(hero_key))
+    boss_deck = deck.Deck(deck.default_deck(boss_key))
     hp, boss_hp = rules.PLAYER_HP, shop.boss_hp(level)
     army, enemy = [], []
     # Deployment: both sides spend the starting pool before any cards are dealt
@@ -149,10 +134,7 @@ def report(level):
           f"pool {rules.starting_pool(level)}, +{rules.MANA_PER_HAND}/hand, "
           f"pick {deck.PICKS} troops")
     for hero_key in units.HEROES:
-        boss_key = units.OTHER_HERO[hero_key]
-        print(f"  You: {units.HEROES[hero_key]['name']}  (boss extras: "
-              f"{', '.join(deck.boss_unlocks(boss_key, level)) or 'none'}; your unlocks: "
-              f"one random offer per boss, e.g. {', '.join(sim_unlocks(hero_key, level)) or 'none'})")
+        print(f"  You: {units.HEROES[hero_key]['name']}")
         for name, strategy in STRATEGIES.items():
             results = [play(hero_key, strategy, level) for _ in range(RUNS)]
             win_rate, games, hp_left = summary(results)
@@ -160,51 +142,10 @@ def report(level):
                   f"   | no buy in {idle_share(results):2}% of games")
 
 
-# ---------- The unlockable cards ----------
-
-# For each unlockable card: the starting card of about the same price, as a yardstick.
-# An unlocked card should be a bit better than 2 more copies of its yardstick
-# (it cost chips), but not much better.
-YARDSTICK = {"Mini Battle Frog": "Gnome", "Piranha Plant": "Elven Archer",
-             "Giant Mechanical Bear": "Phoenix", "Swarm of Bees": "Inebriated Goblin",
-             "Helicopter": "Mr Skelly", "Headless Horseman": "Bulbous Kondor"}
-# Stat variants tried for every card: (attack change, hp change)
-VARIANTS = [(0, 0), (-1, 0), (1, 0), (0, -4), (0, 4)]
-
-
-def card_result(hero_key, level, unlocked=(), extra=None):
-    """Your results with some unlocked cards. extra: a starting card to add 2 copies of
-    instead (the yardstick)."""
-    saved = dict(deck.STARTING_DECK[hero_key])
-    if extra:
-        deck.STARTING_DECK[hero_key][extra] = saved.get(extra, 0) + deck.UNLOCK_COPIES
-    results = [play(hero_key, smart, level, list(unlocked)) for _ in range(CARD_RUNS)]
-    deck.STARTING_DECK[hero_key] = saved
-    return summary(results)
-
-
 def line(label, stats):
     win_rate, games, hp_left = stats
     return f"    {label:34} win {win_rate:3}%  games {games:4}  hp left {hp_left:5}"
 
-
-def cards(levels=(2, 3)):
-    """Each unlockable card, unlocked on its own, against its yardstick and no unlock."""
-    for level in levels:
-        print(f"--- Boss {level} (smart strategy, {CARD_RUNS} fights per line) ---")
-        for hero_key in units.HEROES:
-            print(f"  You: {units.HEROES[hero_key]['name']}")
-            print(line("no unlocks", card_result(hero_key, level)))
-            for card in deck.boss_extras(hero_key):  # the cards with a yardstick
-                yardstick = YARDSTICK[card["name"]]
-                print(line(f"+2 {yardstick} (yardstick)", card_result(hero_key, level, extra=yardstick)))
-                original = card["attack"], card["hp"]
-                for attack, hp in VARIANTS:
-                    card["attack"], card["hp"] = original[0] + attack, original[1] + hp
-                    label = (f"+2 {card['name']} {card['attack']}/{card['hp']}/"
-                             f"cd{card['cooldown']}")
-                    print(line(label, card_result(hero_key, level, [card["name"]])))
-                card["attack"], card["hp"] = original
 
 
 # ---------- Tuning the economy ----------
@@ -230,8 +171,6 @@ def tune(level=1):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["tune"]:
         tune(int(sys.argv[2]) if len(sys.argv) > 2 else 1)
-    elif sys.argv[1:2] == ["cards"]:
-        cards([int(level) for level in sys.argv[2:]] or (2, 3))
     else:
         for level in sys.argv[1:] or ["1"]:
             report(int(level))

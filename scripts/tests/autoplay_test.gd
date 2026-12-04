@@ -8,7 +8,7 @@ var frames := 0
 var artefacts_used := 0
 var dwarf_visits := 0
 var lens_uses := 0
-var unlocks := 0
+var decks_built := 0
 var cards_bought := 0
 var trouble_uses := 0
 var walls_raised := 0
@@ -41,6 +41,18 @@ func _process(_delta):
 			if main.profile == null:  # a throwaway profile, deleted at the end
 				main.profile = Profile.create("autotest_bot")
 			main.new_game()
+		"deckbuild":  # D1: swap a card or two, then Done (exactly 20 different cards)
+			var screen: DeckScreen = main.deck_screen
+			assert(screen.visible, "the deck screen should be open")
+			assert(screen.chosen.size() == TroopDeck.DECK_SIZE, "the default deck should be full")
+			var outside: Array = screen.collection.filter(func(c): return not c in screen.chosen)
+			if randf() < 0.7 and not outside.is_empty():
+				screen.toggle(screen.chosen.pick_random())
+				assert(screen.done_button.disabled, "Done needs exactly 20 cards")
+				screen.toggle(outside.pick_random())
+			screen.finish()
+			assert(TroopDeck.valid_deck(main.your_cards, main.hero_key), "the deck should be valid")
+			decks_built += 1
 		"choose":
 			main.choose_hero(["pietr", "goblin_king"][runs % 2])  # take turns
 		"map":
@@ -179,14 +191,7 @@ func _process(_delta):
 				assert(main.chosen_group.is_empty(), "the group should have attacked")
 			group_attacks += 1
 		"shop":
-			if main.shop_kind == "cards":
-				assert(main.card_offer.size() <= TroopDeck.OFFER_SIZE, "too many cards on offer")
-				for card in main.card_offer.filter(func(t): return t["tier"] <= TroopDeck.max_tier(main.boss_level)):
-					if main.chips["you"] > card["unlock"] + 300 and not card["name"] in main.unlocked:
-						main.unlock_card(card)
-						unlocks += 1
-				main.leave_card_shop()
-				return false
+
 			var dwarf: bool = main.shop_kind == "dwarf"
 			assert(main.shop_offer.size() <= Shop.SHOP_OFFER, "too many shop items")
 			for item in main.shop_offer:
@@ -201,7 +206,7 @@ func _process(_delta):
 			runs += 1
 			print("run %d over (%s): boss %d, poker game %d, hp %d, chips %s, upgrades %s" % [runs, main.hero_key, main.boss_level, main.game_number, main.player_hp, main.chips, main.upgrades])
 			if runs >= 4:
-				print("unlocks: ", unlocks, ", troop cards picked: ", cards_bought, ", unlocked last run: ", main.unlocked)
+				print("decks built: ", decks_built, ", troop cards picked: ", cards_bought)
 				print("artefacts used: ", artefacts_used, ", lens uses: ", lens_uses, ", dwarf shop visits: ", dwarf_visits, ", sounds loaded: ", main.sfx.streams.size())
 				print("trouble: %d uses; walls raised: %d; reinforces: %d; profile: %s" % [trouble_uses,
 						walls_raised, reinforces, main.profile.summary()])

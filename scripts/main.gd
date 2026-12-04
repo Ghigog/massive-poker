@@ -86,12 +86,11 @@ var busy := false      # true while cards animate: the buttons wait
 var artefacts := []    # your unused Artefacts
 var pending_artefact = null  # an artefact waiting for you to click a troop
 var reinforce_card = null    # field full: a troop card waiting for you to click a troop (C1)
-var shop_kind := ""    # which shop is open: "hero", "dwarf" or "cards"
+var shop_kind := ""    # which shop is open: "hero" or "dwarf"
 var hero_key := "pietr"         # the hero you play (Units.HEROES)
 var boss_key := "goblin_king"   # the other one: the boss
 var shop_offer := []   # the items the hero shop or Dwarf Shop shows this visit (Shop.offer)
-var card_offer := []   # the cards the unlock shop shows after this boss (TroopDeck.offer)
-var unlocked := []     # names of the troop cards you unlocked with chips (whole run)
+var your_cards := []   # the 20 cards you picked on the deck screen (whole run)
 var your_deck: TroopDeck
 var boss_deck: TroopDeck
 var picked := []       # names of the units you picked from your deck this poker game
@@ -147,6 +146,7 @@ var world_map: WorldMap
 var menu_background: Control
 var shop_background: Control
 var compendium: Compendium
+var deck_screen: DeckScreen
 
 
 func _ready() -> void:
@@ -161,6 +161,9 @@ func _ready() -> void:
 	shop_background = preload("res://scripts/shop_background.gd").new()  # behind the shops
 	add_child(shop_background)
 	build_overlay()
+	deck_screen = DeckScreen.new()  # the deck builder (D1), once per run
+	deck_screen.done.connect(deck_chosen)
+	add_child(deck_screen)
 	compendium = Compendium.new()  # on top of everything
 	compendium.game = self
 	add_child(compendium)
@@ -566,46 +569,8 @@ func leave_dwarf_shop() -> void:
 
 
 func leave_shop() -> void:
-	card_offer = TroopDeck.offer(hero_key, boss_level, unlocked)  # stays while you shop
-	show_card_shop()
-
-
-func show_card_shop() -> void:
-	# After the hero shop: unlock new troop cards with chips. They join your deck
-	# for the rest of the run. Chips you spend here are gone from your betting stack.
-	phase = "shop"
-	shop_kind = "cards"
-	open_popup("Unlock troop cards - you have %d chips" % chips["you"])
-	make_label(popup_box, 13, false,
-			"Each unlock adds %d copies of the card to your deck for the rest of this run.\nKeep enough chips to bet!"
-			% TroopDeck.UNLOCK_COPIES)
-	discover(card_offer.map(func(t): return t["name"]))
-	if card_offer.is_empty():
-		make_label(popup_box, 13, false, "You've unlocked every card on offer!")
-	for card in card_offer:
-		var owned: bool = card["name"] in unlocked
-		var text := "%s (tier %d) - %s\n%d mana  ·  ATK %d  ·  HP %d  ·  %s row" % [card["name"], card["tier"],
-				"unlocked" if owned else "%d chips" % card["unlock"], card["cost"], card["attack"],
-				card["hp"], card["rows"][0]]
-		var button := make_button(popup_box, text, func(): unlock_card(card))
-		button.custom_minimum_size = Vector2(440, 50)
-		button.disabled = owned or chips["you"] <= card["unlock"]
-	make_button(popup_box, "Continue", leave_card_shop)
-	refresh()
-
-
-func unlock_card(card: Dictionary) -> void:
-	var log := []
-	var before: int = chips["you"]
-	chips["you"] = TroopDeck.unlock(card, chips["you"], unlocked, log)
-	if chips["you"] < before:
-		sfx.play("shop_buy")
-		sfx.play("chips")
-	write_log(log)
-	show_card_shop()
-
-
-func leave_card_shop() -> void:
+	# After the hero shop: on to the next boss (the unlock shop is gone: both decks are
+	# fixed for the run, see the deck screen)
 	close_popup()
 	boss_level += 1
 	if Shop.boss_in_biome(boss_level) == 1:  # the final boss is beaten: a new biome
@@ -742,7 +707,7 @@ func reset_run() -> void:
 	fight_count = 0
 	poison = Units.new_poison()
 	artefacts = Artefact.starting_artefacts()  # the Lens of Truth
-	unlocked = []
+	your_cards = []
 
 	trouble_wait = 0
 	world_map.biome = 1
@@ -764,11 +729,9 @@ func show_hero_choice() -> void:
 	for key in Units.HEROES:
 		var hero: Dictionary = Units.HEROES[key]
 		var other: Dictionary = Units.HEROES[Units.OTHER_HERO[key]]
-		var troops := PackedStringArray()
-		for unit_name in TroopDeck.STARTING_DECK[key]:
-			troops.append(unit_name)
-		var text := "%s\nTroops: %s (more join later)\nYou fight %s." % [Units.title(hero["name"]),
-				", ".join(troops), other["name"]]
+		var text := "%s\n%d troops (%s...) + %d effect cards: you build a deck of %d.\nYou fight %s." % [
+				Units.title(hero["name"]), hero["units"].size(), hero["units"][0]["name"],
+				Effects.EFFECT_CARDS.size(), TroopDeck.DECK_SIZE, other["name"]]
 		var button := make_button(popup_box, text, func(): choose_hero(key))
 		button.custom_minimum_size = Vector2(520, 76)
 		if not key in profile.heroes:
@@ -780,7 +743,6 @@ func choose_hero(key: String) -> void:
 	close_popup()
 	hero_key = key
 	boss_key = Units.OTHER_HERO[key]
-	unlocked = []  # card unlocks last one run
 	profile.runs += 1
 	profile.save()
 	player_name_label.text = "You (%s)" % ("Pietr" if key == "pietr" else "King")
@@ -790,6 +752,20 @@ func choose_hero(key: String) -> void:
 	world_map.hero_key = key
 	world_map.reset()
 	write_log(["You play %s. Beware, %s!" % [Units.HEROES[key]["name"], boss_name()]])
+	show_deck_screen()
+
+
+func show_deck_screen() -> void:
+	# Once per run, after choosing your hero (D1): pick 20 of your 23 cards.
+	phase = "deckbuild"
+	discover(TroopDeck.collection(hero_key).map(func(c): return c["name"]))
+	refresh()
+	deck_screen.open(TroopDeck.collection(hero_key), TroopDeck.default_deck(hero_key))
+
+
+func deck_chosen(cards: Array) -> void:
+	your_cards = cards
+	write_log(["Your deck: %d cards." % cards.size()])
 	show_map()
 
 
@@ -843,13 +819,10 @@ func start_deployment() -> void:
 	artefacts += Artefact.new_artefacts()
 	sfx.play("boss_appear")
 	var log := ["--- Deployment: boss %d ---" % boss_level]
-	# Fresh troop decks for both sides: starting cards, level cards, unlocks
-	your_deck = TroopDeck.new(TroopDeck.deck_cards(hero_key, unlocked))
-	var boss_unlocks := TroopDeck.boss_unlocks(boss_key, boss_level)
-	boss_deck = TroopDeck.new(TroopDeck.boss_deck_cards(boss_key, boss_level))
+	# Both decks start full again: yours from the deck screen, the boss's default deck
+	your_deck = TroopDeck.new(your_cards)
+	boss_deck = TroopDeck.new(TroopDeck.default_deck(boss_key))
 	picked = []
-	if not boss_unlocks.is_empty():
-		log.append("%s's deck holds: %s." % [Units.title(boss_name()), ", ".join(PackedStringArray(boss_unlocks))])
 	enemy_mana += pool + Shop.enemy_starting_mana(boss_level)  # the same pool, give or take
 	var enemy_before := enemy_army.duplicate()
 	enemy_mana = Units.ai_deploy(boss_key, enemy_mana, enemy_army, army, boss_deck.card_types(),
@@ -1594,10 +1567,11 @@ func finish(log: Array) -> void:
 # ---------- Drawing ----------
 
 func refresh() -> void:
-	menu_background.visible = phase in ["menu", "choose"]
+	menu_background.visible = phase in ["menu", "choose", "deckbuild"]
 	shop_background.visible = phase == "shop"
 	overlay.color.a = 0.2 if menu_background.visible or shop_background.visible else 0.6  # let the scene show
 	var phase_text: String = {"menu": "Main menu", "choose": "Choose your hero", "map": "World map",
+		"deckbuild": "Build your deck",
 		"deploy": "Deploy your troops, then Deal hand",
 		"dealing": "Dealing...", "betting": hand.street_name().capitalize() if hand else "",
 		"build": "Build your hand", "buy": "Buy troops, then Fight!",

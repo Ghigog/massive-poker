@@ -219,16 +219,9 @@ func draw_entry(pos: Vector2, width: float, unit_type: Dictionary, yours: bool) 
 	var name_width := bold.get_string_size(unit_type["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
 	var where := "· %s · %s" % [unit_type.get("role", "melee"), rows]
 	var text := describe(unit_type["name"])
-	if unit_type.has("unlock"):
-		if yours and game and unit_type["name"] in game.unlocked:
-			text += " Unlocked: in your deck."
-		elif yours:
-			text += " Tier %d: the unlock shop may offer it after a boss (%d chips)." % [unit_type["tier"], unit_type["unlock"]]
-		elif unit_type.has("from_boss"):
-			text += " In the boss's deck from boss %d." % unit_type["from_boss"]
-		else:  # the boss gets one extra per level after the first, cheapest first
-			var boss_key: String = Units.OTHER_HERO[game.hero_key] if game else "goblin_king"
-			text += " In the boss's deck from boss %d." % (TroopDeck.boss_extras(boss_key).find(unit_type) + 2)
+	if yours and game and not game.your_cards.is_empty():
+		text += " In your deck." if unit_type["name"] in game.your_cards.map(func(c): return c["name"]) \
+				else " Not in your deck."
 	draw_string(font, Vector2(x + name_width + 12, pos.y + 24), where, HORIZONTAL_ALIGNMENT_LEFT,
 			-1, 15, ROW_COLOUR)
 	# Stats, each in its own colour
