@@ -10,7 +10,7 @@ const FOLD_CONSOLATION := 10  # mana for the player who did NOT fold
 const STARTING_POOL := 200    # mana to deploy troops before the first hand of boss 1, for you
 const POOL_GROWTH := 100      # AND the boss, and how many more each later boss (see starting_pool)
 const BOSS_MANA_RATE := 50   # % of its hand score the AI boss gets: the player's edge (sim: ~93% wins at boss 1)
-const MANA_PER_HAND := 15   # guaranteed mana every poker game, even after a fold
+const MANA_PER_HAND := 10   # guaranteed mana every poker game, even after a fold
 
 # Each hand type gives [base mana, multiplier].
 # Mana = (base + value of the scoring cards) x multiplier.

@@ -8,12 +8,14 @@ A silly poker-powered auto-battler. Play as Pietr or the Goblin King, play heads
 
 0. **Choose your hero.** Pietr or the Goblin King. The other one is the boss. It starts as Gnomes vs Goblins; more units join at later bosses.
 1. **Bet.** Each round is one game of heads-up No-Limit Texas Hold'em against the boss, with the standard rules: blinds 5/10, four betting rounds (pre-flop, flop, turn, river), bet or raise any amount (min raise = the last bet or raise; buttons for min, half pot, pot, all-in, or the slider). You start with 800 chips. The best 7-card hand wins the pot. A banner says who won and with what; the winning cards are outlined. The boss's bets show as a small, medium or large pile of chips next to its cards.
-2. **Score.** Click 1 to 5 cards (yours and the table's) to build a hand, then confirm. Only the scoring cards count: `(base + card values) x mult`. Your best pick glows gold. Winning the pot gives bonus mana. If one player folds (a big red FOLD shows next to their cards, which turn grey), nobody scores that game, and the player who stayed in gets a small consolation. The boss scores its best hand too, but only gets half the mana: that's your edge.
-3. **Play cards.** You hold a hand of up to 5 cards from your deck, refilled at the start of every poker game. Click a card to play it with mana: a troop card summons one troop. At most **4 troops** per side on the field; once yours is full, a troop card heals one of your troops to full, or fortifies it (+25% max HP) if it's unhurt (click the card, then the troop). A played card is gone until the next boss; dead troops are gone. Unspent mana carries over. Cards you can afford glow, and Fight! asks first if you could still summon some. The boss plays from its own hand of 5.
-4. **Fight.** Each troop shows READY (attacks next fight) or "in N" (still charging); the line above the buttons sums up both sides. Before it you can raise a **Protective Wall** (40 mana): a 20 HP wall with Taunt that soaks up the enemy's attacks for one fight. The sides take turns. On yours, click one of your troops: every ready unit of that type attacks together, in one combined smash. Then click its target (outlined in red). Units that weren't needed to finish it off can attack again on a later turn. Skelly, the Kondor and the Harpy go as soon as you click them. Any troop can hit any enemy troop or the enemy hero, unless the enemy has a **Taunt** troop (shield badge): then that must be hit first. **Auto** lets your troops pick for the rest of the fight. Troops that have acted are greyed out. Hover a unit (or a buy button) to see what it does. Floating red numbers show the damage. Fight speed can be set to x1, x2 or x5. The slider next to the Sound button sets the volume (remembered between sessions).
+2. **Score.** Click 1 to 5 cards (yours and the table's) to build a hand, then confirm. Only the scoring cards count: `(base + card values) x mult`. Your best pick glows gold. Winning the pot gives bonus mana. If one player folds (a big red FOLD shows next to their cards, which turn grey), nobody scores that game, and the player who stayed in gets a small consolation; the folder's troops each take 10 damage. The boss scores its best hand too, but only gets half the mana: that's your edge.
+3. **Play cards.** At each new boss you get a pool of mana (bigger every boss) and a first hand to deploy with, then press Deal hand. You hold a hand of up to 5 cards from your deck, refilled at the start of every poker game. Click a card to play it with mana: a troop card summons one troop. At most **4 troops** per side on the field; once yours is full, a troop card heals one of your troops to full, or fortifies it (+25% max HP) if it's unhurt (click the card, then the troop). A played card is gone until the next boss; dead troops are gone. Unspent mana carries over. Cards you can afford glow, and Fight! asks first if you could still summon some. The boss plays from its own hand of 5.
+4. **Fight.** Each troop shows READY (attacks next fight) or "in N" (still charging); the line above the buttons sums up both sides. The sides take turns. On yours, click one of your troops: every ready unit of that type attacks together, in one combined smash. Then click its target (outlined in red). Units that weren't needed to finish it off can attack again on a later turn. Skelly, the Kondor and the Harpy go as soon as you click them. Any troop can hit any enemy troop or the enemy hero, unless the enemy has a **Taunt** troop (shield badge): then that must be hit first. **Auto** lets your troops pick for the rest of the fight. Troops that have acted are greyed out. Hover a unit (or a buy button) to see what it does. Floating red numbers show the damage. Fight speed can be set to x1, x2 or x5. The slider next to the Sound button sets the volume (remembered between sessions).
 
 **Win:** bring the boss to 0 HP or take all its chips. You then visit the hero shop (run by a grumpy dwarf shopkeeper), and face a tougher boss (who brings you a fresh stake of 500 chips). Everything is paid with **chips**, the same chips you bet with, so it pays to save some.
 **Lose:** your HP hits 0 or you run out of chips.
+
+**Artefacts** are found on the world map (a glowing lens on one branch of the road): the Lens of Truth shows the table cards still to come, once per poker game. During a fight the **Pouch** button shows your artefacts.
 
 A run is 6 bosses (the 6th is the final boss), then a new, harder biome. Your profile keeps your heroes and stats. The Menu button (or Esc) pauses the game: resume, go back to the main menu or save and quit. Your profile is saved all the time; a run in progress isn't saved yet.
 
@@ -21,7 +23,21 @@ A run is 6 bosses (the 6th is the final boss), then a new, harder biome. Your pr
 
 ### Units
 
-**Your deck.** Each hero has 23 cards: 14 troops (below, plus a variant of each) and 9 effect cards (Hail, Storm, Gale, Earthquake, Firestorm, Health Potion, Jungle Juice, Protective Wall, Chips to Mana). After choosing your hero you pick 20 of them on the deck screen; the boss has its own deck of 20. Both decks are complete from boss 1. (Effect cards can't be played yet.)
+**Your deck.** Each hero has 23 cards: 14 troops (below, plus a variant of each) and 9 effect cards (Hail, Storm, Gale, Earthquake, Firestorm, Health Potion, Jungle Juice, Protective Wall, Chips to Mana). After choosing your hero you pick 20 of them on the deck screen; the boss has its own deck of 20. Both decks are complete from boss 1.
+
+**Effect cards** (played from your hand before a fight, like troops; the boss plays them too):
+
+| Card | Mana | Effect |
+|---|---|---|
+| Hail | 30 | 3 damage to every enemy troop |
+| Storm | 40 | Enemy ranged troops sit out the next fight |
+| Gale | 35 | Every enemy troop loses 1 charge |
+| Earthquake | 30 | 4 damage to every troop, both sides |
+| Firestorm | 20 | 6 damage to the enemy hero |
+| Health Potion | 25 | One of your troops back to full HP (click it) |
+| Jungle Juice | 40 | Your melee troops deal +50% damage next fight |
+| Protective Wall | 40 | A 20 HP wall with Taunt for the next fight (not one of your 4 troops) |
+| Chips to Mana | 0 | 10 chips become 5 mana |
 
 | Pietr's | | The Goblin King's | |
 |---|---|---|---|
@@ -49,6 +65,7 @@ Balance simulation (Python 3, no other dependencies; no betting, best hands, bot
 cd prototype
 python sim.py        # boss 1
 python sim.py 1 2 3  # several bosses
+python bet_sim.py    # with real betting: is folding while ahead too strong?
 ```
 
 ## Project layout
@@ -63,6 +80,7 @@ python sim.py 1 2 3  # several bosses
 | `prototype/trouble.py` | Look for Trouble, the gamble pile |
 | `prototype/shop.py` | Shop upgrades (paid in chips), boss HP and chips scaling |
 | `prototype/sim.py` | Balance simulation |
+| `prototype/bet_sim.py` | Betting simulation (fold strategies) |
 | `project.godot`, `scenes/`, `scripts/` | The Godot game (see `docs/godot_port.md`) |
 
 The rules modules contain no `print`/`input`. They write to a `log` list, which keeps them easy to port to Godot.

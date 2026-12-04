@@ -60,6 +60,8 @@ var boss_name := "Goblin King"   # the boss on this run (set by the main scene)
 var hero_key := "pietr"          # who walks the map: "pietr" or "goblin_king" (main scene)
 var biome := 1          # which biome the map shows (set by the main scene before reset)
 var first_level := 1    # the boss level of the biome's first boss
+var owned_artefacts := []  # names of the artefacts you have (main scene): their pickups hide
+var pickup_placed := false # this biome's map pickup (A1) is on the road already
 
 
 func _init() -> void:
@@ -77,6 +79,7 @@ func _process(_delta: float) -> void:
 
 func reset() -> void:
 	steps.clear()
+	pickup_placed = false
 	decor.clear()
 	make_steps(6)
 	current = steps[0][0]
@@ -101,6 +104,10 @@ func make_steps(count: int) -> void:
 			var pos := Vector2(FIRST_X + n * STEP_GAP + rng.randf_range(-20, 20), y + rng.randf_range(-35, 35))
 			step.append({"name": names[i], "kind": plan["kind"], "level": plan["level"], "pos": pos,
 					"step": n})
+		# A1: the first fork of each biome holds an artefact on one branch (the Lens of Truth)
+		if step.size() == 2 and not pickup_placed:
+			step[1]["artefact"] = Artefact.LENS_OF_TRUTH
+			pickup_placed = true
 		steps.append(step)
 		if n > 0:
 			make_decor(n - 1)
@@ -280,8 +287,21 @@ func draw_waypoint(waypoint: Dictionary) -> void:
 	var title: String = waypoint["name"]
 	var sub: String = {"start": "Start", "shop": "Dwarf Shop"}.get(waypoint["kind"],
 			boss_title(waypoint["level"]))
+	if waypoint.has("artefact") and not waypoint["artefact"]["name"] in owned_artefacts \
+			and not waypoint in visited:
+		draw_lens(pos + Vector2(30, -34))
+		label(pos + Vector2(30, -62), waypoint["artefact"]["name"], 12, Color("#80deea"))
 	label(pos + Vector2(0, 48), title, 15, Color.WHITE)
 	label(pos + Vector2(0, 66), sub, 12, Color("#fff59d") if open else Color("#e0e0e0"))
+
+
+func draw_lens(pos: Vector2) -> void:
+	# A magnifying glass with a soft glow: an artefact to pick up here (A1)
+	var glow := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 300.0)
+	draw_circle(pos, 20, Color(0.5, 0.9, 1, 0.15 + 0.2 * glow))
+	draw_line(pos + Vector2(6, 6), pos + Vector2(16, 16), Color("#5d4037"), 5)
+	draw_circle(pos, 10, Color(0.7, 0.95, 1, 0.8))
+	draw_arc(pos, 10, 0, TAU, 24, Color("#ffca28"), 3)
 
 
 func boss_title(level: int) -> String:

@@ -13,8 +13,8 @@ const BOSS_CHIPS_GROWTH := 100   # ...and how many more each later boss brings (
 const HERO_ITEMS := [
 	{"name": "Combat Training", "cost": 50, "key": "mana_bonus", "value": 5,
 		"description": "+5% mana from scoring hands"},
-	{"name": "Healthy Breakfast", "cost": 100, "key": "max_hp", "value": 10,
-		"description": "+10 maximum HP"},
+	{"name": "Healthy Breakfast", "cost": 100, "key": "max_hp", "value": 40,
+		"description": "+40 maximum HP"},
 ]
 
 # The Dwarf Shop is a stop on the road after every boss from boss 2: upgrades for your units.

@@ -1,21 +1,14 @@
 class_name Artefact
 extends RefCounted
-## Artefacts: free cards with a special effect. Port of prototype/artefacts.py.
-## Most are one-use and vanish after being played: you get ARTEFACTS_PER_BOSS at the start
-## of every boss, and unused ones carry over. Some recharge instead ("recharge": poker games
-## until it can be used again), like the Lens of Truth you start with.
+## Artefacts: free cards with a special effect, found on the world map (A1). Port of
+## prototype/artefacts.py. You start a run with none. The map holds artefacts to pick up
+## (only the Lens of Truth so far: one per biome, on one branch of the road; skipped if you
+## already have it). Found artefacts stay for the whole run and can be used once per poker
+## game ("recharge": 1). In a fight they are also in your pouch (the Pouch button, A2).
 ##
 ## To add one: add an entry to ARTEFACT_TYPES and a branch in apply().
 ## "target" says what it works on:
-##   "back troop" - one of your back-row troops (the player clicks it)
 ##   "table"      - the poker game being played (the target is the PokerGame)
-
-const ARTEFACTS_PER_BOSS := 1
-
-const ARTEFACT_TYPES := [
-	{"name": "Forward March!", "effect": "forward_march", "target": "back troop",
-		"description": "Move one of your troops from the back row to the front row."},
-]
 
 var name: String
 var description: String
@@ -26,7 +19,8 @@ var charge := 0       # poker games until it's ready again
 var used := false
 
 const LENS_OF_TRUTH := {"name": "Lens of Truth", "effect": "lens_of_truth", "target": "table",
-	"recharge": 10, "description": "Reveals every table card still to come this poker game. Recharges in 10 poker games."}
+	"recharge": 1, "description": "Reveals every table card still to come this poker game. Once per poker game."}
+const ARTEFACT_TYPES := [LENS_OF_TRUTH]  # the ones the map can hold
 
 
 func _init(artefact_type: Dictionary) -> void:
@@ -37,9 +31,14 @@ func _init(artefact_type: Dictionary) -> void:
 	recharge = artefact_type.get("recharge", 0)
 
 
-static func starting_artefacts() -> Array:
-	# What you have at the start of a run.
-	return [Artefact.new(LENS_OF_TRUTH)]
+static func find(artefact_type: Dictionary, owned: Array, log: Array) -> bool:
+	# A map pickup: the artefact joins `owned` (your Artefacts) unless you already have one
+	# of that kind. Returns true if it was new.
+	if owned.any(func(a): return a.name == artefact_type["name"]):
+		return false
+	owned.append(Artefact.new(artefact_type))
+	log.append("You find the %s! %s" % [artefact_type["name"], artefact_type["description"]])
+	return true
 
 
 func ready() -> bool:
@@ -49,14 +48,6 @@ func ready() -> bool:
 func tick() -> void:
 	# Called at the start of every poker game: recharging artefacts count down.
 	charge = max(0, charge - 1)
-
-
-static func new_artefacts(count := ARTEFACTS_PER_BOSS) -> Array:
-	# Random artefacts for the start of a boss (only one type exists so far).
-	var list := []
-	for i in count:
-		list.append(Artefact.new(ARTEFACT_TYPES.pick_random()))
-	return list
 
 
 func can_target(unit) -> bool:
@@ -87,13 +78,5 @@ func apply(on, army: Array, log: Array) -> bool:
 				return false
 			hand.revealed = true
 			log.append("The Lens of Truth shows the table to come: " + Rules.cards_text(hand.upcoming_board()))
-			return true
-		"forward_march":
-			var unit: Unit = on
-			# To the end of the front row, so it's hit after the troops already there
-			unit.row = "front"
-			army.erase(unit)
-			army.append(unit)
-			log.append("Forward March! The %s moves to the front row." % unit.name)
 			return true
 	return false

@@ -34,7 +34,7 @@ import random
 REBIRTH_CHANCE = 30    # % chance a fallen Phoenix is reborn with half its hp
 BONUS_MULTIPLIER = 2   # damage against the unit you're strong against
 HERO_RETALIATION = 2   # hero fights back so units don't survive indefinitely
-FOLD_DAMAGE = 2        # if you fold, you suffer a soft damage to units on your battlefield. stops permafolding if ahead.
+FOLD_DAMAGE = 10       # every troop of the folder takes this: stops permafolding when ahead (bet_sim.py)
 
 DRUNK_MISS = 10        # % chance an Inebriated Goblin misses
 THROW_MULTIPLIER = 3   # a thrown Goblin hits your hero for 3x its attack (and dies)
@@ -114,21 +114,21 @@ GNOME, ARCHER, PHOENIX, TURTLE, FROG, PIRANHA, BEAR = PIETR_UNITS
 
 # The Goblin King's troops
 GOBLIN_UNITS = [
-    {"name": "Inebriated Goblin", "role": "melee", "key": "goblin", "cost": 20, "attack": 24, "hp": 8, "cooldown": 1,
+    {"name": "Inebriated Goblin", "role": "melee", "key": "goblin", "cost": 20, "attack": 31, "hp": 10, "cooldown": 1,
      "rows": ["front"], "ability": "drunk", "loot": 5},
-    {"name": "Mr Skelly", "role": "ranged", "key": "skelly", "cost": 60, "attack": 18, "hp": 14, "cooldown": 3,
+    {"name": "Mr Skelly", "role": "ranged", "key": "skelly", "cost": 60, "attack": 23, "hp": 18, "cooldown": 3,
      "rows": ["back"], "ability": "wheel", "loot": 10},
-    {"name": "Bulbous Kondor", "role": "tank", "key": "kondor", "cost": 100, "attack": 0, "hp": 50, "cooldown": 2,
-     "rows": ["front"], "ability": "support", "bite": 108, "bite_cooldown": 4, "loot": 15, "taunt": True},
-    {"name": "Harpy", "role": "support", "key": "harpy", "cost": 40, "attack": 18, "hp": 10, "cooldown": 2,
+    {"name": "Bulbous Kondor", "role": "tank", "key": "kondor", "cost": 100, "attack": 0, "hp": 65, "cooldown": 2,
+     "rows": ["front"], "ability": "support", "bite": 140, "bite_cooldown": 4, "loot": 15, "taunt": True},
+    {"name": "Harpy", "role": "support", "key": "harpy", "cost": 40, "attack": 23, "hp": 13, "cooldown": 2,
      "rows": ["back"], "ability": "insult", "loot": 10},
     # Unlockable cards: plain stats for now. Tuned with python sim.py cards. Cheap cards
     # that are too weak make your draws worse (3/9 Bees did), so they hit a bit harder.
-    {"name": "Swarm of Bees", "role": "melee", "key": "bees", "cost": 25, "attack": 24, "hp": 9, "cooldown": 1,
+    {"name": "Swarm of Bees", "role": "melee", "key": "bees", "cost": 25, "attack": 31, "hp": 12, "cooldown": 1,
      "rows": ["front"], "ability": "poison", "loot": 5},
-    {"name": "Helicopter", "role": "ranged", "key": "helicopter", "cost": 70, "attack": 60, "hp": 20, "cooldown": 2,
+    {"name": "Helicopter", "role": "ranged", "key": "helicopter", "cost": 70, "attack": 78, "hp": 26, "cooldown": 2,
      "rows": ["back"], "loot": 10},
-    {"name": "Headless Horseman", "role": "melee", "key": "horseman", "cost": 130, "attack": 108, "hp": 56,
+    {"name": "Headless Horseman", "role": "melee", "key": "horseman", "cost": 130, "attack": 140, "hp": 73,
      "cooldown": 2, "rows": ["front"], "loot": 15},
 ]
 GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN = GOBLIN_UNITS
@@ -157,13 +157,13 @@ PIETR_VARIANTS = [
     variant(BEAR, "Giant Mechanical Panda", "panda", 0.5, attack=84, hp=80),
 ]
 GOBLIN_VARIANTS = [
-    variant(GOBLIN, "Hungover Goblin", "hungover_goblin", 0.6, attack=18, hp=10),
-    variant(SKELLY, "Mrs Skelly", "mrs_skelly", 0.8, attack=24, hp=12),
-    variant(KONDOR, "Bald Kondor", "bald_kondor", 0.5, hp=42, bite=132),
-    variant(HARPY, "Shrieking Harpy", "shrieking_harpy", 0.4, attack=12, hp=13),
-    variant(BEES, "Swarm of Wasps", "wasps", 0.9, attack=30, hp=7),
-    variant(HELICOPTER, "Gyrocopter", "gyrocopter", 0.5, attack=48, hp=25),
-    variant(HORSEMAN, "Headless Horsewoman", "horsewoman", 0.75, attack=126, hp=48),
+    variant(GOBLIN, "Hungover Goblin", "hungover_goblin", 0.6, attack=23, hp=13),
+    variant(SKELLY, "Mrs Skelly", "mrs_skelly", 0.8, attack=31, hp=16),
+    variant(KONDOR, "Bald Kondor", "bald_kondor", 0.5, hp=55, bite=172),
+    variant(HARPY, "Shrieking Harpy", "shrieking_harpy", 0.4, attack=16, hp=17),
+    variant(BEES, "Swarm of Wasps", "wasps", 0.9, attack=39, hp=9),
+    variant(HELICOPTER, "Gyrocopter", "gyrocopter", 0.5, attack=62, hp=32),
+    variant(HORSEMAN, "Headless Horsewoman", "horsewoman", 0.75, attack=164, hp=62),
 ]
 PIETR_UNITS += PIETR_VARIANTS
 GOBLIN_UNITS += GOBLIN_VARIANTS
