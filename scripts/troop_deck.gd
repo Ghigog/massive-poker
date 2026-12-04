@@ -104,6 +104,11 @@ static func valid_deck(cards: Array, hero_key: String) -> bool:
 # ---------- Display order (Godot only: the deck screen, your hand, the compendium) ----------
 
 const SECTIONS := ["melee", "ranged", "tank", "support", "effect"]  # in this order
+const SECTION_TITLES := {"melee": "Melee", "ranged": "Ranged", "tank": "Tanks", "support": "Support",
+	"effect": "Effect cards"}
+# Each section's card border colour (deck screen, hand, compendium frames)
+const SECTION_COLOURS := {"melee": Color("#e53935"), "ranged": Color("#43a047"), "tank": Color("#1e88e5"),
+	"support": Color("#ab47bc"), "effect": Color("#fdd835")}
 
 
 static func section(card: Dictionary) -> String:

@@ -1937,6 +1937,14 @@ func make_hand_card(card: Dictionary, shopping: bool) -> Button:
 	var button := make_button(unit_row, "", func(): play_card(card))
 	unit_row.remove_child(button)  # the caller adds it
 	button.custom_minimum_size = Vector2(196, 54)
+	# The border shows the card's type: melee, ranged, tank, support or effect (#2)
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var style := button.get_theme_stylebox(state)
+		if style is StyleBoxFlat:
+			style = style.duplicate()
+			style.set_border_width_all(3)
+			style.border_color = TroopDeck.SECTION_COLOURS[TroopDeck.section(card)]
+			button.add_theme_stylebox_override(state, style)
 	if troop:
 		button.tooltip_text = Compendium.unit_tooltip(upgraded(card))
 	else:

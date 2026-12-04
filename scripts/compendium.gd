@@ -219,7 +219,7 @@ func draw_entry(pos: Vector2, width: float, unit_type: Dictionary, yours: bool) 
 	# The picture in a little frame
 	var frame := Rect2(pos, Vector2(88, 88))
 	draw_rect(frame, Color("#e8dcc0"))
-	draw_rect(frame, FADED_INK, false, 2.0)
+	draw_rect(frame, TroopDeck.SECTION_COLOURS[TroopDeck.section(unit_type)].darkened(0.2), false, 3.0)
 	var x := pos.x + 104
 	if game and not unit_type["name"] in game.discovered:  # no spoilers
 		draw_string(bold, frame.get_center() + Vector2(-10, 14), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, FADED_INK)
