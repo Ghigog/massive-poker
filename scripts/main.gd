@@ -981,10 +981,12 @@ func confirm_hand() -> void:
 
 
 func buy(unit_type: Dictionary) -> void:
+	# Click: one unit. Shift+click: as many as your points allow.
+	var all := Input.is_key_pressed(KEY_SHIFT)
 	if unit_type["rows"].size() > 1:
-		ask_row(unit_type)  # e.g. the Phoenix: front or back?
+		ask_row(unit_type, all)  # e.g. the Phoenix: front or back?
 	else:
-		buy_in_row(unit_type, unit_type["rows"][0])
+		buy_in_row(unit_type, unit_type["rows"][0], all)
 
 
 func can_pick(unit_type: Dictionary) -> bool:
@@ -995,24 +997,35 @@ func can_pick(unit_type: Dictionary) -> bool:
 	return your_deck.count(unit_type) > 0 and picked.size() < TroopDeck.PICKS
 
 
-func ask_row(unit_type: Dictionary) -> void:
+func ask_row(unit_type: Dictionary, all := false) -> void:
 	# Pick the row for a unit that can stand in either. Cancel skips the purchase.
-	open_popup("Where should your %s stand?" % unit_type["name"])
+	# all: buy as many as your points allow (Shift+click), all in that row.
+	open_popup("Where should your %s%s stand?" % [unit_type["name"], "s" if all else ""])
 	for row in unit_type["rows"]:
 		var button := make_button(popup_box, Units.ROW_HELP[row], func():
 			close_popup()
-			buy_in_row(unit_type, row))
+			buy_in_row(unit_type, row, all))
 		button.custom_minimum_size.x = 420
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	make_button(popup_box, "Cancel", close_popup)
 
 
-func buy_in_row(unit_type: Dictionary, row: String) -> void:
+func buy_in_row(unit_type: Dictionary, row: String, all := false) -> void:
+	# all: keep buying while the points last (Shift+click)
 	if not can_pick(unit_type):
 		return
 	var log := []
 	var before := points
-	points = Units.buy_unit(upgraded(unit_type), army, points, log, "You", row)
+	var bought := 0
+	var unit := upgraded(unit_type)
+	points = Units.buy_unit(unit, army, points, log, "You", row)  # says so if you can't afford it
+	if points < before:
+		bought = 1
+	while all and bought > 0 and points >= unit["cost"]:
+		points = Units.buy_unit(unit, army, points, log, "You", row)
+		bought += 1
+	if bought > 1:  # one log line instead of one per unit
+		log = ["You recruit %d %s." % [bought, unit_type["name"]]]
 	if points < before:
 		if phase != "deploy" and not unit_type["name"] in picked:  # first one uses a card
 			picked.append(unit_type["name"])
@@ -1524,7 +1537,9 @@ func update_unit_row() -> void:
 	for unit_type in offer:
 		var button := make_button(unit_row, "", func(): buy(unit_type))
 		button.custom_minimum_size = Vector2(158, 54)
-		button.tooltip_text = Compendium.unit_tooltip(upgraded(unit_type))
+		button.tooltip_text = Compendium.unit_tooltip(upgraded(unit_type)) + "
+
+Shift+click: buy as many as your points allow."
 		var face := HBoxContainer.new()
 		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		face.set_anchors_preset(Control.PRESET_FULL_RECT)

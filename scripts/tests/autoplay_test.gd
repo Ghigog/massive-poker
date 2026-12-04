@@ -42,6 +42,9 @@ func _process(_delta):
 				main.close_popup()
 				assert(Engine.time_scale == scale, "resume should restore the speed")
 			var types: Array = main.your_deck.card_types()
+			if randf() < 0.5:  # Shift+click: as many as the points allow
+				main.buy_in_row(types[0], types[0]["rows"][0], true)
+				assert(main.points < types[0]["cost"], "buy max should spend the points")
 			while main.points >= types[0]["cost"]:  # spend the whole pool
 				var t: Dictionary = types.filter(func(x): return x["cost"] <= main.points).pick_random()
 				main.buy_in_row(t, t["rows"][0])
