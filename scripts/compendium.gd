@@ -48,7 +48,7 @@ static func describe(unit_name: String) -> String:
 		"Mr Skelly": "Back row. Rolls his wheel over the whole enemy front row. With a Kondor on his side, the wheel rolls down its back into the enemy back row for %dx damage." % Units.WHEEL_COMBO,
 		"Bulbous Kondor": "Big, bulbous tank. Doesn't attack: it throws its own Goblins at the enemy hero, and every %d rounds bites the priciest enemy troop (or the enemy hero) for %d." % [Units.KONDOR["bite_cooldown"], Units.KONDOR["bite"]],
 		"Harpy": "Support. Insults every enemy Gnome and Elven Archer: double damage taken this fight and the next %d. Then pecks one of them (or the nearest troop)." % Units.WEAKENED_FIGHTS,
-		"Swarm of Bees": "Angry, buzzing and cheap. Front-liners. Every sting adds 1 poison, to troops and heroes alike: a troop takes its poison at the start of each turn, a hero at the end of each fight. It builds up until a Frog cures it.",
+		"Swarm of Bees": "Angry, buzzing and cheap. Front-liners. Every sting adds 1 poison, to troops and heroes alike: a troop takes its poison at the start of each turn, a hero at the end of each fight. More stings stack it up; %d ticks after the last sting it wears off (or a Frog cures it)." % Units.POISON_TURNS,
 		"Helicopter": "Whirrs over the back row and shoots it up. Where did the goblins even get this?",
 		"Headless Horseman": "Charges in with a joust, head tucked under his arm. A heavy front-line hitter.",
 	}

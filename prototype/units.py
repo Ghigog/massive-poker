@@ -43,10 +43,12 @@ WEAKENED_MULTIPLIER = 2  # an insulted (weakened) unit takes double damage...
 WEAKENED_FIGHTS = 2      # ...for the rest of this fight and the next 2
 LOOT_CHIPS = 25         # chips a unit drops when your units kill it (chance: "loot")
 INSULT_TARGETS = ("Gnome", "Elven Archer")  # who the Harpy's insults hurt
-# Poison (the Bees): every hit adds 1 poison to the target, unit or hero. A poisoned unit
-# takes its poison as damage at the start of each of its turns; a poisoned hero at the end
-# of each fight. Poison stays until cured: the Frog cures its whole side (hero included)
-# every CURE_EVERY turns of its own, and still attacks.
+# Poison (the Bees): every hit adds 1 poison to the target, unit or hero, and sets it to
+# last POISON_TURNS more ticks. A poisoned unit takes its poison as damage at the start of
+# each of its turns; a poisoned hero at the end of each fight. After POISON_TURNS ticks
+# without a new sting it wears off. The Frog cures its whole side (hero included) every
+# CURE_EVERY turns of its own, and still attacks.
+POISON_TURNS = 3
 CURE_EVERY = 3
 
 # The Protective Wall (replaces the old Shield wall stance): before a fight you can raise a
@@ -209,6 +211,7 @@ class Unit:
         self.acted = False    # had its turn in this fight (others prefer to hit those)
         self.taunt = unit_type.get("taunt", False)  # enemies must attack it first
         self.poison = 0       # damage it takes at the start of each of its turns (Bees)
+        self.poison_turns = 0  # ticks left before the poison wears off
         self.turns = 0        # turns it has had (the Frog cures every CURE_EVERY)
 
 
@@ -280,8 +283,16 @@ def end_of_fight(*armies, log=None):
 
 
 def new_poison():
-    """The heroes' poison: {"you": stacks, "enemy": stacks}. Lasts across fights."""
-    return {"you": 0, "enemy": 0}
+    """The heroes' poison: {"you": damage per fight, "enemy": ..., "you_turns": fights
+    left before it wears off, "enemy_turns": ...}. Kept across fights."""
+    return {"you": 0, "enemy": 0, "you_turns": 0, "enemy_turns": 0}
+
+
+def poison_tick(amount, turns):
+    """One poison tick: (damage now, poison left, ticks left). It wears off after its
+    last tick."""
+    turns -= 1
+    return amount, (amount if turns > 0 else 0), max(turns, 0)
 
 
 def begin_fight(army, enemy_army, poison, log):
@@ -413,14 +424,17 @@ def fight_round(army, enemy_army, hp, boss_hp, log, you_first=True, poison=None)
 
 
 def poison_heroes(poison, hp, boss_hp, boss_name, log):
-    """End of a fight: poisoned heroes take their poison. Returns (your hp, boss hp)."""
-    if poison["you"]:
-        hp -= poison["you"]
-        log.append(f"Poison burns you for {poison['you']} damage!")
-    if poison["enemy"]:
-        boss_hp -= poison["enemy"]
-        log.append(f"Poison burns {boss_name} for {poison['enemy']} damage!")
-    return hp, boss_hp
+    """End of a fight: poisoned heroes take their poison (one tick). Returns (your hp,
+    boss hp)."""
+    hps = {"you": hp, "enemy": boss_hp}
+    for side, name in (("you", "you"), ("enemy", boss_name)):
+        if poison[side]:
+            damage, poison[side], poison[side + "_turns"] = poison_tick(poison[side], poison[side + "_turns"])
+            hps[side] -= damage
+            log.append(f"Poison burns {name} for {damage} damage!")
+            if not poison[side]:
+                log.append(f"The poison on {name} wears off.")
+    return hps["you"], hps["enemy"]
 
 
 def other_side(side):
@@ -438,8 +452,10 @@ def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log, poison=None, 
     unit.acted = True
     unit.turns += 1
     if unit.poison:
-        unit.hp -= unit.poison
-        log.append(f"Poison burns {unit.name} for {unit.poison} damage.")
+        damage, unit.poison, unit.poison_turns = poison_tick(unit.poison, unit.poison_turns)
+        unit.hp -= damage
+        log.append(f"Poison burns {unit.name} for {damage} damage."
+                   + ("" if unit.poison else " It wears off."))
         if unit.hp <= 0:
             log.append(f"{unit.name} has fallen!")
             attackers.remove(unit)
@@ -504,9 +520,9 @@ def cure(frog, army, poison, side, log):
     if not poisoned and not hero_poisoned:
         return
     for u in poisoned:
-        u.poison = 0
+        u.poison = u.poison_turns = 0
     if hero_poisoned:
-        poison[side] = 0
+        poison[side] = poison[side + "_turns"] = 0
     log.append(f"{frog.name} croaks a healing song: the poison is cured!")
 
 
@@ -519,8 +535,10 @@ def hit_hero(unit, army, hero_hp, hero_name, log, poison=None, side="you"):
     log.append(f"{unit.name} hits {hero_name} for {damage} damage!")
     if unit.ability == "poison" and poison is not None:
         poison[other_side(side)] += 1
+        poison[other_side(side) + "_turns"] = POISON_TURNS
         who = "You are" if hero_name == "you" else f"{title(hero_name)} is"
-        log.append(f"{who} poisoned! ({poison[other_side(side)]} per fight)")
+        log.append(f"{who} poisoned! ({poison[other_side(side)]} per fight, "
+                   f"for {POISON_TURNS} fights)")
     unit.hp -= HERO_RETALIATION
     log.append(f"{hero_name} fights back for {HERO_RETALIATION} damage!")
     if unit.hp <= 0:
@@ -608,7 +626,9 @@ def hit(unit, target, damage, defenders, log):
     if target.hp > 0:
         if unit.ability == "poison":
             target.poison += 1
-            log.append(f"{target.name} is poisoned! ({target.poison} per turn)")
+            target.poison_turns = POISON_TURNS
+            log.append(f"{target.name} is poisoned! ({target.poison} per turn, "
+                       f"for {POISON_TURNS} turns)")
         return 0
 
     if target.ability == "rebirth":

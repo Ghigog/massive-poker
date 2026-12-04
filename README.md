@@ -29,7 +29,7 @@ Everything except Gnomes and Goblins is unlocked during a run. The boss gets the
 | **Elven Archer** | Back row, hard hitter, x2 vs Kondor | **Mr Skelly with the Wheel** | Rolls a wheel over your whole front row |
 | **Phoenix** | Front or back, may rise from the ashes, x2 vs Skelly | **Bulbous Kondor** | Tank that throws Goblins at your face, powers up the wheel and bites your priciest unit |
 | **Turtle** | Monocled tank, shell blocks one wheel hit | **Harpy** | Insults every Gnome and Archer (double damage taken for a while), then pecks one |
-| *Mini Battle Frog* | Unlockable, cheap front-liner, cures poison every 3 turns | *Swarm of Bees* | Unlockable, cheap front-liner, poison stings that stack (heroes too) |
+| *Mini Battle Frog* | Unlockable, cheap front-liner, cures poison every 3 turns | *Swarm of Bees* | Unlockable, cheap front-liner, poison stings that stack (heroes too) and wear off after 3 ticks |
 | *Piranha Plant* | Unlockable, sturdy front-liner | *Helicopter* | Unlockable, back row |
 | *Giant Mechanical Bear* | Unlockable, heavy front-liner | *Headless Horseman* | Unlockable, heavy front-liner |
 
