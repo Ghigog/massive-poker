@@ -1,5 +1,7 @@
 extends SceneTree
-# Headless smoke test: plays full runs with a dumb bot. Delete when not needed.
+# Headless smoke test: plays 4 runs with a dumb bot (alternating heroes). A run stops after
+# MAX_BOSS bosses so the test stays quick (scripts/tests/smoke.sh: under 3 minutes).
+const MAX_BOSS := 3
 var main
 var runs := 0
 var frames := 0
@@ -34,6 +36,9 @@ func _process(_delta):
 		"choose":
 			main.choose_hero(["pietr", "goblin_king"][runs % 2])  # take turns
 		"map":
+			if main.boss_level > MAX_BOSS:  # far enough: end the run here
+				main.finish(["Smoke test: boss limit reached."])
+				return false
 			if main.world_map.state == "choosing":
 				main.world_map.travel(main.world_map.choices().pick_random())
 		"betting":

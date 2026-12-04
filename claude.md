@@ -49,7 +49,7 @@ Exact numbers live in the code (see Files). This section is about mechanics.
 ## Commands
 - Sim: from `prototype/`: `python sim.py [boss levels]`, `python sim.py cards [levels]` (unlockable card stats), `python sim.py tune`.
 - Godot editor/game: `D:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe` (F5 runs the game).
-- Godot smoke test (bot plays 4 runs, alternating heroes):
+- Godot smoke test (bot plays 4 runs, alternating heroes, up to boss 3 each; under 3 minutes): `sh scripts/tests/smoke.sh` (Git Bash; prints a summary, exits 1 on script errors or failed asserts). Raw command:
   `D:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://scripts/tests/autoplay_test.gd`
   After adding a new `class_name` script, run once with `--headless --path . --import` first.
 
