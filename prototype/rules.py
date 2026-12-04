@@ -8,7 +8,7 @@ from itertools import combinations
 
 # ---------- Settings (placeholder numbers, tune later) ----------
 
-PLAYER_HP = 80              # your hero's HP (boss HP is in shop.py)
+PLAYER_HP = 200              # your hero's HP (boss HP is in shop.py)
 FOLD_CONSOLATION = 10       # mana for the player who did NOT fold (placeholder)
 STARTING_POOL = 200         # mana to deploy troops before the first hand of boss 1, for you
 POOL_GROWTH = 100           # AND the boss, and how many more each later boss (see starting_pool).

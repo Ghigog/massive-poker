@@ -35,7 +35,7 @@ Everything except Gnomes and Goblins is unlocked during a run. The boss gets the
 
 **Variants.** Every troop also has a variant card: the same troop in other colours, with slightly different stats (Gnome Brawler, Elven Longbow, Frost Phoenix, Snapping Turtle, Mini Battle Toad, Venus Flytrap, Giant Mechanical Panda; Hungover Goblin, Mrs Skelly, Bald Kondor, Shrieking Harpy, Swarm of Wasps, Gyrocopter, Headless Horsewoman). 14 troop cards per hero. Variants are unlocked like the others; the boss gets each one a boss after its base troop. The compendium shows them on a second spread.
 
-Every unit can attack any enemy unit, in either row, or the enemy hero. Tanks (Turtle, Giant Mechanical Bear, Bulbous Kondor and their variants) and the Protective Wall have **Taunt**: while one is alive, the enemy must attack it first. A unit deals double damage to its favourite target. Your hero has 80 HP, each boss of the first biome 160.
+Every unit can attack any enemy unit, in either row, or the enemy hero. Tanks (Turtle, Giant Mechanical Bear, Bulbous Kondor and their variants) and the Protective Wall have **Taunt**: while one is alive, the enemy must attack it first. A unit deals double damage to its favourite target. Your hero has 200 HP, each boss of the first biome 150; a boss fight takes about 10 poker games at most.
 
 Killing enemy units can drop a few **chips**, and beating a boss drops more.
 
