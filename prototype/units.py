@@ -34,7 +34,7 @@ import random
 REBIRTH_CHANCE = 30    # % chance a fallen Phoenix is reborn with half its hp
 BONUS_MULTIPLIER = 2   # damage against the unit you're strong against
 HERO_RETALIATION = 2   # hero fights back so units don't survive indefinitely
-FOLD_DAMAGE = 2        # if you fold, you suffer a soft damage to units on your battlefield. stops permafolding if ahead.
+FOLD_DAMAGE = 10       # every troop of the folder takes this: stops permafolding when ahead (bet_sim.py)
 
 DRUNK_MISS = 10        # % chance an Inebriated Goblin misses
 THROW_MULTIPLIER = 3   # a thrown Goblin hits your hero for 3x its attack (and dies)

@@ -13,7 +13,7 @@ extends RefCounted
 const REBIRTH_CHANCE := 30    # % chance a fallen Phoenix is reborn with half its hp
 const BONUS_MULTIPLIER := 2   # damage against the unit you're strong against
 const HERO_RETALIATION := 2   # hero fights back so units don't survive indefinitely
-const FOLD_DAMAGE := 2        # folding hurts the folder's units a little
+const FOLD_DAMAGE := 10       # folding hurts the folder's units a little
 
 const DRUNK_MISS := 10        # % chance an Inebriated Goblin misses
 const THROW_MULTIPLIER := 3   # a thrown Goblin hits your hero for 3x its attack (and dies)
