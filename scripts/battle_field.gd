@@ -5,32 +5,35 @@ extends Control
 ## Placeholder shapes until Paolo's art arrives. Reads the armies from the main scene.
 
 const FIELD_W := 1260
-const FIELD_H := 220
-const UNIT_SIZE := 46
-const STEP := UNIT_SIZE + 10        # space between two units side by side
+const FIELD_H := 270
+const UNIT_SIZE := 64
+const STEP := UNIT_SIZE + 14        # space between two units side by side
 const MIDDLE := FIELD_W / 2         # the line between the two armies
+const HERO_Y := (FIELD_H - 220) / 2  # the heroes are drawn for a 220 high field: centre them
 # Where damage numbers pop up over each hero (top-left of a unit-sized box)
-const PLAYER_HERO_SPOT := Vector2(15 + 45 - UNIT_SIZE / 2, 60)
-const ENEMY_HERO_SPOT := Vector2(FIELD_W - 121 + 55 - UNIT_SIZE / 2, 70)
-const ENEMY_HERO_RECT := Rect2(FIELD_W - 125, 15, 122, 170)  # click here to target the boss
+const PLAYER_HERO_SPOT := Vector2(15 + 45 - UNIT_SIZE / 2, 60 + HERO_Y)
+const ENEMY_HERO_SPOT := Vector2(FIELD_W - 121 + 55 - UNIT_SIZE / 2, 70 + HERO_Y)
+const ENEMY_HERO_RECT := Rect2(FIELD_W - 125, 15 + HERO_Y, 122, 170)  # click here to target the boss
+# Under each unit, from the top: HP bar, ATK / HP numbers, charge tag, bite dots
+const LABELS_BELOW := 48
 const FLOAT_RISE := 44              # pixels a damage number rises
 const FLOAT_TIME := 0.66            # seconds it takes (divided by the fight speed)
 # Formation: each row is split into bands (Units.BANDS: cheap melee nearest the middle, then
 # melee, tanks...). A band stacks up to PER_COLUMN units per column, vertically centred
 # (a lone Kondor stands in the middle). Crowded rows squeeze their columns together.
-const PER_COLUMN := 3
-const ROW_STEP := 60                # vertical distance between units in a column
+const PER_COLUMN := 2
+const ROW_STEP := UNIT_SIZE + LABELS_BELOW + 4  # vertical distance between units in a column
 const BAND_GAP := 8                 # extra space between two bands
 const MIN_STEP := 24                # columns never squeeze closer than this
 
 
-# The four areas: [x of the edge nearest the middle, direction, columns].
+# The four areas: [x of the edge nearest the middle, direction, width in pixels].
 # Direction -1 grows to the left (your side), +1 to the right (enemy side).
 const ZONES := {
-	"you front": [MIDDLE - 20, -1, 5],
-	"you back": [MIDDLE - 330, -1, 3],
-	"enemy front": [MIDDLE + 20, 1, 5],
-	"enemy back": [MIDDLE + 330, 1, 3],
+	"you front": [MIDDLE - 16, -1, 300],
+	"you back": [MIDDLE - 330, -1, 190],
+	"enemy front": [MIDDLE + 16, 1, 300],
+	"enemy back": [MIDDLE + 330, 1, 190],
 }
 
 # The boss gets scarier as you go: purple, blue, teal, orange, red, then black
@@ -78,7 +81,7 @@ func compute_spots() -> Dictionary:
 		var parts: PackedStringArray = zone.split(" ")
 		var near_x: int = ZONES[zone][0]
 		var direction: int = ZONES[zone][1]
-		var zone_width: int = ZONES[zone][2] * STEP
+		var zone_width: int = ZONES[zone][2]
 		# Columns of each band, from the middle of the field outwards
 		var columns := []   # each column: the units in it, top to bottom
 		var gaps := []      # extra gap before each column (a new band starts)
@@ -100,7 +103,7 @@ func compute_spots() -> Dictionary:
 			var column: Array = columns[c]
 			for slot in column.size():
 				var unit: Unit = column[slot]
-				var y := FIELD_H / 2.0 - UNIT_SIZE / 2.0 - 8 + (slot - (column.size() - 1) / 2.0) * ROW_STEP
+				var y := FIELD_H / 2.0 - (UNIT_SIZE + LABELS_BELOW) / 2.0 + 4 + (slot - (column.size() - 1) / 2.0) * ROW_STEP
 				var x := near_x - 5 - UNIT_SIZE - offset if direction < 0 else near_x + 5 + offset
 				spots[unit] = Vector2(x, y) + jitter(unit)
 			offset += step
@@ -180,11 +183,11 @@ func _draw() -> void:
 	draw_dashed_line(Vector2(MIDDLE, 0), Vector2(MIDDLE, height), Color("#558b2f"), 3, 8)
 
 	if game.hero_key == "pietr":
-		draw_pietr(Vector2(15, 40), YOUR_COLOUR, "YOU")
-		draw_king(Vector2(FIELD_W - 121, 30), boss_colour(), "GOBLIN KING", -1)
+		draw_pietr(Vector2(15, 40 + HERO_Y), YOUR_COLOUR, "YOU")
+		draw_king(Vector2(FIELD_W - 121, 30 + HERO_Y), boss_colour(), "GOBLIN KING", -1)
 	else:
-		draw_king(Vector2(5, 30), YOUR_COLOUR, "YOU", 1)
-		draw_pietr(Vector2(FIELD_W - 105, 40), boss_colour(), "PIETR")
+		draw_king(Vector2(5, 30 + HERO_Y), YOUR_COLOUR, "YOU", 1)
+		draw_pietr(Vector2(FIELD_W - 105, 40 + HERO_Y), boss_colour(), "PIETR")
 	# Poisoned heroes (Bees): a green drop with the damage they take at the end of a fight
 	if game.poison["you"]:
 		draw_poison(PLAYER_HERO_SPOT + Vector2(UNIT_SIZE + 6, 4), game.poison["you"])
@@ -194,7 +197,7 @@ func _draw() -> void:
 	for zone in ZONES:
 		var near_x: int = ZONES[zone][0]
 		var direction: int = ZONES[zone][1]
-		var width: int = ZONES[zone][2] * STEP
+		var width: int = ZONES[zone][2]
 		var left := near_x - width if direction < 0 else near_x
 		var rect := Rect2(left, 4, width, height - 8)
 		draw_rect(rect, Color(1, 1, 1, 0.08))  # see-through, so the grass shows
@@ -321,12 +324,38 @@ func draw_unit(unit: Unit, pos: Vector2) -> void:
 	draw_rect(Rect2(pos.x, bottom + 4, s, 5), Color("#333333"))
 	draw_rect(Rect2(pos.x, bottom + 4, s * max(unit.hp, 0) / max(1, unit.max_hp), 5), Color("#e53935"))
 
+	draw_stats(unit, Vector2(pos.x, bottom + 11), s)
 	if unit.ability != "wall":  # a wall never attacks
-		draw_charge([unit], Vector2(pos.x, bottom + 11), s)
+		draw_charge([unit], Vector2(pos.x, bottom + 27), s)
 	# The Kondor's bite has its own timer: small red dots under the charge tag
 	for dot in unit.bite_cooldown:
 		var fill := Color("#ff1744") if dot < unit.bite_charge else Color("#555555")
-		draw_circle(Vector2(pos.x + 3 + dot * 7 + 2.5, bottom + 29), 2.5, fill)
+		draw_circle(Vector2(pos.x + 3 + dot * 7 + 2.5, bottom + 45), 2.5, fill)
+
+
+func draw_stats(unit: Unit, at: Vector2, width: float) -> void:
+	# ATK and HP under the unit (#7), so you don't have to hover: a red sword and a green heart
+	var attack := str(unit.attack if unit.ability != "support" else unit.bite)
+	var hp := str(max(unit.hp, 0))
+	var size := 12
+	var attack_w := font.get_string_size(attack, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var hp_w := font.get_string_size(hp, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var tag_w: float = max(width, 10 + attack_w + 10 + 10 + hp_w + 8)
+	var tag := Rect2(at + Vector2((width - tag_w) / 2, 0), Vector2(tag_w, 14))
+	draw_rect(tag, Color(0, 0, 0, 0.65))
+	var x := tag.position.x + (tag_w - (10 + attack_w + 10 + 10 + hp_w)) / 2
+	var y := tag.position.y + 7
+	# Sword: blade and crossguard
+	draw_line(Vector2(x + 1, y + 5), Vector2(x + 7, y - 5), Color("#ff8a80"), 2.0)
+	draw_line(Vector2(x, y + 1), Vector2(x + 5, y + 4), Color("#ff8a80"), 2.0)
+	draw_string(font, Vector2(x + 10, y + 4.5), attack, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color("#ff8a80"))
+	x += 10 + attack_w + 10
+	# Heart: two circles and a point
+	draw_circle(Vector2(x + 2.5, y - 1.5), 2.6, Color("#69f0ae"))
+	draw_circle(Vector2(x + 6.5, y - 1.5), 2.6, Color("#69f0ae"))
+	draw_colored_polygon(PackedVector2Array([Vector2(x - 0.2, y - 0.5), Vector2(x + 9.2, y - 0.5),
+			Vector2(x + 4.5, y + 5)]), Color("#69f0ae"))
+	draw_string(font, Vector2(x + 11, y + 4.5), hp, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color("#69f0ae"))
 
 
 func draw_charge(stack: Array, at: Vector2, width: float) -> void:
