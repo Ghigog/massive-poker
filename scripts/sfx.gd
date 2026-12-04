@@ -19,7 +19,11 @@ const VOLUME := {
 	"boss_appear": -8.0, "recruit": -9.0, "enemy_recruit": -9.0,
 }
 
+const SETTINGS := "user://settings.cfg"  # the volume is kept here between sessions
+const DEFAULT_VOLUME := 0.4   # master volume, 0 to 1 (the sounds were too loud at 1)
+
 var enabled := true
+var volume := DEFAULT_VOLUME
 var streams := {}             # sound name -> its AudioStreams (variants)
 var players := []
 var next_player := 0
@@ -32,6 +36,10 @@ func _ready() -> void:
 		add_child(player)
 		players.append(player)
 	load_sounds()
+	var config := ConfigFile.new()
+	if config.load(SETTINGS) == OK:
+		volume = config.get_value("sound", "volume", DEFAULT_VOLUME)
+	set_volume(volume)
 
 
 func load_sounds() -> void:
@@ -67,6 +75,17 @@ func play(name: String, delay := 0.0) -> void:
 	var tune := name.begins_with("hand_") or name in ["boss_defeated", "game_over", "boss_appear"]
 	player.pitch_scale = 1.0 if tune else randf_range(1.0 - PITCH_SPREAD, 1.0 + PITCH_SPREAD)
 	player.play()
+
+
+func set_volume(value: float, save := false) -> void:
+	# The master volume, 0 (silent) to 1 (full). save: remember it for next time.
+	volume = clamp(value, 0.0, 1.0)
+	AudioServer.set_bus_volume_db(0, linear_to_db(max(volume, 0.0001)))
+	if save:
+		var config := ConfigFile.new()
+		config.load(SETTINGS)
+		config.set_value("sound", "volume", volume)
+		config.save(SETTINGS)
 
 
 func toggle() -> bool:
