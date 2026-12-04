@@ -18,6 +18,7 @@ const OUTLINE := Color(0, 0, 0, 0.55)
 
 const ART_DIR := "res://assets/units/"
 static var textures := {}  # unit name -> its PNG (Texture2D), or null if it has none
+static var hue := 0.0      # while drawing a variant: how far its colours turn (see tint)
 
 
 static func texture(unit_name: String) -> Texture2D:
@@ -32,16 +33,50 @@ static func texture(unit_name: String) -> Texture2D:
 	return textures[unit_name]
 
 
+static func variant_of(unit_name: String) -> Dictionary:
+	# The unit type of a variant (it has "base" and "hue"), or {} for a base troop.
+	for hero in Units.HEROES.values():
+		for t in hero["units"]:
+			if t["name"] == unit_name and t.has("base"):
+				return t
+	return {}
+
+
 static func draw(ci: CanvasItem, unit_name: String, center: Vector2, size: float) -> void:
 	var k := size / 46.0
 	# A soft shadow on the ground under every unit
 	ci.draw_colored_polygon(ellipse(center + Vector2(0, 21) * k, 15 * k, 4 * k), Color(0, 0, 0, 0.25))
+	# A variant (Gnome Brawler...) is its base troop's drawing in other colours, unless it
+	# has a PNG of its own
+	var variant := variant_of(unit_name)
 	var art := texture(unit_name)
+	var modulate := Color.WHITE
+	if art == null and not variant.is_empty():
+		art = texture(variant["base"])
+		modulate = Color.from_hsv(variant["hue"], 0.45, 1.0)  # a PNG can only be tinted
 	if art != null:  # real art: fit it in the box, keeping its shape
 		var scale: float = size / max(art.get_width(), art.get_height())
 		var box := Vector2(art.get_width(), art.get_height()) * scale
-		ci.draw_texture_rect(art, Rect2(center - box / 2, box), false)
+		ci.draw_texture_rect(art, Rect2(center - box / 2, box), false, modulate)
 		return
+	if not variant.is_empty():
+		hue = variant["hue"]
+		unit_name = variant["base"]
+	draw_base(ci, unit_name, center, k)
+	hue = 0.0
+
+
+static func tint(colour: Color) -> Color:
+	# A colour turned round the colour wheel by `hue` (variants). Greys, black, white and
+	# skin stay as they are, so faces and outlines look the same.
+	if hue == 0.0 or colour.s < 0.25 or colour == SKIN:
+		return colour
+	var turned := colour
+	turned.h = fmod(colour.h + hue, 1.0)
+	return turned
+
+
+static func draw_base(ci: CanvasItem, unit_name: String, center: Vector2, k: float) -> void:
 	match unit_name:
 		"Gnome": gnome(ci, center, k)
 		"Elven Archer": archer(ci, center, k)
@@ -75,23 +110,23 @@ static func shape(ci: CanvasItem, c: Vector2, k: float, points: Array, colour: C
 	var list := PackedVector2Array()
 	for p in points:
 		list.append(c + Vector2(p[0], p[1]) * k)
-	ci.draw_colored_polygon(list, colour)
+	ci.draw_colored_polygon(list, tint(colour))
 	list.append(list[0])
 	ci.draw_polyline(list, OUTLINE, max(1.0, k))
 
 
 static func dot(ci: CanvasItem, c: Vector2, k: float, x: float, y: float, r: float, colour: Color) -> void:
-	ci.draw_circle(c + Vector2(x, y) * k, r * k, colour)
+	ci.draw_circle(c + Vector2(x, y) * k, r * k, tint(colour))
 
 
 static func ring(ci: CanvasItem, c: Vector2, k: float, x: float, y: float, r: float, colour: Color) -> void:
 	# A filled circle with an outline
-	ci.draw_circle(c + Vector2(x, y) * k, r * k, colour)
+	ci.draw_circle(c + Vector2(x, y) * k, r * k, tint(colour))
 	ci.draw_arc(c + Vector2(x, y) * k, r * k, 0, TAU, 24, OUTLINE, max(1.0, k))
 
 
 static func line(ci: CanvasItem, c: Vector2, k: float, a: Array, b: Array, colour: Color, width := 1.5) -> void:
-	ci.draw_line(c + Vector2(a[0], a[1]) * k, c + Vector2(b[0], b[1]) * k, colour, width * k)
+	ci.draw_line(c + Vector2(a[0], a[1]) * k, c + Vector2(b[0], b[1]) * k, tint(colour), width * k)
 
 
 # ---------- Your units ----------

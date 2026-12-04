@@ -33,6 +33,8 @@ Everything except Gnomes and Goblins is unlocked during a run. The boss gets the
 | *Piranha Plant* | Unlockable, sturdy front-liner | *Helicopter* | Unlockable, back row |
 | *Giant Mechanical Bear* | Unlockable, heavy front-liner | *Headless Horseman* | Unlockable, heavy front-liner |
 
+**Variants.** Every troop also has a variant card: the same troop in other colours, with slightly different stats (Gnome Brawler, Elven Longbow, Frost Phoenix, Snapping Turtle, Mini Battle Toad, Venus Flytrap, Giant Mechanical Panda; Hungover Goblin, Mrs Skelly, Bald Kondor, Shrieking Harpy, Swarm of Wasps, Gyrocopter, Headless Horsewoman). 14 troop cards per hero. Variants are unlocked like the others; the boss gets each one a boss after its base troop. The compendium shows them on a second spread.
+
 Front-row units hit the enemy front row, then the back row, then the hero. Back-row units go for the back row first and never hit the hero. A unit always attacks its favourite target first, in any row, for double damage.
 
 Killing enemy units can drop a few **chips**, and beating a boss drops more.

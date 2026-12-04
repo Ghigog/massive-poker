@@ -70,7 +70,7 @@ const SHOP_ITEMS := HERO_ITEMS + PIETR_DWARF_ITEMS + GOBLIN_DWARF_ITEMS
 static func upgraded(unit_type: Dictionary, upgrades: Dictionary) -> Dictionary:
 	# A copy of a unit type with your shop upgrades added (e.g. gnome_attack).
 	var boosted := unit_type.duplicate()
-	var key: String = unit_type.get("key", "")
+	var key: String = unit_type.get("base_key", unit_type.get("key", ""))  # variants share upgrades
 	for stat in ["attack", "hp", "bite"]:
 		if boosted.has(stat):
 			boosted[stat] += upgrades.get(key + "_" + stat, 0)

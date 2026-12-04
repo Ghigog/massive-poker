@@ -19,6 +19,7 @@ const SPEED_COLOUR := Color("#1565c0")
 const ROW_COLOUR := Color("#5d4037")
 
 var game              # the main scene, for your upgrades
+var spread := 0       # 0: the troops, 1: their variants (click the tab at the bottom)
 var font := ThemeDB.fallback_font
 var bold := SystemFont.new()
 
@@ -51,7 +52,29 @@ static func describe(unit_name: String) -> String:
 		"Helicopter": "Whirrs over the back row and shoots it up. Where did the goblins even get this?",
 		"Headless Horseman": "Charges in with a joust, head tucked under his arm. A heavy front-line hitter.",
 	}
-	return texts.get(unit_name, "")
+	if texts.has(unit_name):
+		return texts[unit_name]
+	var variant := UnitArt.variant_of(unit_name)
+	if variant.is_empty():
+		return ""
+	return "%s variant: %s. %s" % [variant["base"], variant_difference(variant),
+			texts.get(variant["base"], "")]
+
+
+static func variant_difference(variant: Dictionary) -> String:
+	# "more attack, less HP": how a variant differs from its base troop
+	var base: Dictionary = {}
+	for hero in Units.HEROES.values():
+		for t in hero["units"]:
+			if t["name"] == variant["base"]:
+				base = t
+	var parts := PackedStringArray()
+	for stat in [["attack", "attack"], ["hp", "HP"], ["bite", "bite"]]:
+		if variant.get(stat[0], 0) > base.get(stat[0], 0):
+			parts.append("more " + stat[1])
+		elif variant.get(stat[0], 0) < base.get(stat[0], 0):
+			parts.append("less " + stat[1])
+	return ", ".join(parts)
 
 
 static func speed_text(cooldown: int) -> String:
@@ -98,6 +121,14 @@ func _gui_input(event: InputEvent) -> void:
 		var close_box := Rect2(book_rect().end.x - 44, book_rect().position.y + 8, 36, 36)
 		if not book_rect().has_point(event.position) or close_box.has_point(event.position):
 			hide()
+		elif tab_rect().has_point(event.position):  # flip between troops and variants
+			spread = 1 - spread
+			queue_redraw()
+
+
+func tab_rect() -> Rect2:
+	# The page-flip tab at the bottom middle of the book
+	return Rect2(book_rect().get_center().x - 90, book_rect().end.y - 34, 180, 30)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -129,8 +160,17 @@ func _draw() -> void:
 
 	var hero_key: String = game.hero_key if game else "pietr"
 	var boss: String = Units.title(Units.HEROES[Units.OTHER_HERO[hero_key]]["name"])
-	draw_page(left, "Your Troops", Units.HEROES[hero_key]["units"], true)
-	draw_page(right, "%s's Troops" % boss, Units.HEROES[Units.OTHER_HERO[hero_key]]["units"], false)
+	var what := "Troops" if spread == 0 else "Variants"
+	var yours: Array = Units.HEROES[hero_key]["units"].filter(func(t): return t.has("base") == (spread == 1))
+	var theirs: Array = Units.HEROES[Units.OTHER_HERO[hero_key]]["units"].filter(
+			func(t): return t.has("base") == (spread == 1))
+	draw_page(left, "Your " + what, yours, true)
+	draw_page(right, "%s's %s" % [boss, what], theirs, false)
+	# The page-flip tab
+	var tab := tab_rect()
+	draw_rect(tab, Color("#3e2723"))
+	draw_string(bold, tab.position + Vector2(0, 21), "Variants  >>" if spread == 0 else "<<  Troops",
+			HORIZONTAL_ALIGNMENT_CENTER, tab.size.x, 16, Color("#f5ecd7"))
 
 
 func draw_page(page: Rect2, title: String, unit_types: Array, yours: bool) -> void:

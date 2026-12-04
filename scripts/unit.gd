@@ -3,6 +3,7 @@ extends RefCounted
 ## One unit on the battlefield. Built from a unit type Dictionary (see units.gd).
 
 var name: String
+var family: String        # the troop it is a variant of, or its own name (Units.family)
 var cost: int
 var attack: int
 var hp: int
@@ -28,6 +29,7 @@ var turns := 0            # turns it has had (the Frog cures every Units.CURE_EV
 
 func _init(unit_type: Dictionary, chosen_row := "") -> void:
 	name = unit_type["name"]
+	family = unit_type.get("base", name)
 	cost = unit_type["cost"]
 	attack = unit_type["attack"]
 	hp = unit_type["hp"]

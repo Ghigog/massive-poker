@@ -36,6 +36,8 @@ Exact numbers live in the code (see Files). This section is about mechanics.
 - **Pietr:** Gnome (cheap melee), Elven Archer (ranged, back, x2 vs Kondor), Phoenix (melee, front or back, rebirth, x2 vs Skelly), Turtle (tank, shell blocks one wheel hit). Unlockable: Mini Battle Frog (cheap, cures its side's poison every `CURE_EVERY` = 3 turns, hero included, and still attacks), Piranha Plant (medium), Giant Mechanical Bear (expensive tank).
 - **Goblin King:** Inebriated Goblin (cheap melee, may miss), Mr Skelly (ranged, back, wheel hits the whole front row), Bulbous Kondor (tank: throws Goblins at the hero, powers up the wheel into the back row, bites the priciest unit), Harpy (support, insults *every* Gnome/Archer: 2x damage taken for a while, then pecks one). Unlockable: Swarm of Bees (cheap, poison: every hit adds 1 poison to the unit or hero hit; a unit takes it at the start of each of its turns, a hero at the end of each fight; it stacks until cured; hero poison resets at a new boss), Helicopter (medium, back), Headless Horseman (expensive).
 
+- **Variants** (`units.PIETR_VARIANTS`, `GOBLIN_VARIANTS`): each troop has a second card, the same troop in other colours (`hue`, drawn by `UnitArt.tint`) with slightly different stats: 14 troop cards per hero. A variant counts as its base troop for favourite targets, insults and AI wishes (`unit.family`), shares its shop upgrades and sound (`base_key`), is unlocked like other cards, and joins the boss deck one boss after its base (`from_boss`). The compendium shows variants on a second spread (tab at the bottom).
+
 ## Files
 - `prototype/rules.py`: cards, hand scoring, showdown ranking, player HP, starting pool.
 - `prototype/units.py`: unit stats, fighting, the heroes (`HEROES`) and the AI's buying.

@@ -71,7 +71,7 @@ SHOP_ITEMS = HERO_ITEMS + PIETR_DWARF_ITEMS + GOBLIN_DWARF_ITEMS
 def upgraded(unit_type, upgrades):
     """A copy of a unit type with your shop upgrades added (e.g. gnome_attack)."""
     boosted = dict(unit_type)
-    key = unit_type.get("key", "")
+    key = unit_type.get("base_key", unit_type.get("key", ""))  # variants share upgrades
     for stat in ("attack", "hp", "bite"):
         if stat in boosted:
             boosted[stat] += upgrades.get(f"{key}_{stat}", 0)

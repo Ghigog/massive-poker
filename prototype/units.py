@@ -128,6 +128,51 @@ GOBLIN_UNITS = [
 ]
 GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN = GOBLIN_UNITS
 
+
+# Variants: every troop has a second card, the same troop in another colour with slightly
+# different stats (same ability, rows, cooldown, favourite target and price). Each hero has
+# 7 troops + 7 variants = 14 troop cards. A variant counts as its base troop wherever a
+# troop is named (favourite targets, Harpy insults, the AI's wishes: see `family`) and
+# shares the base troop's shop upgrades and sounds (base_key).
+#   hue: how far the drawing's colours are turned round the colour wheel (0-1)
+#   from_boss: when the AI boss gets it, one boss after the base troop
+def variant(base, name, key, hue, from_boss, **stats):
+    card = dict(base)
+    card.update(name=name, key=key, base=base["name"], base_key=base["key"], hue=hue,
+                from_boss=from_boss, tier=base.get("tier", 1), unlock=base.get("unlock", 150))
+    card.update(stats)
+    return card
+
+
+PIETR_VARIANTS = [
+    variant(GNOME, "Gnome Brawler", "gnome_brawler", 0.35, 2, attack=4, hp=11),
+    variant(ARCHER, "Elven Longbow", "longbow", 0.55, 3, attack=11, hp=15),
+    variant(PHOENIX, "Frost Phoenix", "frost_phoenix", 0.55, 4, attack=18, hp=42),
+    variant(TURTLE, "Snapping Turtle", "snapping_turtle", 0.75, 5, attack=5, hp=34),
+    variant(FROG, "Mini Battle Toad", "toad", 0.6, 3, attack=3, hp=15),
+    variant(PIRANHA, "Venus Flytrap", "flytrap", 0.4, 4, attack=10, hp=25),
+    variant(BEAR, "Giant Mechanical Panda", "panda", 0.5, 5, attack=14, hp=80),
+]
+GOBLIN_VARIANTS = [
+    variant(GOBLIN, "Hungover Goblin", "hungover_goblin", 0.6, 2, attack=3, hp=10),
+    variant(SKELLY, "Mrs Skelly", "mrs_skelly", 0.8, 3, attack=4, hp=12),
+    variant(KONDOR, "Bald Kondor", "bald_kondor", 0.5, 4, hp=42, bite=22),
+    variant(HARPY, "Shrieking Harpy", "shrieking_harpy", 0.4, 5, attack=2, hp=13),
+    variant(BEES, "Swarm of Wasps", "wasps", 0.9, 3, attack=5, hp=7),
+    variant(HELICOPTER, "Gyrocopter", "gyrocopter", 0.5, 4, attack=8, hp=25),
+    variant(HORSEMAN, "Headless Horsewoman", "horsewoman", 0.75, 5, attack=21, hp=48),
+]
+PIETR_UNITS += PIETR_VARIANTS
+GOBLIN_UNITS += GOBLIN_VARIANTS
+
+
+def family(unit):
+    """The troop a unit (or unit type) is a variant of, or its own name: "Gnome" for a
+    Gnome Brawler. Favourite targets, insults and the AI's wishes go by family."""
+    if isinstance(unit, dict):
+        return unit.get("base", unit["name"])
+    return unit.family
+
 # Each boss fight opens with the same pool for both sides (rules.starting_pool).
 # An AI hero buys its opening army in this order, as far as the pool goes, and saves the
 # rest. You choose. (3 Gnomes, 2 Archers and a Phoenix, or 3 Goblins, 2 Skellies, a Kondor.)
@@ -145,6 +190,7 @@ ROW_HELP = {
 class Unit:
     def __init__(self, unit_type, row=None):
         self.name = unit_type["name"]
+        self.family = unit_type.get("base", self.name)  # a variant counts as its base troop
         self.cost = unit_type["cost"]
         self.attack = unit_type["attack"]
         self.hp = unit_type["hp"]
@@ -275,7 +321,7 @@ def targets(unit, defenders):
         return list(defenders) or [HERO]
     first, second = ("back", "front") if unit.row == "back" else ("front", "back")
     reachable = row_of(defenders, first) or row_of(defenders, second)
-    favourites = [d for d in defenders if d.name == unit.prefers and d not in reachable]
+    favourites = [d for d in defenders if d.family == unit.prefers and d not in reachable]
     if reachable or favourites:
         return favourites + reachable
     return [HERO] if unit.row == "front" else []
@@ -329,7 +375,7 @@ def ai_target(units, attackers, defenders):
         reached = [t for u in others for t in targets(u, defenders)]
         lonely = [t for t in options if t not in reached] or options
         return max(lonely, key=lambda t: (t.poison == 0, t.hp))
-    favourites = [t for t in options if t.name == units[0].prefers]
+    favourites = [t for t in options if t.family == units[0].prefers]
     if favourites:
         return favourites[0]
     damage = sum(u.attack for u in units)
@@ -433,7 +479,7 @@ def pick_target(unit, defenders):
     """Favourite target first (any row). Otherwise the row the unit can reach, front of the
     formation first, preferring units that already had their turn this fight (so every
     unit gets a chance to act before it's knocked out)."""
-    favourites = [d for d in defenders if d.name == unit.prefers]
+    favourites = [d for d in defenders if d.family == unit.prefers]
     if favourites:
         return favourites[0]
     return nearest(unit, defenders)
@@ -519,7 +565,7 @@ def kondor_bite(kondor, defenders, hero_hp, hero_name, log):
 def insult(harpy, defenders, log):
     """The Harpy screeches insults at every Gnome and Archer: weakened, they take double
     damage for a while. Returns the one it pecks (the nearest of them), or None."""
-    targets = [d for d in defenders if d.name in INSULT_TARGETS]
+    targets = [d for d in defenders if d.family in INSULT_TARGETS]
     if not targets:
         return None
     for target in targets:
@@ -555,7 +601,7 @@ def hit(unit, target, damage, defenders, log):
         log.append(f"The {target.name}'s shell blocks the wheel and cracks!")
         return 0
     effective = ""
-    if target.name == unit.prefers:
+    if target.family == unit.prefers:
         damage *= BONUS_MULTIPLIER
         effective = " Super effective!"
     if target.weakened:
@@ -614,7 +660,7 @@ def fold_penalty(army, log):
 def pietr_wish(army, opponent, boss_level=1):
     """The troop Pietr wants most: Archers against a Kondor, a Phoenix against Skellies,
     a Turtle for every 3 other troops (boss 2+), Gnomes otherwise."""
-    count = lambda units, name: sum(1 for unit in units if unit.name == name)
+    count = lambda units, name: sum(1 for unit in units if unit.family == name)
     if count(opponent, "Bulbous Kondor") and count(army, "Elven Archer") < 2:
         return ARCHER
     if count(opponent, "Mr Skelly") >= 2 and not count(army, "Phoenix"):
@@ -627,8 +673,8 @@ def pietr_wish(army, opponent, boss_level=1):
 
 def goblin_wish(army, opponent, boss_level=1):
     """The troop the Goblin King wants most."""
-    names = [unit.name for unit in army]
-    insultable = sum(1 for unit in opponent if unit.name in INSULT_TARGETS)
+    names = [unit.family for unit in army]
+    insultable = sum(1 for unit in opponent if unit.family in INSULT_TARGETS)
     # A Kondor once there's an army for it to help
     if "Bulbous Kondor" not in names and len(army) >= 3:
         return KONDOR

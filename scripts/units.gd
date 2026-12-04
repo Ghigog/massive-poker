@@ -70,7 +70,22 @@ const PIRANHA := {"name": "Piranha Plant", "role": "melee", "key": "piranha", "c
 	"rows": ["front"], "loot": 10, "tier": 2, "unlock": 300}  # in the back row it was too weak (sim)
 const BEAR := {"name": "Giant Mechanical Bear", "role": "tank", "key": "bear", "cost": 130, "attack": 17, "hp": 70,
 	"cooldown": 2, "rows": ["front"], "loot": 15, "tier": 3, "unlock": 450}
-const PIETR_UNITS := [GNOME, ARCHER, PHOENIX, TURTLE, FROG, PIRANHA, BEAR]
+# Variants: every troop has a second card, the same troop in another colour with slightly
+# different stats (same ability, rows, cooldown, favourite target and price): 7 troops + 7
+# variants = 14 troop cards per hero. A variant counts as its base troop wherever a troop is
+# named (favourite targets, Harpy insults, the AI's wishes: see `family`) and shares its
+# shop upgrades and sounds (base_key). hue: how far its drawing's colours turn round the
+# colour wheel (UnitArt). from_boss: the AI boss gets it one boss after the base troop.
+# Generated from prototype/units.py (PIETR_VARIANTS, GOBLIN_VARIANTS): keep them the same.
+const GNOME_BRAWLER := {"name": "Gnome Brawler", "role": "melee", "key": "gnome_brawler", "cost": 25, "attack": 4, "hp": 11, "cooldown": 1, "rows": ["front"], "loot": 5, "base": "Gnome", "base_key": "gnome", "hue": 0.35, "from_boss": 2, "tier": 1, "unlock": 150}
+const LONGBOW := {"name": "Elven Longbow", "role": "ranged", "key": "longbow", "cost": 70, "attack": 11, "hp": 15, "cooldown": 2, "rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 3, "base": "Elven Archer", "base_key": "archer", "hue": 0.55}
+const FROST_PHOENIX := {"name": "Frost Phoenix", "role": "melee", "key": "frost_phoenix", "cost": 100, "attack": 18, "hp": 42, "cooldown": 3, "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15, "tier": 3, "unlock": 450, "from_boss": 4, "base": "Phoenix", "base_key": "phoenix", "hue": 0.55}
+const SNAPPING_TURTLE := {"name": "Snapping Turtle", "role": "tank", "key": "snapping_turtle", "cost": 50, "attack": 5, "hp": 34, "cooldown": 1, "rows": ["front"], "ability": "shell", "from_boss": 5, "loot": 10, "tier": 2, "unlock": 300, "base": "Turtle", "base_key": "turtle", "hue": 0.75}
+const TOAD := {"name": "Mini Battle Toad", "role": "melee", "key": "toad", "cost": 30, "attack": 3, "hp": 15, "cooldown": 1, "rows": ["front"], "ability": "cure", "loot": 5, "tier": 1, "unlock": 150, "base": "Mini Battle Frog", "base_key": "frog", "hue": 0.6, "from_boss": 3}
+const FLYTRAP := {"name": "Venus Flytrap", "role": "melee", "key": "flytrap", "cost": 60, "attack": 10, "hp": 25, "cooldown": 2, "rows": ["front"], "loot": 10, "tier": 2, "unlock": 300, "base": "Piranha Plant", "base_key": "piranha", "hue": 0.4, "from_boss": 4}
+const PANDA := {"name": "Giant Mechanical Panda", "role": "tank", "key": "panda", "cost": 130, "attack": 14, "hp": 80, "cooldown": 2, "rows": ["front"], "loot": 15, "tier": 3, "unlock": 450, "base": "Giant Mechanical Bear", "base_key": "bear", "hue": 0.5, "from_boss": 5}
+const PIETR_UNITS := [GNOME, ARCHER, PHOENIX, TURTLE, FROG, PIRANHA, BEAR,
+	GNOME_BRAWLER, LONGBOW, FROST_PHOENIX, SNAPPING_TURTLE, TOAD, FLYTRAP, PANDA]
 
 const GOBLIN := {"name": "Inebriated Goblin", "role": "melee", "key": "goblin", "cost": 20, "attack": 4, "hp": 8, "cooldown": 1,
 	"rows": ["front"], "ability": "drunk", "loot": 5}
@@ -86,7 +101,15 @@ const HELICOPTER := {"name": "Helicopter", "role": "ranged", "key": "helicopter"
 	"cooldown": 2, "rows": ["back"], "loot": 10, "tier": 2, "unlock": 300}
 const HORSEMAN := {"name": "Headless Horseman", "role": "melee", "key": "horseman", "cost": 130, "attack": 18, "hp": 56,
 	"cooldown": 2, "rows": ["front"], "loot": 15, "tier": 3, "unlock": 450}
-const GOBLIN_UNITS := [GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN]
+const HUNGOVER_GOBLIN := {"name": "Hungover Goblin", "role": "melee", "key": "hungover_goblin", "cost": 20, "attack": 3, "hp": 10, "cooldown": 1, "rows": ["front"], "ability": "drunk", "loot": 5, "base": "Inebriated Goblin", "base_key": "goblin", "hue": 0.6, "from_boss": 2, "tier": 1, "unlock": 150}
+const MRS_SKELLY := {"name": "Mrs Skelly", "role": "ranged", "key": "mrs_skelly", "cost": 60, "attack": 4, "hp": 12, "cooldown": 3, "rows": ["back"], "ability": "wheel", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 3, "base": "Mr Skelly", "base_key": "skelly", "hue": 0.8}
+const BALD_KONDOR := {"name": "Bald Kondor", "role": "tank", "key": "bald_kondor", "cost": 100, "attack": 0, "hp": 42, "cooldown": 2, "rows": ["front"], "ability": "support", "bite": 22, "bite_cooldown": 4, "loot": 15, "tier": 3, "unlock": 450, "from_boss": 4, "base": "Bulbous Kondor", "base_key": "kondor", "hue": 0.5}
+const SHRIEKING_HARPY := {"name": "Shrieking Harpy", "role": "support", "key": "shrieking_harpy", "cost": 40, "attack": 2, "hp": 13, "cooldown": 2, "rows": ["back"], "ability": "insult", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 5, "base": "Harpy", "base_key": "harpy", "hue": 0.4}
+const WASPS := {"name": "Swarm of Wasps", "role": "melee", "key": "wasps", "cost": 25, "attack": 5, "hp": 7, "cooldown": 1, "rows": ["front"], "ability": "poison", "loot": 5, "tier": 1, "unlock": 150, "base": "Swarm of Bees", "base_key": "bees", "hue": 0.9, "from_boss": 3}
+const GYROCOPTER := {"name": "Gyrocopter", "role": "ranged", "key": "gyrocopter", "cost": 70, "attack": 8, "hp": 25, "cooldown": 2, "rows": ["back"], "loot": 10, "tier": 2, "unlock": 300, "base": "Helicopter", "base_key": "helicopter", "hue": 0.5, "from_boss": 4}
+const HORSEWOMAN := {"name": "Headless Horsewoman", "role": "melee", "key": "horsewoman", "cost": 130, "attack": 21, "hp": 48, "cooldown": 2, "rows": ["front"], "loot": 15, "tier": 3, "unlock": 450, "base": "Headless Horseman", "base_key": "horseman", "hue": 0.75, "from_boss": 5}
+const GOBLIN_UNITS := [GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN,
+	HUNGOVER_GOBLIN, MRS_SKELLY, BALD_KONDOR, SHRIEKING_HARPY, WASPS, GYROCOPTER, HORSEWOMAN]
 
 # Each boss fight opens with a pool of mana (Rules.starting_pool). An AI hero buys its
 # opening army in this order (the units it has at this boss), then fills up from its deck.
@@ -225,7 +248,7 @@ static func targets(unit: Unit, defenders: Array) -> Array:
 	var reachable := row_of(defenders, first)
 	if reachable.is_empty():
 		reachable = row_of(defenders, second)
-	var favourites := defenders.filter(func(d): return d.name == unit.prefers and not d in reachable)
+	var favourites := defenders.filter(func(d): return d.family == unit.prefers and not d in reachable)
 	if not reachable.is_empty() or not favourites.is_empty():
 		return favourites + reachable
 	return [HERO] if unit.row == "front" else []
@@ -278,7 +301,7 @@ static func ai_target(units: Array, attackers: Array, defenders: Array) -> Varia
 				best = t
 		return best
 	for t in options:
-		if t.name == units[0].prefers:
+		if t.family == units[0].prefers:
 			return t
 	var damage := 0
 	for u in units:
@@ -371,7 +394,7 @@ static func pick_target(unit: Unit, defenders: Array):
 	# formation first, preferring units that already had their turn this fight (so every
 	# unit gets a chance to act before it's knocked out).
 	for defender in defenders:
-		if defender.name == unit.prefers:
+		if defender.family == unit.prefers:
 			return defender
 	return nearest(unit, defenders)
 
@@ -467,7 +490,7 @@ static func kondor_bite(kondor: Unit, defenders: Array, hero_hp: int, hero_name:
 static func insult(harpy: Unit, defenders: Array, log: Array):
 	# The Harpy screeches insults at every Gnome and Archer: weakened, they take double
 	# damage for a while. Returns the one it pecks (the nearest of them), or null.
-	var targets := defenders.filter(func(d): return d.name in INSULT_TARGETS)
+	var targets := defenders.filter(func(d): return d.family in INSULT_TARGETS)
 	if targets.is_empty():
 		return null
 	for target in targets:
@@ -505,7 +528,7 @@ static func hit(unit: Unit, target: Unit, damage: int, defenders: Array, log: Ar
 		log.append("The %s's shell blocks the wheel and cracks!" % target.name)
 		return 0
 	var effective := ""
-	if target.name == unit.prefers:
+	if target.family == unit.prefers:
 		damage *= BONUS_MULTIPLIER
 		effective = " Super effective!"
 	if target.weakened:
@@ -565,7 +588,16 @@ static func title(hero_name: String) -> String:
 
 
 static func count_named(army: Array, unit_name: String) -> int:
-	return army.filter(func(unit): return unit.name == unit_name).size()
+	# Units of a troop family: "Gnome" counts Gnome Brawlers too
+	return army.filter(func(unit): return unit.family == unit_name).size()
+
+
+static func family(unit) -> String:
+	# The troop a unit (or unit type) is a variant of, or its own name: "Gnome" for a Gnome
+	# Brawler. Favourite targets, insults and the AI's wishes go by family.
+	if unit is Dictionary:
+		return unit.get("base", unit["name"])
+	return unit.family
 
 
 static func wish(hero_key: String, army: Array, opponent: Array, boss_level := 1) -> Dictionary:
@@ -589,7 +621,7 @@ static func pietr_wish(army: Array, opponent: Array, boss_level := 1) -> Diction
 
 
 static func goblin_wish(army: Array, opponent: Array, boss_level := 1) -> Dictionary:
-	var insultable := opponent.filter(func(unit): return unit.name in INSULT_TARGETS).size()
+	var insultable := opponent.filter(func(unit): return unit.family in INSULT_TARGETS).size()
 	# A Kondor once there's an army for it to help
 	if count_named(army, "Bulbous Kondor") == 0 and army.size() >= 3:
 		return KONDOR
