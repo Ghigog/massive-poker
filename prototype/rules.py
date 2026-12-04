@@ -8,21 +8,21 @@ from itertools import combinations
 
 # ---------- Settings (placeholder numbers, tune later) ----------
 
-PLAYER_HP = 50              # your hero's HP (boss HP is in shop.py)
-FOLD_CONSOLATION = 10       # points for the player who did NOT fold (placeholder)
-STARTING_POOL = 200         # points to deploy troops before the first hand of boss 1, for you
+PLAYER_HP = 200              # your hero's HP (boss HP is in shop.py)
+FOLD_CONSOLATION = 10       # mana for the player who did NOT fold (placeholder)
+STARTING_POOL = 200         # mana to deploy troops before the first hand of boss 1, for you
 POOL_GROWTH = 100           # AND the boss, and how many more each later boss (see starting_pool).
                             # Sim: boss 1 ~91-96% wins, boss 3 ~72-84% (no unlocks or upgrades)
-BOSS_POINT_RATE = 50        # % of its hand score the AI boss gets: the player's edge. The armies
+BOSS_MANA_RATE = 50        # % of its hand score the AI boss gets: the player's edge. The armies
                             # are even, so this decides the difficulty (sim: 50 -> ~93% wins at boss 1)
-POINTS_PER_HAND = 15        # guaranteed points every poker game, even after a fold (sim: python sim.py tune)
+MANA_PER_HAND = 15        # guaranteed mana every poker game, even after a fold (sim: python sim.py tune)
 
-# Each hand type gives: (base points, multiplier).
-# Points = (base + value of the scoring cards) x multiplier.
+# Each hand type gives: (base mana, multiplier).
+# Mana = (base + value of the scoring cards) x multiplier.
 # Only the cards that make the hand score (a pair scores 2 cards, not 5).
 # The order here is also the poker ranking, weakest first.
 HAND_SCORING = {
-    "high card": (0, 1),       # 1 card, value halved -> 1 to 5 points: can't buy anything
+    "high card": (0, 1),       # 1 card, value halved -> 1 to 5 mana: can't buy anything
     "pair": (5, 2),            # 18 (pair of 2s) to 54 (pair of aces)
     "two pair": (10, 2),
     "three of a kind": (10, 3),
@@ -40,7 +40,7 @@ RANK_NAMES = {11: "J", 12: "Q", 13: "K", 14: "A"}
 
 
 def starting_pool(boss_level):
-    """Points to deploy troops with before the first hand of a boss (you and the boss)."""
+    """Mana to deploy troops with before the first hand of a boss (you and the boss)."""
     return STARTING_POOL + POOL_GROWTH * (boss_level - 1)
 
 
@@ -113,7 +113,7 @@ def scoring_cards(hand, name):
 
 
 def score_hand(hand):
-    """Returns (hand name, points) for the cards the player picked."""
+    """Returns (hand name, mana) for the cards the player picked."""
     name = hand_type(hand)
     base, mult = HAND_SCORING[name]
     value = sum(card_value(card) for card in scoring_cards(hand, name))
@@ -143,14 +143,14 @@ def best_hand(cards):
 # ---------- Enemy scoring ----------
 
 def best_scoring_hand(cards):
-    """The pick of 1 to 5 cards worth the most points. The enemy uses this."""
+    """The pick of 1 to 5 cards worth the most mana. The enemy uses this."""
     options = [list(c) for n in range(1, 6) for c in combinations(cards, n)]
     return max(options, key=pick_order)
 
 
 def pick_order(hand):
-    """Most points first. On a tie (a J and a Q are both worth 10), the higher poker
+    """Most mana first. On a tie (a J and a Q are both worth 10), the higher poker
     hand wins (the Q), and then the pick with fewer cards."""
-    name, points = score_hand(hand)
+    name, mana = score_hand(hand)
     ranks = sorted((card[0] for card in scoring_cards(hand, name)), reverse=True)
-    return (points, HAND_ORDER.index(name), ranks, -len(hand))
+    return (mana, HAND_ORDER.index(name), ranks, -len(hand))

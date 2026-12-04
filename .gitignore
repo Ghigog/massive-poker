@@ -5,3 +5,7 @@
 # Python
 __pycache__/
 *.pyc
+
+# Throwaway screenshot script (local only)
+scripts/tests/_check.gd
+scripts/tests/_check.gd.uid

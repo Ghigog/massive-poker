@@ -1,65 +1,59 @@
 class_name TroopDeck
 extends RefCounted
-## Your personal deck of troop cards (not the poker deck). Port of prototype/deck.py.
+## Decks of cards (not the poker deck). Port of prototype/deck.py.
 ##
-## Every card is a troop type. After each poker game you choose up to PICKS different units
-## from your draw pile and buy as many of them as your points allow. Each type you pick uses
-## one card: it goes to the discard pile (the troops stay on the field). So the deck decides
-## which troops you can get: once your Phoenix cards are used, no Phoenix until the
-## reshuffle. When the draw pile runs out, the discard pile is shuffled back in.
+## Each hero has a collection of 23 unique cards: its 14 troops (7 types + a variant of each,
+## units.gd) and the 9 effect cards (effects.gd). At the start of a run each side builds a
+## deck of exactly DECK_SIZE cards from its collection: you on the deck screen
+## (deck_screen.gd), the AI boss with default_deck. Both decks are used from boss 1 on;
+## there are no unlocks for now.
 ##
-## Each boss starts with a fresh deck: your starting cards (Gnomes or Goblins) and the cards
-## you unlocked this run. After a boss the unlock shop offers OFFER_SIZE cards (see offer):
-## cheap tiers first, pricier tiers after later bosses. Unlocks last one run.
-##
-## The AI boss doesn't unlock: its deck grows on a schedule. The units that turn up by this
-## boss (from_boss: Archers/Skellies at boss 2, Phoenixes/Kondors at 3, Turtles/Harpies at
-## 4), plus one of its extras (boss_extras) per level after the first.
+## Playing cards (D2): you hold a hand of up to HAND_SIZE cards. At each new boss the deck
+## is shuffled and you draw a hand (for deployment); at the start of every poker game the
+## hand is refilled to HAND_SIZE. Before a fight you play cards from your hand with mana: a
+## troop card summons one troop (or, with a full field, heals or fortifies one:
+## Units.reinforce), an effect card does its trick (D5/D6). A played card is gone for the
+## rest of that boss fight; unplayed cards stay in your hand. The next boss starts with the
+## full deck again.
 
-const PICKS := 3           # troop types (cards) you may pick after every poker game
-const LEVEL_COPIES := 2    # copies of a unit that turns up at a later boss (from_boss)
-const UNLOCK_COPIES := 2   # copies added to your deck when you unlock a card
-const OFFER_SIZE := 3      # cards the unlock shop shows after a boss
+const DECK_SIZE := 20      # cards in a deck, all different
+const HAND_SIZE := 5       # cards in your hand: refilled at the start of every poker game
+# The default deck (the boss's, and yours until you change it): everything but these
+const DEFAULT_LEFT_OUT := ["Chips to Mana", "Earthquake", "Gale"]
 
-# Starting decks, by unit name: how many copies
-const STARTING_DECK := {
-	"pietr": {"Gnome": 6},
-	"goblin_king": {"Inebriated Goblin": 6},
-}
-
+var cards := []         # all the deck's cards
 var draw_pile := []
-var discard_pile := []
+var hand := []
+var played := []        # gone for the rest of this boss fight
 
 
-func _init(cards: Array) -> void:
+func _init(deck_cards: Array) -> void:
+	cards = deck_cards.duplicate()
+	reset()
+
+
+func reset() -> void:
+	# A new boss: every card back, shuffled, nothing in hand.
 	draw_pile = cards.duplicate()
 	draw_pile.shuffle()
+	hand = []
+	played = []
 
 
-func choices() -> Array:
-	# The different units you can pick from the draw pile, cheapest first.
-	return unique(draw_pile)
+func refill() -> void:
+	# Draw until the hand holds HAND_SIZE cards (or the draw pile is empty).
+	while hand.size() < HAND_SIZE and not draw_pile.is_empty():
+		hand.append(draw_pile.pop_back())
 
 
-func count(card: Dictionary) -> int:
-	return draw_pile.count(card)
+func play(card: Dictionary) -> void:
+	# A card from the hand is played: gone for the rest of this boss fight.
+	hand.erase(card)
+	played.append(card)
 
 
-func take(card: Dictionary, log: Array) -> void:
-	# Play a card: it goes from the draw pile to the discard pile. An empty draw pile
-	# takes the shuffled discard pile.
-	draw_pile.erase(card)
-	discard_pile.append(card)
-	if draw_pile.is_empty():
-		draw_pile = discard_pile
-		discard_pile = []
-		draw_pile.shuffle()
-		log.append("The discard pile is shuffled back into the deck.")
-
-
-func card_types() -> Array:
-	# Every different troop in the whole deck, cheapest first (the deployment shop).
-	return unique(draw_pile + discard_pile)
+func troops_in_hand() -> Array:
+	return hand.filter(func(c): return is_troop(c))
 
 
 static func unique(cards: Array) -> Array:
@@ -71,6 +65,11 @@ static func unique(cards: Array) -> Array:
 	return found
 
 
+static func is_troop(card: Dictionary) -> bool:
+	# Troop cards summon a unit; the others are effect cards.
+	return card.get("kind", "troop") != "effect"
+
+
 static func unit_type(hero_key: String, unit_name: String) -> Dictionary:
 	for t in Units.HEROES[hero_key]["units"]:
 		if t["name"] == unit_name:
@@ -78,74 +77,22 @@ static func unit_type(hero_key: String, unit_name: String) -> Dictionary:
 	return {}
 
 
-static func unlockable(hero_key: String) -> Array:
-	# The cards a hero can unlock, cheapest first.
-	var cards: Array = Units.HEROES[hero_key]["units"].filter(func(t): return t.has("unlock"))
-	cards.sort_custom(func(a, b): return a["cost"] < b["cost"])
-	return cards
+static func collection(hero_key: String) -> Array:
+	# Every card a hero can put in its deck: its 14 troops and the 9 effect cards.
+	return Units.HEROES[hero_key]["units"] + Effects.EFFECT_CARDS
 
 
-static func deck_cards(hero_key: String, unlocked: Array) -> Array:
-	# Your deck at the start of a boss: starting cards + unlocked cards (names).
-	var cards := []
-	var start: Dictionary = STARTING_DECK[hero_key]
-	for unit_name in start:
-		for i in start[unit_name]:
-			cards.append(unit_type(hero_key, unit_name))
-	for t in Units.HEROES[hero_key]["units"]:
-		if t["name"] in unlocked:
-			for i in UNLOCK_COPIES:
-				cards.append(t)
-	return cards
+static func default_deck(hero_key: String) -> Array:
+	# A ready-made deck of DECK_SIZE cards: the whole collection but DEFAULT_LEFT_OUT.
+	return collection(hero_key).filter(func(c): return not c["name"] in DEFAULT_LEFT_OUT)
 
 
-static func boss_deck_cards(hero_key: String, boss_level: int) -> Array:
-	# The AI boss's deck: starting cards, the units that have turned up by this boss
-	# (from_boss) and its free extras (boss_unlocks).
-	var cards := deck_cards(hero_key, boss_unlocks(hero_key, boss_level))
-	for t in Units.HEROES[hero_key]["units"]:
-		if t.get("from_boss", 1) > 1 and Units.available(t, boss_level):
-			for i in LEVEL_COPIES:
-				cards.append(t)
-	return cards
-
-
-static func boss_extras(hero_key: String) -> Array:
-	# The unlockable cards without a from_boss (Frog, Piranha, Bear...), cheapest first.
-	return unlockable(hero_key).filter(func(t): return not t.has("from_boss"))
-
-
-static func boss_unlocks(hero_key: String, boss_level: int) -> Array:
-	# The AI boss gets one of its extras per level after the first, cheapest first.
-	return boss_extras(hero_key).slice(0, boss_level - 1).map(func(t): return t["name"])
-
-
-static func max_tier(boss_beaten: int) -> int:
-	# The priciest tier the unlock shop offers after this boss: 2 up to boss 2, then 3.
-	return 2 if boss_beaten <= 2 else 3
-
-
-static func offer(hero_key: String, boss_beaten: int, unlocked: Array) -> Array:
-	# The cards the unlock shop shows after a boss: up to OFFER_SIZE cards you haven't
-	# unlocked, up to max_tier. Tier-1 cards always come first, the rest are random.
-	var first := []
-	var others := []
-	for t in unlockable(hero_key):
-		if t["name"] in unlocked or t["tier"] > max_tier(boss_beaten):
-			continue
-		if t["tier"] == 1:
-			first.append(t)
-		else:
-			others.append(t)
-	others.shuffle()
-	return (first + others).slice(0, OFFER_SIZE)
-
-
-static func unlock(card: Dictionary, chips: int, unlocked: Array, log: Array) -> int:
-	# Pay chips to add a card to your deck for the rest of the run. Returns chips left.
-	if card["name"] in unlocked or chips <= card["unlock"]:
-		log.append("Can't unlock that (you need to keep at least 1 chip).")
-		return chips
-	unlocked.append(card["name"])
-	log.append("Unlocked the %s card: %d copies join your deck." % [card["name"], UNLOCK_COPIES])
-	return chips - card["unlock"]
+static func valid_deck(cards: Array, hero_key: String) -> bool:
+	# Exactly DECK_SIZE different cards, all from the hero's collection.
+	var owned: Array = collection(hero_key).map(func(c): return c["name"])
+	var names := []
+	for c in cards:
+		if c["name"] in names or not c["name"] in owned:
+			return false
+		names.append(c["name"])
+	return cards.size() == DECK_SIZE

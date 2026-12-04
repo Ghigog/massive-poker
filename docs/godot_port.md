@@ -23,7 +23,8 @@ Lives in the root Godot project: `scenes/main.tscn` (main scene) and `scripts/`.
 | scripts/sfx.gd | (new) | sound effects via AudioStreamPlayers (files in assets/sounds) |
 | scripts/compendium.gd | (new) | the unit book (top-left button): drawings, stats, abilities |
 | scripts/unit_art.gd | (new) | crude unit drawings used on the field, buy buttons and compendium |
-| scripts/stat_badge.gd | (new) | coloured chips / points / pot counters |
+| scripts/stat_badge.gd | (new) | coloured chips / mana / pot counters |
+| scripts/chip_pile.gd | (new) | the boss's bet this round as a small / medium / large pile of chips |
 | scripts/world_map.gd | (new) | top-down map with waypoints between bosses (Godot only) |
 | scripts/tools/make_unit_sounds.gd | (new) | makes recruit_<unit key>.wav for all 14 units (run headless with --script) |
 
@@ -32,7 +33,7 @@ Notes:
   Swap in real scenes/art later.
 - Cards are `Vector2i(rank, suit_index)`. Python tuple comparisons are done by `Rules.compare()`.
 - sim.py was not ported.
-- Smoke test (plays 4 full runs with a bot, alternating heroes, using a throwaway profile, headless):
+- Smoke test (4 runs up to boss 3 with a bot, alternating heroes, throwaway profile, headless; `sh scripts/tests/smoke.sh` wraps it):
   `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://scripts/tests/autoplay_test.gd`
 - Card animations: main.gd changes the game state first, then `present()` writes the log
   and animates the cards to match (deal from the deck, flip, showdown reveal) before the game

@@ -2,31 +2,30 @@
 
 No print() or input(): messages go into a `log` list, like rules.py.
 
-Each army has a front row and a back row:
-  - Front-row units hit the enemy front row. Once it's empty, they reach the back row,
-    and once both rows are empty, the hero.
-  - Back-row units hit the enemy back row first, then the front row,
-    but they never hit the hero.
-  - A unit with a favourite target ("prefers") goes for it first, in either row,
-    and deals double damage to it.
+Targeting: every unit (archers included) can attack any enemy unit, in either row, or the
+enemy hero, EXCEPT while the enemy has a unit with Taunt (the tanks, and the Protective
+Wall): then it must attack a Taunt unit first. Rows still matter for the wheel (it rolls
+over the front row) and for where units stand. A unit with a favourite target ("prefers")
+deals double damage to it.
 
 There are two heroes (HEROES at the bottom). You play one, the other is the boss.
 
 Pietr's army:                      The Goblin King's army:
   Gnome: cheap front line            Inebriated Goblin: cheap, sometimes too drunk to hit
   Elven Archer x2 vs the Kondor      Mr Skelly: rolls a wheel over your whole front row
-  Phoenix      x2 vs Mr Skelly       Harpy (boss 2+): insults a Gnome or Archer and pecks
-  Turtle (boss 2+): a tank whose       it: it takes double damage for a while
+  Phoenix      x2 vs Mr Skelly       Harpy: insults a Gnome or Archer and pecks
+  Turtle: a tank whose                it: it takes double damage for a while
     shell blocks the wheel once      Bulbous Kondor: a support, but while it lives
                                        - it throws a Goblin straight at your face
                                        - Mr Skelly's wheel rolls down its back, over your
                                          front row and into your back row, for big damage
                                        - every 4 rounds it bites your priciest unit
                                          (any row), or you if you have no units
-Unlockable cards (plain stats for now, see deck.py):
+More troops (plain stats for now):
   Mini Battle Frog (cheap)             Swarm of Bees (cheap)
   Piranha Plant (medium)              Helicopter (medium, back row)
   Giant Mechanical Bear (expensive)    Headless Horseman (expensive)
+Every troop also has a variant (other colours, slightly different stats).
 """
 import random
 
@@ -45,18 +44,27 @@ WEAKENED_MULTIPLIER = 2  # an insulted (weakened) unit takes double damage...
 WEAKENED_FIGHTS = 2      # ...for the rest of this fight and the next 2
 LOOT_CHIPS = 25         # chips a unit drops when your units kill it (chance: "loot")
 INSULT_TARGETS = ("Gnome", "Elven Archer")  # who the Harpy's insults hurt
-# Poison (the Bees): every hit adds 1 poison to the target, unit or hero. A poisoned unit
-# takes its poison as damage at the start of each of its turns; a poisoned hero at the end
-# of each fight. Poison stays until cured: the Frog cures its whole side (hero included)
-# every CURE_EVERY turns of its own, and still attacks.
+# Poison (the Bees): every hit adds 1 poison to the target, unit or hero, and sets it to
+# last POISON_TURNS more ticks. A poisoned unit takes its poison as damage at the start of
+# each of its turns; a poisoned hero at the end of each fight. After POISON_TURNS ticks
+# without a new sting it wears off. The Frog cures its whole side (hero included) every
+# CURE_EVERY turns of its own, and still attacks.
+# The troop cap: at most MAX_TROOPS units per side on the field (the Protective Wall doesn't
+# count). Playing a troop card when your field is full reinforces one of your troops
+# instead: it heals to full, or if it's unhurt it gains FORTIFY % max HP. Dead troops are
+# gone; to field another you need another card.
+JUICE_BONUS = 50       # % more damage for berserk melee troops (Jungle Juice)
+MAX_TROOPS = 4
+FORTIFY = 25
+POISON_TURNS = 3
 CURE_EVERY = 3
 
-# Stances: each side picks one before a fight (the AI boss always fights "normal").
-#   "shield": a defensive barrier: your units take SHIELD_TAKEN % of the damage, but
-#             deal only SHIELD_DEALT %
-STANCES = ["normal", "shield"]
-SHIELD_TAKEN = 75
-SHIELD_DEALT = 50
+# The Protective Wall (the effect card of that name, effects.py): a 20 HP wall with Taunt
+# (it must be attacked first). It doesn't attack, doesn't count toward MAX_TROOPS and
+# crumbles at the end of the fight. One at a time.
+PROTECTIVE_WALL = {"name": "Protective Wall", "role": "tank", "key": "wall", "cost": 0,
+                   "attack": 0, "hp": 20, "cooldown": 1, "rows": ["front"], "ability": "wall",
+                   "taunt": True}
 
 # Where units stand in a row, from the middle of the field outwards ("cheap melee": melee
 # units costing less than CHEAP_MELEE, the super frontliners). Units nearer the middle
@@ -76,75 +84,110 @@ BANDS = {"front": ["cheap melee", "melee", "tank", "support", "ranged"],
 #            "insult"  - weakens every Gnome and Archer, then hits one (else the nearest troop)
 #            "poison"  - every hit poisons the target, unit or hero (see CURE_EVERY)
 #            "cure"    - every CURE_EVERY turns, clears the poison of its side and hero
-#   from_boss: the first boss where the unit joins the AI boss's deck (default 1)
 #   bite, bite_cooldown: a heavy attack on its own, slower timer (the Kondor)
 #   prefers: the unit it attacks first, for double damage
 #   loot: % chance to drop LOOT_CHIPS chips when killed by the player's units
-#   tier: 1-3, by price: which unlock shops can offer the card (see deck.offer)
-#   unlock: chip cost to unlock the card after a boss (see deck.py), by tier: 150/300/450
+
 # role: "support", "melee", "ranged" or "tank": sets the turn order and where the unit
 #       stands in its row (see formation)
-# Pietr's troops. Boss 1 is Gnomes vs Goblins. You unlock every other troop with chips
-# after a boss (see deck.py); the AI boss gets them on a schedule instead (from_boss, and
-# the last three for free as levels go up).
+# Pietr's troops. Every troop (and its variant) is a card in the hero's collection; both
+# sides build a deck of 20 cards from it (deck.py).
 PIETR_UNITS = [
-    {"name": "Gnome", "role": "melee", "key": "gnome", "cost": 25, "attack": 3, "hp": 14, "cooldown": 1,
+    {"name": "Gnome", "role": "melee", "key": "gnome", "cost": 25, "attack": 18, "hp": 14, "cooldown": 1,
      "rows": ["front"], "loot": 5},
-    {"name": "Elven Archer", "role": "ranged", "key": "archer", "cost": 70, "attack": 9, "hp": 18, "cooldown": 2,
-     "rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 2},
-    {"name": "Phoenix", "role": "melee", "key": "phoenix", "cost": 100, "attack": 22, "hp": 35, "cooldown": 3,
-     "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15, "tier": 3, "unlock": 450, "from_boss": 3},
-    {"name": "Turtle", "role": "tank", "key": "turtle", "cost": 50, "attack": 3, "hp": 40, "cooldown": 1,
-     "rows": ["front"], "ability": "shell", "from_boss": 4, "loot": 10, "tier": 2, "unlock": 300},
+    {"name": "Elven Archer", "role": "ranged", "key": "archer", "cost": 70, "attack": 54, "hp": 18, "cooldown": 2,
+     "rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10},
+    {"name": "Phoenix", "role": "melee", "key": "phoenix", "cost": 100, "attack": 132, "hp": 35, "cooldown": 3,
+     "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15},
+    {"name": "Turtle", "role": "tank", "key": "turtle", "cost": 50, "attack": 18, "hp": 40, "cooldown": 1,
+     "rows": ["front"], "ability": "shell", "loot": 10, "taunt": True},
     # Unlockable cards: plain stats for now (tricks later). Tuned with python sim.py cards:
     # each is about as good as 2 more of the starting card of the same price (boss 2-3).
-    {"name": "Mini Battle Frog", "role": "melee", "key": "frog", "cost": 30, "attack": 4, "hp": 12, "cooldown": 1,
-     "rows": ["front"], "ability": "cure", "loot": 5, "tier": 1, "unlock": 150},
-    {"name": "Piranha Plant", "role": "melee", "key": "piranha", "cost": 60, "attack": 8, "hp": 30, "cooldown": 2,
-     "rows": ["front"], "loot": 10, "tier": 2, "unlock": 300},  # in the back row it was too weak (sim)
-    {"name": "Giant Mechanical Bear", "role": "tank", "key": "bear", "cost": 130, "attack": 17, "hp": 70,
-     "cooldown": 2, "rows": ["front"], "loot": 15, "tier": 3, "unlock": 450},
+    {"name": "Mini Battle Frog", "role": "melee", "key": "frog", "cost": 30, "attack": 24, "hp": 12, "cooldown": 1,
+     "rows": ["front"], "ability": "cure", "loot": 5},
+    {"name": "Piranha Plant", "role": "melee", "key": "piranha", "cost": 60, "attack": 48, "hp": 30, "cooldown": 2,
+     "rows": ["front"], "loot": 10},  # in the back row it was too weak (sim)
+    {"name": "Giant Mechanical Bear", "role": "tank", "key": "bear", "cost": 130, "attack": 102, "hp": 70,
+     "cooldown": 2, "rows": ["front"], "loot": 15, "taunt": True},
 ]
 GNOME, ARCHER, PHOENIX, TURTLE, FROG, PIRANHA, BEAR = PIETR_UNITS
 
 # The Goblin King's troops
 GOBLIN_UNITS = [
-    {"name": "Inebriated Goblin", "role": "melee", "key": "goblin", "cost": 20, "attack": 4, "hp": 8, "cooldown": 1,
+    {"name": "Inebriated Goblin", "role": "melee", "key": "goblin", "cost": 20, "attack": 24, "hp": 8, "cooldown": 1,
      "rows": ["front"], "ability": "drunk", "loot": 5},
-    {"name": "Mr Skelly", "role": "ranged", "key": "skelly", "cost": 60, "attack": 3, "hp": 14, "cooldown": 3,
-     "rows": ["back"], "ability": "wheel", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 2},
+    {"name": "Mr Skelly", "role": "ranged", "key": "skelly", "cost": 60, "attack": 18, "hp": 14, "cooldown": 3,
+     "rows": ["back"], "ability": "wheel", "loot": 10},
     {"name": "Bulbous Kondor", "role": "tank", "key": "kondor", "cost": 100, "attack": 0, "hp": 50, "cooldown": 2,
-     "rows": ["front"], "ability": "support", "bite": 18, "bite_cooldown": 4, "loot": 15, "tier": 3, "unlock": 450, "from_boss": 3},
-    {"name": "Harpy", "role": "support", "key": "harpy", "cost": 40, "attack": 3, "hp": 10, "cooldown": 2,
-     "rows": ["back"], "ability": "insult", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 4},
+     "rows": ["front"], "ability": "support", "bite": 108, "bite_cooldown": 4, "loot": 15, "taunt": True},
+    {"name": "Harpy", "role": "support", "key": "harpy", "cost": 40, "attack": 18, "hp": 10, "cooldown": 2,
+     "rows": ["back"], "ability": "insult", "loot": 10},
     # Unlockable cards: plain stats for now. Tuned with python sim.py cards. Cheap cards
     # that are too weak make your draws worse (3/9 Bees did), so they hit a bit harder.
-    {"name": "Swarm of Bees", "role": "melee", "key": "bees", "cost": 25, "attack": 4, "hp": 9, "cooldown": 1,
-     "rows": ["front"], "ability": "poison", "loot": 5, "tier": 1, "unlock": 150},
-    {"name": "Helicopter", "role": "ranged", "key": "helicopter", "cost": 70, "attack": 10, "hp": 20, "cooldown": 2,
-     "rows": ["back"], "loot": 10, "tier": 2, "unlock": 300},
-    {"name": "Headless Horseman", "role": "melee", "key": "horseman", "cost": 130, "attack": 18, "hp": 56,
-     "cooldown": 2, "rows": ["front"], "loot": 15, "tier": 3, "unlock": 450},
+    {"name": "Swarm of Bees", "role": "melee", "key": "bees", "cost": 25, "attack": 24, "hp": 9, "cooldown": 1,
+     "rows": ["front"], "ability": "poison", "loot": 5},
+    {"name": "Helicopter", "role": "ranged", "key": "helicopter", "cost": 70, "attack": 60, "hp": 20, "cooldown": 2,
+     "rows": ["back"], "loot": 10},
+    {"name": "Headless Horseman", "role": "melee", "key": "horseman", "cost": 130, "attack": 108, "hp": 56,
+     "cooldown": 2, "rows": ["front"], "loot": 15},
 ]
 GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN = GOBLIN_UNITS
 
-# Each boss fight opens with the same pool for both sides (rules.starting_pool).
-# An AI hero buys its opening army in this order, as far as the pool goes, and saves the
-# rest. You choose. (3 Gnomes, 2 Archers and a Phoenix, or 3 Goblins, 2 Skellies, a Kondor.)
-OPENING_ARMY = [GOBLIN, GOBLIN, GOBLIN, SKELLY, SKELLY, KONDOR]
-PIETR_OPENING = [GNOME, GNOME, GNOME, ARCHER, ARCHER, PHOENIX]
+
+# Variants: every troop has a second card, the same troop in another colour with slightly
+# different stats (same ability, rows, cooldown, favourite target and price). Each hero has
+# 7 troops + 7 variants = 14 troop cards. A variant counts as its base troop wherever a
+# troop is named (favourite targets, Harpy insults, the AI's wishes: see `family`) and
+# shares the base troop's shop upgrades and sounds (base_key).
+#   hue: how far the drawing's colours are turned round the colour wheel (0-1)
+def variant(base, name, key, hue, **stats):
+    card = dict(base)
+    card.update(name=name, key=key, base=base["name"], base_key=base["key"], hue=hue)
+    card.update(stats)
+    return card
+
+
+PIETR_VARIANTS = [
+    variant(GNOME, "Gnome Brawler", "gnome_brawler", 0.35, attack=24, hp=11),
+    variant(ARCHER, "Elven Longbow", "longbow", 0.55, attack=66, hp=15),
+    variant(PHOENIX, "Frost Phoenix", "frost_phoenix", 0.55, attack=108, hp=42),
+    variant(TURTLE, "Snapping Turtle", "snapping_turtle", 0.75, attack=30, hp=34),
+    variant(FROG, "Mini Battle Toad", "toad", 0.6, attack=18, hp=15),
+    variant(PIRANHA, "Venus Flytrap", "flytrap", 0.4, attack=60, hp=25),
+    variant(BEAR, "Giant Mechanical Panda", "panda", 0.5, attack=84, hp=80),
+]
+GOBLIN_VARIANTS = [
+    variant(GOBLIN, "Hungover Goblin", "hungover_goblin", 0.6, attack=18, hp=10),
+    variant(SKELLY, "Mrs Skelly", "mrs_skelly", 0.8, attack=24, hp=12),
+    variant(KONDOR, "Bald Kondor", "bald_kondor", 0.5, hp=42, bite=132),
+    variant(HARPY, "Shrieking Harpy", "shrieking_harpy", 0.4, attack=12, hp=13),
+    variant(BEES, "Swarm of Wasps", "wasps", 0.9, attack=30, hp=7),
+    variant(HELICOPTER, "Gyrocopter", "gyrocopter", 0.5, attack=48, hp=25),
+    variant(HORSEMAN, "Headless Horsewoman", "horsewoman", 0.75, attack=126, hp=48),
+]
+PIETR_UNITS += PIETR_VARIANTS
+GOBLIN_UNITS += GOBLIN_VARIANTS
+
+
+def family(unit):
+    """The troop a unit (or unit type) is a variant of, or its own name: "Gnome" for a
+    Gnome Brawler. Favourite targets, insults and the AI's wishes go by family."""
+    if isinstance(unit, dict):
+        return unit.get("base", unit["name"])
+    return unit.family
+
 
 # What each row means for a unit that can choose (shown in the placement popup)
 ROW_HELP = {
-    "front": "Front row: fights in the open and can hit the enemy hero.",
-    "back": "Back row: safe until your front row falls, hits the enemy back row first, "
-            "but never the enemy hero.",
+    "front": "Front row: in the way of Mr Skelly's wheel.",
+    "back": "Back row: safe from the wheel (unless a Kondor rolls it down its back).",
 }
 
 
 class Unit:
     def __init__(self, unit_type, row=None):
         self.name = unit_type["name"]
+        self.family = unit_type.get("base", self.name)  # a variant counts as its base troop
         self.cost = unit_type["cost"]
         self.attack = unit_type["attack"]
         self.hp = unit_type["hp"]
@@ -163,24 +206,74 @@ class Unit:
         self.weakened = 0     # fights left of taking double damage (Harpy insults)
         self.role = unit_type.get("role", "melee")
         self.acted = False    # had its turn in this fight (others prefer to hit those)
-        self.stance = "normal"  # its side's stance in this fight (see STANCES)
+        self.taunt = unit_type.get("taunt", False)  # enemies must attack it first
         self.poison = 0       # damage it takes at the start of each of its turns (Bees)
+        self.poison_turns = 0  # ticks left before the poison wears off
+        self.fortified = 0     # times a card fortified it (+FORTIFY % max HP each)
+        self.stunned = False   # Storm: sits out the next fight
+        self.berserk = False   # Jungle Juice: melee deals JUICE_BONUS % more next fight
         self.turns = 0        # turns it has had (the Frog cures every CURE_EVERY)
 
 
-def available(unit_type, boss_level):
-    """Some units only turn up from a later boss on (the Turtle and the Harpy)."""
-    return boss_level >= unit_type.get("from_boss", 1)
 
 
-def buy_unit(unit_type, army, points, log, owner, row=None):
-    if points < unit_type["cost"]:
-        log.append("Not enough points.")
-        return points
+
+def troop_count(army):
+    """Troops on the field, for the cap (a Protective Wall doesn't count)."""
+    return sum(1 for unit in army if unit.ability != "wall")
+
+
+def field_full(army):
+    return troop_count(army) >= MAX_TROOPS
+
+
+def buy_unit(unit_type, army, mana, log, owner, row=None):
+    if mana < unit_type["cost"]:
+        log.append("Not enough mana.")
+        return mana
+    if field_full(army):
+        log.append(f"The field is full ({MAX_TROOPS} troops): reinforce a troop instead.")
+        return mana
     unit = Unit(unit_type, row)
     army.append(unit)
     log.append(f"{owner} recruits a {unit.name} ({unit.row} row)!")
-    return points - unit_type["cost"]
+    return mana - unit_type["cost"]
+
+
+def reinforce(unit, card, mana, log, owner):
+    """Play a troop card on one of your troops (the field is full): it heals to full, or
+    if it's unhurt it gains FORTIFY % max HP. Costs the card's price. Returns mana left."""
+    if mana < card["cost"]:
+        log.append("Not enough mana.")
+        return mana
+    if unit.hp < unit.max_hp:
+        log.append(f"{owner} heals {unit.name} to full HP ({unit.max_hp}).")
+        unit.hp = unit.max_hp
+    else:
+        gain = max(1, unit.max_hp * FORTIFY // 100)
+        unit.max_hp += gain
+        unit.hp += gain
+        unit.fortified += 1
+        log.append(f"{owner} fortifies {unit.name}: +{gain} max HP ({unit.max_hp}).")
+    return mana - card["cost"]
+
+
+def ai_reinforce(mana, cards, army, log, owner, fortify=True):
+    """The AI reinforces one troop with its cheapest affordable card: the most hurt one,
+    or (if nobody is hurt and fortify is allowed) its priciest. Returns (mana, card used
+    or None)."""
+    affordable = sorted((c for c in cards if c["cost"] <= mana), key=lambda c: c["cost"])
+    troops = [u for u in army if u.ability != "wall"]
+    if not affordable or not troops:
+        return mana, None
+    hurt = [u for u in troops if u.hp < u.max_hp]
+    if hurt:
+        unit = min(hurt, key=lambda u: u.hp / u.max_hp)
+    elif fortify:
+        unit = max(troops, key=lambda u: u.cost)
+    else:
+        return mana, None
+    return reinforce(unit, affordable[0], mana, log, owner), affordable[0]
 
 
 def row_of(army, row):
@@ -214,27 +307,41 @@ def has_kondor(army):
 HERO = "hero"  # a target: the enemy hero
 
 
-def set_stance(army, stance):
-    """Before a fight: the side's stance (see STANCES) for every unit in it."""
-    for unit in army:
-        unit.stance = stance
+def raise_wall(army, log, whose):
+    """A Protective Wall (Taunt, 20 HP) for the next fight. Returns False if the side
+    already has one (one at a time). whose: "your" or "the Goblin King's", for the log."""
+    if any(unit.ability == "wall" for unit in army):
+        log.append("There's already a Protective Wall.")
+        return False
+    army.append(Unit(PROTECTIVE_WALL))
+    log.append(f"A Protective Wall rises in front of {whose} troops!")
+    return True
 
 
-def end_of_fight(*armies):
-    """After every fight: insults wear off a little, and stances go back to normal."""
+def end_of_fight(*armies, log=None):
+    """After every fight: insults wear off a little, Storm and Jungle Juice wear off, and
+    Protective Walls crumble."""
     for army in armies:
-        for unit in army:
+        for unit in list(army):
             unit.weakened = max(0, unit.weakened - 1)
-            unit.stance = "normal"
-
-
-def shielded(damage, percent):
-    return max(1, damage * percent // 100)
+            unit.stunned = unit.berserk = False
+            if unit.ability == "wall":
+                army.remove(unit)
+                if log is not None:
+                    log.append("The Protective Wall crumbles.")
 
 
 def new_poison():
-    """The heroes' poison: {"you": stacks, "enemy": stacks}. Lasts across fights."""
-    return {"you": 0, "enemy": 0}
+    """The heroes' poison: {"you": damage per fight, "enemy": ..., "you_turns": fights
+    left before it wears off, "enemy_turns": ...}. Kept across fights."""
+    return {"you": 0, "enemy": 0, "you_turns": 0, "enemy_turns": 0}
+
+
+def poison_tick(amount, turns):
+    """One poison tick: (damage now, poison left, ticks left). It wears off after its
+    last tick."""
+    turns -= 1
+    return amount, (amount if turns > 0 else 0), max(turns, 0)
 
 
 def begin_fight(army, enemy_army, poison, log):
@@ -242,9 +349,17 @@ def begin_fight(army, enemy_army, poison, log):
     charge: their turn is used up, they can't be picked this fight."""
     for side, units in (("you", army), ("enemy", enemy_army)):
         for unit in list(units):
-            unit.acted = False
-            if not unit.bite and unit.charge + 1 < unit.cooldown:
+            unit.acted = unit.ability == "wall" or unit.stunned  # a wall never acts
+            if unit.stunned:
+                log.append(f"{unit.name} is blown off course by the storm and sits this fight out.")
+            if not unit.acted and not unit.bite and unit.charge + 1 < unit.cooldown:
                 unit_turn(unit, units, [], 0, "", log, poison, side)
+
+
+def fights_until_attack(unit):
+    """Between fights: in how many fights the unit attacks (1 = the next one). Units still
+    charging (cooldown) sit the coming fights out (begin_fight)."""
+    return max(1, unit.cooldown - unit.charge)
 
 
 def ready_groups(army):
@@ -261,18 +376,15 @@ def needs_target(unit):
     return unit.ability not in ("wheel", "support", "insult")
 
 
+def taunters(defenders):
+    """The enemy units with Taunt: while any lives, attacks must go to them."""
+    return [d for d in defenders if d.taunt]
+
+
 def targets(unit, defenders):
-    """Who a unit may attack: its favourite (any row), else the row it reaches, else
-    the other row. Front units hit the enemy hero (HERO) once the enemy army is gone;
-    back units never do. Bees sting any unit in any row."""
-    if unit.ability == "poison":
-        return list(defenders) or [HERO]
-    first, second = ("back", "front") if unit.row == "back" else ("front", "back")
-    reachable = row_of(defenders, first) or row_of(defenders, second)
-    favourites = [d for d in defenders if d.name == unit.prefers and d not in reachable]
-    if reachable or favourites:
-        return favourites + reachable
-    return [HERO] if unit.row == "front" else []
+    """Who a unit may attack: any enemy unit in either row, or the enemy hero (HERO).
+    While the enemy has Taunt units (tanks, the Protective Wall), only those."""
+    return taunters(defenders) or list(defenders) + [HERO]
 
 
 def group_attack(units, target, attackers, defenders, hero_hp, hero_name, log, poison, side):
@@ -312,25 +424,26 @@ def ai_choice(attackers, defenders):
 
 
 def ai_target(units, attackers, defenders):
-    """Bees: a unit the rest of their side can't reach (so the poison has time to work),
-    the toughest unpoisoned one. Others: their favourite, else the priciest unit the group
-    can kill, else the weakest one in reach (focus fire)."""
+    """Bees: the toughest unpoisoned unit (so the poison has time to work), else the hero.
+    Others: their favourite, else the priciest unit the group can kill, else the enemy
+    hero if it can be reached, else the weakest unit (focus fire)."""
     options = targets(units[0], defenders)
-    if not options or options == [HERO]:
+    troops = [t for t in options if t != HERO]
+    if not troops:
         return options[0] if options else None
     if units[0].ability == "poison":
-        others = [u for u in attackers if u.ability != "poison" and needs_target(u)]
-        reached = [t for u in others for t in targets(u, defenders)]
-        lonely = [t for t in options if t not in reached] or options
-        return max(lonely, key=lambda t: (t.poison == 0, t.hp))
-    favourites = [t for t in options if t.name == units[0].prefers]
+        fresh = [t for t in troops if t.poison == 0]
+        return max(fresh, key=lambda t: t.hp) if fresh else options[-1]
+    favourites = [t for t in troops if t.family == units[0].prefers]
     if favourites:
         return favourites[0]
     damage = sum(u.attack for u in units)
-    killable = [t for t in options if t.hp <= damage]
+    killable = [t for t in troops if t.hp <= damage]
     if killable:
         return max(killable, key=lambda t: t.cost)
-    return min(options, key=lambda t: t.hp)
+    if HERO in options:
+        return HERO
+    return min(troops, key=lambda t: t.hp)
 
 
 def fight_round(army, enemy_army, hp, boss_hp, log, you_first=True, poison=None):
@@ -357,19 +470,22 @@ def fight_round(army, enemy_army, hp, boss_hp, log, you_first=True, poison=None)
         side = other_side(side)
     if hp > 0 and boss_hp > 0:
         hp, boss_hp = poison_heroes(poison, hp, boss_hp, "the Goblin King", log)
-    end_of_fight(army, enemy_army)
+    end_of_fight(army, enemy_army, log=log)
     return hp, boss_hp, loot
 
 
 def poison_heroes(poison, hp, boss_hp, boss_name, log):
-    """End of a fight: poisoned heroes take their poison. Returns (your hp, boss hp)."""
-    if poison["you"]:
-        hp -= poison["you"]
-        log.append(f"Poison burns you for {poison['you']} damage!")
-    if poison["enemy"]:
-        boss_hp -= poison["enemy"]
-        log.append(f"Poison burns {boss_name} for {poison['enemy']} damage!")
-    return hp, boss_hp
+    """End of a fight: poisoned heroes take their poison (one tick). Returns (your hp,
+    boss hp)."""
+    hps = {"you": hp, "enemy": boss_hp}
+    for side, name in (("you", "you"), ("enemy", boss_name)):
+        if poison[side]:
+            damage, poison[side], poison[side + "_turns"] = poison_tick(poison[side], poison[side + "_turns"])
+            hps[side] -= damage
+            log.append(f"Poison burns {name} for {damage} damage!")
+            if not poison[side]:
+                log.append(f"The poison on {name} wears off.")
+    return hps["you"], hps["enemy"]
 
 
 def other_side(side):
@@ -387,8 +503,10 @@ def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log, poison=None, 
     unit.acted = True
     unit.turns += 1
     if unit.poison:
-        unit.hp -= unit.poison
-        log.append(f"Poison burns {unit.name} for {unit.poison} damage.")
+        damage, unit.poison, unit.poison_turns = poison_tick(unit.poison, unit.poison_turns)
+        unit.hp -= damage
+        log.append(f"Poison burns {unit.name} for {damage} damage."
+                   + ("" if unit.poison else " It wears off."))
         if unit.hp <= 0:
             log.append(f"{unit.name} has fallen!")
             attackers.remove(unit)
@@ -424,20 +542,16 @@ def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log, poison=None, 
 
 
 def pick_target(unit, defenders):
-    """Favourite target first (any row). Otherwise the row the unit can reach, front of the
-    formation first, preferring units that already had their turn this fight (so every
-    unit gets a chance to act before it's knocked out)."""
-    favourites = [d for d in defenders if d.name == unit.prefers]
+    """A target picked without being told (the Harpy's peck): a Taunt unit if there is
+    one, else its favourite, else the front of the formation, preferring units that
+    already had their turn this fight (so every unit gets a chance to act)."""
+    troops = [t for t in targets(unit, defenders) if t != HERO]
+    favourites = [d for d in troops if d.family == unit.prefers]
     if favourites:
         return favourites[0]
-    return nearest(unit, defenders)
-
-
-def nearest(unit, defenders):
-    first, second = ("back", "front") if unit.row == "back" else ("front", "back")
-    reachable = formation(defenders, first) or formation(defenders, second)
-    acted = [d for d in reachable if d.acted]
-    return (acted or reachable or [None])[0]
+    in_line = [d for d in formation(defenders, "front") + formation(defenders, "back") if d in troops]
+    acted = [d for d in in_line if d.acted]
+    return (acted or in_line or [None])[0]
 
 
 def is_drunk_miss(unit, log):
@@ -457,9 +571,9 @@ def cure(frog, army, poison, side, log):
     if not poisoned and not hero_poisoned:
         return
     for u in poisoned:
-        u.poison = 0
+        u.poison = u.poison_turns = 0
     if hero_poisoned:
-        poison[side] = 0
+        poison[side] = poison[side + "_turns"] = 0
     log.append(f"{frog.name} croaks a healing song: the poison is cured!")
 
 
@@ -467,13 +581,15 @@ def hit_hero(unit, army, hero_hp, hero_name, log, poison=None, side="you"):
     """side: whose unit is hitting; the other hero gets poisoned by Bees."""
     if is_drunk_miss(unit, log):
         return hero_hp
-    damage = shielded(unit.attack, SHIELD_DEALT) if unit.stance == "shield" else unit.attack
+    damage = berserk_damage(unit, unit.attack)
     hero_hp -= damage
     log.append(f"{unit.name} hits {hero_name} for {damage} damage!")
     if unit.ability == "poison" and poison is not None:
         poison[other_side(side)] += 1
+        poison[other_side(side) + "_turns"] = POISON_TURNS
         who = "You are" if hero_name == "you" else f"{title(hero_name)} is"
-        log.append(f"{who} poisoned! ({poison[other_side(side)]} per fight)")
+        log.append(f"{who} poisoned! ({poison[other_side(side)]} per fight, "
+                   f"for {POISON_TURNS} fights)")
     unit.hp -= HERO_RETALIATION
     log.append(f"{hero_name} fights back for {HERO_RETALIATION} damage!")
     if unit.hp <= 0:
@@ -512,15 +628,16 @@ def kondor_bite(kondor, defenders, hero_hp, hero_name, log):
 
 def insult(harpy, defenders, log):
     """The Harpy screeches insults at every Gnome and Archer: weakened, they take double
-    damage for a while. Returns the one it pecks (the nearest of them), or None."""
-    targets = [d for d in defenders if d.name in INSULT_TARGETS]
+    damage for a while. Returns the one it pecks (one of them, or a Taunt unit if the
+    enemy has one), or None."""
+    targets = [d for d in defenders if d.family in INSULT_TARGETS]
     if not targets:
         return None
     for target in targets:
         target.weakened = WEAKENED_FIGHTS + 1  # this fight counts too: wears off at fight ends
     log.append(f"{harpy.name} screeches insults at all the Gnomes and Archers! "
                f"They're weakened: double damage for {WEAKENED_FIGHTS} more fights.")
-    return nearest(harpy, targets)
+    return pick_target(harpy, defenders if taunters(defenders) else targets)
 
 
 def wheel_attack(skelly, army, defenders, log):
@@ -548,37 +665,58 @@ def hit(unit, target, damage, defenders, log):
         target.shell = False
         log.append(f"The {target.name}'s shell blocks the wheel and cracks!")
         return 0
-    effective = ""
-    if target.name == unit.prefers:
+    damage = berserk_damage(unit, damage)
+    effective = " (berserk)" if unit.berserk and unit.role == "melee" else ""
+    if target.family == unit.prefers:
         damage *= BONUS_MULTIPLIER
-        effective = " Super effective!"
+        effective += " Super effective!"
     if target.weakened:
         damage *= WEAKENED_MULTIPLIER
         effective += " (weakened)"
-    if unit.stance == "shield":
-        damage = shielded(damage, SHIELD_DEALT)
-    if target.stance == "shield":
-        damage = shielded(damage, SHIELD_TAKEN)
-        effective += " (shield wall)"
     target.hp -= damage
     log.append(f"{unit.name} hits {target.name} for {damage} damage.{effective}")
     if target.hp > 0:
         if unit.ability == "poison":
             target.poison += 1
-            log.append(f"{target.name} is poisoned! ({target.poison} per turn)")
+            target.poison_turns = POISON_TURNS
+            log.append(f"{target.name} is poisoned! ({target.poison} per turn, "
+                       f"for {POISON_TURNS} turns)")
         return 0
 
+    if not fall(target, defenders, log):
+        return 0
+    return drop_loot(target, log)
+
+
+def fall(target, defenders, log):
+    """A unit at 0 HP: a Phoenix may rise from the ashes, anything else leaves the field.
+    Returns True if it's gone."""
     if target.ability == "rebirth":
         roll = random.randint(1, 100)
         if roll <= target.rebirth:
             target.hp = target.max_hp // 2
             log.append(f"{target.name} rises from the ashes with {target.hp} hp! "
                        f"(rolled {roll}, needed {target.rebirth} or less)")
-            return 0
+            return False
         log.append(f"{target.name} stays in the ashes. (rolled {roll})")
     log.append(f"{target.name} has fallen!")
     defenders.remove(target)
-    return drop_loot(target, log)
+    return True
+
+
+def harm(target, damage, defenders, log, source):
+    """Damage from an effect card (no attacker, no loot): `source` names it in the log."""
+    target.hp -= damage
+    log.append(f"{source} hits {target.name} for {damage} damage.")
+    if target.hp <= 0:
+        fall(target, defenders, log)
+
+
+def berserk_damage(unit, damage):
+    """Jungle Juice: a berserk melee troop deals JUICE_BONUS % more."""
+    if unit.berserk and unit.role == "melee":
+        return damage * (100 + JUICE_BONUS) // 100
+    return damage
 
 
 def drop_loot(unit, log):
@@ -608,21 +746,21 @@ def fold_penalty(army, log):
 def pietr_wish(army, opponent, boss_level=1):
     """The troop Pietr wants most: Archers against a Kondor, a Phoenix against Skellies,
     a Turtle for every 3 other troops (boss 2+), Gnomes otherwise."""
-    count = lambda units, name: sum(1 for unit in units if unit.name == name)
+    count = lambda units, name: sum(1 for unit in units if unit.family == name)
     if count(opponent, "Bulbous Kondor") and count(army, "Elven Archer") < 2:
         return ARCHER
     if count(opponent, "Mr Skelly") >= 2 and not count(army, "Phoenix"):
         return PHOENIX
     others = len(army) - count(army, "Turtle")
-    if available(TURTLE, boss_level) and count(army, "Turtle") < (others + 2) // 3:
+    if count(army, "Turtle") < (others + 2) // 3:
         return TURTLE
     return GNOME
 
 
 def goblin_wish(army, opponent, boss_level=1):
     """The troop the Goblin King wants most."""
-    names = [unit.name for unit in army]
-    insultable = sum(1 for unit in opponent if unit.name in INSULT_TARGETS)
+    names = [unit.family for unit in army]
+    insultable = sum(1 for unit in opponent if unit.family in INSULT_TARGETS)
     # A Kondor once there's an army for it to help
     if "Bulbous Kondor" not in names and len(army) >= 3:
         return KONDOR
@@ -630,18 +768,16 @@ def goblin_wish(army, opponent, boss_level=1):
     if names.count("Mr Skelly") < max(1, len(opponent) // 3):
         return SKELLY
     # From boss 2: a Harpy for every 3 Gnomes and Archers you have
-    if available(HARPY, boss_level) and names.count("Harpy") < insultable // 3:
+    if names.count("Harpy") < insultable // 3:
         return HARPY
     return GOBLIN
 
 
 # The two armies are balanced against each other (sim: about the same win rate whichever
-# hero you play). The boss's handicap is rules.BOSS_POINT_RATE.
+# hero you play). The boss's handicap is rules.BOSS_MANA_RATE.
 HEROES = {
-    "pietr": {"name": "Pietr", "units": PIETR_UNITS, "opening": PIETR_OPENING,
-              "wish": pietr_wish},
-    "goblin_king": {"name": "the Goblin King", "units": GOBLIN_UNITS, "opening": OPENING_ARMY,
-                    "wish": goblin_wish},
+    "pietr": {"name": "Pietr", "units": PIETR_UNITS, "wish": pietr_wish},
+    "goblin_king": {"name": "the Goblin King", "units": GOBLIN_UNITS, "wish": goblin_wish},
 }
 OTHER_HERO = {"pietr": "goblin_king", "goblin_king": "pietr"}
 
@@ -653,40 +789,36 @@ def title(name):
 
 # ---------- AI shopping ----------
 
-def ai_deploy(hero, points, army, opponent, card_types, log, boss_level=1):
-    """An AI hero's deployment, before any cards are dealt: its opening army (the units
-    it has at this boss), then what it wants most from its deck until the points run out.
-    card_types: the different units in its deck."""
+def ai_play(hero, mana, deck, army, opponent, log, boss_level=1, fortifies=1):
+    """An AI side plays troop cards from its hand (deck.hand; deck.py) before a fight: the
+    troop it wants most, otherwise the priciest it can afford. It saves up if a wanted
+    troop is in its hand and nearly affordable. With a full field it heals its hurt troops
+    and fortifies at most `fortifies` times (the boss: once per poker game, so it doesn't
+    sink all its mana into one troop). Effect cards: effects.ai_play_effects, after this.
+    Returns (mana left, the cards it played)."""
     owner = title(hero["name"])
-    for unit_type in hero["opening"]:
-        if unit_type in card_types and points >= unit_type["cost"]:
-            points = buy_unit(unit_type, army, points, log, owner)
+    played = []
+    fortified = 0
     while True:
-        affordable = [t for t in card_types if t["cost"] <= points]
-        if not affordable:
-            return points
-        wish = hero["wish"](army, opponent, boss_level)
-        card = wish if wish in affordable else max(affordable, key=lambda t: t["cost"])
-        points = buy_unit(card, army, points, log, owner)
-
-
-def ai_buy(hero, points, choices, army, opponent, log, boss_level=1, picks=3):
-    """The AI picks up to `picks` troop types from `choices` (the different units left in
-    its deck) and buys as many of them as it likes: the troop it wants most, otherwise the
-    priciest it can afford. It saves up if a wanted troop is nearly affordable.
-    Returns (points left, the types it picked: each uses one card)."""
-    picked = []
-    while True:
-        allowed = picked if len(picked) >= picks else picked + [c for c in choices if c not in picked]
-        wish = hero["wish"](army, opponent, boss_level)
-        affordable = [card for card in allowed if card["cost"] <= points]
-        if wish in allowed and wish not in affordable and points >= wish["cost"] // 2:
-            log.append(f"{title(hero['name'])} is saving up for a {wish['name']}...")
-            break
-        if not affordable:
-            break
-        card = wish if wish in affordable else max(affordable, key=lambda c: c["cost"])
-        points = buy_unit(card, army, points, log, title(hero["name"]))
-        if card not in picked:
-            picked.append(card)
-    return points, picked
+        troops = [c for c in deck.hand if c.get("kind") != "effect"]
+        if field_full(army):  # the cap: reinforce instead (heal the hurt, fortify once)
+            healing = any(u.hp < u.max_hp for u in army if u.ability != "wall")
+            mana, card = ai_reinforce(mana, troops, army, log, owner, fortified < fortifies)
+            if card is None:
+                break
+            fortified += 0 if healing else 1
+        else:
+            wish = hero["wish"](army, opponent, boss_level)
+            affordable = [c for c in troops if c["cost"] <= mana]
+            wished = [c for c in troops if family(c) == wish["name"]]
+            if wished and not any(c in affordable for c in wished) and mana >= wished[0]["cost"] // 2:
+                log.append(f"{owner} is saving up for a {wished[0]['name']}...")
+                break
+            if not affordable:
+                break
+            wanted = [c for c in affordable if family(c) == wish["name"]]
+            card = wanted[0] if wanted else max(affordable, key=lambda c: c["cost"])
+            mana = buy_unit(card, army, mana, log, owner)
+        deck.play(card)
+        played.append(card)
+    return mana, played

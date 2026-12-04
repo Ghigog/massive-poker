@@ -2,11 +2,11 @@ class_name Units
 extends RefCounted
 ## Unit types and the fight between two armies. Port of prototype/units.py.
 ##
-## Each army has a front row and a back row:
-##   - Front-row units hit the enemy front row, then the back row, then the hero.
-##   - Back-row units hit the enemy back row first, then the front row, never the hero.
-##   - A unit with a favourite target ("prefers") goes for it first, in either row,
-##     and deals double damage to it.
+## Targeting: every unit (archers included) can attack any enemy unit, in either row, or
+## the enemy hero, EXCEPT while the enemy has a unit with Taunt (the tanks, and the
+## Protective Wall): then it must attack a Taunt unit first. Rows still matter for the
+## wheel (it rolls over the front row) and for where units stand. A unit with a favourite
+## target ("prefers") deals double damage to it.
 
 # ---------- Settings (placeholder numbers, tune later) ----------
 
@@ -22,18 +22,26 @@ const WEAKENED_MULTIPLIER := 2  # an insulted (weakened) unit takes double damag
 const WEAKENED_FIGHTS := 2      # ...for the rest of this fight and the next 2
 const LOOT_CHIPS := 25        # chips a unit drops when your units kill it (chance: "loot")
 const INSULT_TARGETS := ["Gnome", "Elven Archer"]  # who the Harpy's insults hurt
-# Poison (the Bees): every hit adds 1 poison to the target, unit or hero. A poisoned unit
-# takes its poison as damage at the start of each of its turns; a poisoned hero at the end
-# of each fight. Poison stays until cured: the Frog cures its whole side (hero included)
-# every CURE_EVERY turns of its own, and still attacks.
+# Poison (the Bees): every hit adds 1 poison to the target, unit or hero, and sets it to
+# last POISON_TURNS more ticks. A poisoned unit takes its poison as damage at the start of
+# each of its turns; a poisoned hero at the end of each fight. After POISON_TURNS ticks
+# without a new sting it wears off. The Frog cures its whole side (hero included) every
+# CURE_EVERY turns of its own, and still attacks.
+# The troop cap: at most MAX_TROOPS units per side on the field (the Protective Wall doesn't
+# count). Playing a troop card when your field is full reinforces one of your troops
+# instead: it heals to full, or if it's unhurt it gains FORTIFY % max HP. Dead troops are
+# gone; to field another you need another card.
+const JUICE_BONUS := 50    # % more damage for berserk melee troops (Jungle Juice)
+const MAX_TROOPS := 4
+const FORTIFY := 25
+const POISON_TURNS := 3
 const CURE_EVERY := 3
 
-# Stances: each side picks one before a fight (the AI boss always fights "normal").
-#   "shield": a defensive barrier: your units take SHIELD_TAKEN % of the damage, but
-#             deal only SHIELD_DEALT %
-const STANCES := ["normal", "shield"]
-const SHIELD_TAKEN := 75
-const SHIELD_DEALT := 50
+# The Protective Wall (the effect card of that name, effects.gd): a 20 HP wall with Taunt
+# (it must be attacked first). It doesn't attack, doesn't count toward MAX_TROOPS and
+# crumbles at the end of the fight. One at a time.
+const PROTECTIVE_WALL := {"name": "Protective Wall", "role": "tank", "key": "wall", "cost": 0,
+	"attack": 0, "hp": 20, "cooldown": 1, "rows": ["front"], "ability": "wall", "taunt": true}
 
 # Where units stand in a row, from the middle of the field outwards ("cheap melee": melee
 # units costing less than CHEAP_MELEE, the super frontliners). Units nearer the middle
@@ -44,87 +52,152 @@ const BANDS := {"front": ["cheap melee", "melee", "tank", "support", "ranged"],
 
 # rows: where the unit may stand. The first one is the default.
 # key: the name used by shop upgrades (e.g. "archer_attack")
-# from_boss: the first boss where the unit joins the AI boss's deck (default 1). Boss 1 is
-#   Gnomes vs Goblins, then Archers/Skellies, Phoenixes/Kondors, Turtles/Harpies. You
-#   unlock every troop except the first one with chips instead (troop_deck.gd).
+# Every troop (and its variant) is a card in the hero's collection; both sides build a deck
+# of 20 cards from it (troop_deck.gd).
 # role: "support", "melee", "ranged" or "tank": turn order and place in the row (formation)
 # loot: % chance to drop LOOT_CHIPS chips when killed by the player's units
-# tier: 1-3, by price: which unlock shops can offer the card (TroopDeck.offer)
-# unlock: chip cost to unlock the card after a boss, by tier: 150/300/450
+
 # abilities: see units.py ("shell": the first wheel hit does nothing but cracks the shell,
 # "insult": weakens every Gnome and Archer, then hits one, else hits the nearest troop,
 # "poison": every hit poisons the target, "cure": every CURE_EVERY turns, clears the
 # poison of its side and hero)
-const GNOME := {"name": "Gnome", "role": "melee", "key": "gnome", "cost": 25, "attack": 3, "hp": 14, "cooldown": 1,
+const GNOME := {"name": "Gnome", "role": "melee", "key": "gnome", "cost": 25, "attack": 18, "hp": 14, "cooldown": 1,
 	"rows": ["front"], "loot": 5}
-const ARCHER := {"name": "Elven Archer", "role": "ranged", "key": "archer", "cost": 70, "attack": 9, "hp": 18, "cooldown": 2,
-	"rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 2}
-const PHOENIX := {"name": "Phoenix", "role": "melee", "key": "phoenix", "cost": 100, "attack": 22, "hp": 35, "cooldown": 3,
-	"rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15, "tier": 3, "unlock": 450, "from_boss": 3}
-const TURTLE := {"name": "Turtle", "role": "tank", "key": "turtle", "cost": 50, "attack": 3, "hp": 40, "cooldown": 1,
-	"rows": ["front"], "ability": "shell", "from_boss": 4, "loot": 10, "tier": 2, "unlock": 300}
+const ARCHER := {"name": "Elven Archer", "role": "ranged", "key": "archer", "cost": 70, "attack": 54, "hp": 18, "cooldown": 2,
+	"rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10}
+const PHOENIX := {"name": "Phoenix", "role": "melee", "key": "phoenix", "cost": 100, "attack": 132, "hp": 35, "cooldown": 3,
+	"rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15}
+const TURTLE := {"name": "Turtle", "role": "tank", "key": "turtle", "cost": 50, "attack": 18, "hp": 40, "cooldown": 1,
+	"rows": ["front"], "ability": "shell", "loot": 10, "taunt": true}
 # Unlockable cards: plain stats for now (tricks later). Tuned with python sim.py cards
-const FROG := {"name": "Mini Battle Frog", "role": "melee", "key": "frog", "cost": 30, "attack": 4, "hp": 12, "cooldown": 1,
-	"rows": ["front"], "ability": "cure", "loot": 5, "tier": 1, "unlock": 150}
-const PIRANHA := {"name": "Piranha Plant", "role": "melee", "key": "piranha", "cost": 60, "attack": 8, "hp": 30, "cooldown": 2,
-	"rows": ["front"], "loot": 10, "tier": 2, "unlock": 300}  # in the back row it was too weak (sim)
-const BEAR := {"name": "Giant Mechanical Bear", "role": "tank", "key": "bear", "cost": 130, "attack": 17, "hp": 70,
-	"cooldown": 2, "rows": ["front"], "loot": 15, "tier": 3, "unlock": 450}
-const PIETR_UNITS := [GNOME, ARCHER, PHOENIX, TURTLE, FROG, PIRANHA, BEAR]
+const FROG := {"name": "Mini Battle Frog", "role": "melee", "key": "frog", "cost": 30, "attack": 24, "hp": 12, "cooldown": 1,
+	"rows": ["front"], "ability": "cure", "loot": 5}
+const PIRANHA := {"name": "Piranha Plant", "role": "melee", "key": "piranha", "cost": 60, "attack": 48, "hp": 30, "cooldown": 2,
+	"rows": ["front"], "loot": 10}  # in the back row it was too weak (sim)
+const BEAR := {"name": "Giant Mechanical Bear", "role": "tank", "key": "bear", "cost": 130, "attack": 102, "hp": 70,
+	"cooldown": 2, "rows": ["front"], "loot": 15, "taunt": true}
+# Variants: every troop has a second card, the same troop in another colour with slightly
+# different stats (same ability, rows, cooldown, favourite target and price): 7 troops + 7
+# variants = 14 troop cards per hero. A variant counts as its base troop wherever a troop is
+# named (favourite targets, Harpy insults, the AI's wishes: see `family`) and shares its
+# shop upgrades and sounds (base_key). hue: how far its drawing's colours turn round the
+# colour wheel (UnitArt).
+# Generated from prototype/units.py (PIETR_VARIANTS, GOBLIN_VARIANTS): keep them the same.
+const GNOME_BRAWLER := {"name": "Gnome Brawler", "role": "melee", "key": "gnome_brawler", "cost": 25, "attack": 24, "hp": 11, "cooldown": 1, "rows": ["front"], "loot": 5, "base": "Gnome", "base_key": "gnome", "hue": 0.35}
+const LONGBOW := {"name": "Elven Longbow", "role": "ranged", "key": "longbow", "cost": 70, "attack": 66, "hp": 15, "cooldown": 2, "rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10, "base": "Elven Archer", "base_key": "archer", "hue": 0.55}
+const FROST_PHOENIX := {"name": "Frost Phoenix", "role": "melee", "key": "frost_phoenix", "cost": 100, "attack": 108, "hp": 42, "cooldown": 3, "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15, "base": "Phoenix", "base_key": "phoenix", "hue": 0.55}
+const SNAPPING_TURTLE := {"name": "Snapping Turtle", "role": "tank", "key": "snapping_turtle", "cost": 50, "attack": 30, "hp": 34, "cooldown": 1, "rows": ["front"], "ability": "shell", "loot": 10, "base": "Turtle", "base_key": "turtle", "hue": 0.75, "taunt": true}
+const TOAD := {"name": "Mini Battle Toad", "role": "melee", "key": "toad", "cost": 30, "attack": 18, "hp": 15, "cooldown": 1, "rows": ["front"], "ability": "cure", "loot": 5, "base": "Mini Battle Frog", "base_key": "frog", "hue": 0.6}
+const FLYTRAP := {"name": "Venus Flytrap", "role": "melee", "key": "flytrap", "cost": 60, "attack": 60, "hp": 25, "cooldown": 2, "rows": ["front"], "loot": 10, "base": "Piranha Plant", "base_key": "piranha", "hue": 0.4}
+const PANDA := {"name": "Giant Mechanical Panda", "role": "tank", "key": "panda", "cost": 130, "attack": 84, "hp": 80, "cooldown": 2, "rows": ["front"], "loot": 15, "base": "Giant Mechanical Bear", "base_key": "bear", "hue": 0.5, "taunt": true}
+const PIETR_UNITS := [GNOME, ARCHER, PHOENIX, TURTLE, FROG, PIRANHA, BEAR,
+	GNOME_BRAWLER, LONGBOW, FROST_PHOENIX, SNAPPING_TURTLE, TOAD, FLYTRAP, PANDA]
 
-const GOBLIN := {"name": "Inebriated Goblin", "role": "melee", "key": "goblin", "cost": 20, "attack": 4, "hp": 8, "cooldown": 1,
+const GOBLIN := {"name": "Inebriated Goblin", "role": "melee", "key": "goblin", "cost": 20, "attack": 24, "hp": 8, "cooldown": 1,
 	"rows": ["front"], "ability": "drunk", "loot": 5}
-const SKELLY := {"name": "Mr Skelly", "role": "ranged", "key": "skelly", "cost": 60, "attack": 3, "hp": 14, "cooldown": 3,
-	"rows": ["back"], "ability": "wheel", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 2}
+const SKELLY := {"name": "Mr Skelly", "role": "ranged", "key": "skelly", "cost": 60, "attack": 18, "hp": 14, "cooldown": 3,
+	"rows": ["back"], "ability": "wheel", "loot": 10}
 const KONDOR := {"name": "Bulbous Kondor", "role": "tank", "key": "kondor", "cost": 100, "attack": 0, "hp": 50, "cooldown": 2,
-	"rows": ["front"], "ability": "support", "bite": 18, "bite_cooldown": 4, "loot": 15, "tier": 3, "unlock": 450, "from_boss": 3}
-const HARPY := {"name": "Harpy", "role": "support", "key": "harpy", "cost": 40, "attack": 3, "hp": 10, "cooldown": 2,
-	"rows": ["back"], "ability": "insult", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 4}
-const BEES := {"name": "Swarm of Bees", "role": "melee", "key": "bees", "cost": 25, "attack": 4, "hp": 9, "cooldown": 1,
-	"rows": ["front"], "ability": "poison", "loot": 5, "tier": 1, "unlock": 150}
-const HELICOPTER := {"name": "Helicopter", "role": "ranged", "key": "helicopter", "cost": 70, "attack": 10, "hp": 20,
-	"cooldown": 2, "rows": ["back"], "loot": 10, "tier": 2, "unlock": 300}
-const HORSEMAN := {"name": "Headless Horseman", "role": "melee", "key": "horseman", "cost": 130, "attack": 18, "hp": 56,
-	"cooldown": 2, "rows": ["front"], "loot": 15, "tier": 3, "unlock": 450}
-const GOBLIN_UNITS := [GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN]
-
-# Each boss fight opens with a pool of points (Rules.starting_pool). An AI hero buys its
-# opening army in this order (the units it has at this boss), then fills up from its deck.
-# You choose. (3 Gnomes, 2 Archers and a Phoenix, or 3 Goblins, 2 Skellies, a Kondor.)
-const OPENING_ARMY := [GOBLIN, GOBLIN, GOBLIN, SKELLY, SKELLY, KONDOR]
-const PIETR_OPENING := [GNOME, GNOME, GNOME, ARCHER, ARCHER, PHOENIX]
+	"rows": ["front"], "ability": "support", "bite": 108, "bite_cooldown": 4, "loot": 15, "taunt": true}
+const HARPY := {"name": "Harpy", "role": "support", "key": "harpy", "cost": 40, "attack": 18, "hp": 10, "cooldown": 2,
+	"rows": ["back"], "ability": "insult", "loot": 10}
+const BEES := {"name": "Swarm of Bees", "role": "melee", "key": "bees", "cost": 25, "attack": 24, "hp": 9, "cooldown": 1,
+	"rows": ["front"], "ability": "poison", "loot": 5}
+const HELICOPTER := {"name": "Helicopter", "role": "ranged", "key": "helicopter", "cost": 70, "attack": 60, "hp": 20,
+	"cooldown": 2, "rows": ["back"], "loot": 10}
+const HORSEMAN := {"name": "Headless Horseman", "role": "melee", "key": "horseman", "cost": 130, "attack": 108, "hp": 56,
+	"cooldown": 2, "rows": ["front"], "loot": 15}
+const HUNGOVER_GOBLIN := {"name": "Hungover Goblin", "role": "melee", "key": "hungover_goblin", "cost": 20, "attack": 18, "hp": 10, "cooldown": 1, "rows": ["front"], "ability": "drunk", "loot": 5, "base": "Inebriated Goblin", "base_key": "goblin", "hue": 0.6}
+const MRS_SKELLY := {"name": "Mrs Skelly", "role": "ranged", "key": "mrs_skelly", "cost": 60, "attack": 24, "hp": 12, "cooldown": 3, "rows": ["back"], "ability": "wheel", "loot": 10, "base": "Mr Skelly", "base_key": "skelly", "hue": 0.8}
+const BALD_KONDOR := {"name": "Bald Kondor", "role": "tank", "key": "bald_kondor", "cost": 100, "attack": 0, "hp": 42, "cooldown": 2, "rows": ["front"], "ability": "support", "bite": 132, "bite_cooldown": 4, "loot": 15, "base": "Bulbous Kondor", "base_key": "kondor", "hue": 0.5, "taunt": true}
+const SHRIEKING_HARPY := {"name": "Shrieking Harpy", "role": "support", "key": "shrieking_harpy", "cost": 40, "attack": 12, "hp": 13, "cooldown": 2, "rows": ["back"], "ability": "insult", "loot": 10, "base": "Harpy", "base_key": "harpy", "hue": 0.4}
+const WASPS := {"name": "Swarm of Wasps", "role": "melee", "key": "wasps", "cost": 25, "attack": 30, "hp": 7, "cooldown": 1, "rows": ["front"], "ability": "poison", "loot": 5, "base": "Swarm of Bees", "base_key": "bees", "hue": 0.9}
+const GYROCOPTER := {"name": "Gyrocopter", "role": "ranged", "key": "gyrocopter", "cost": 70, "attack": 48, "hp": 25, "cooldown": 2, "rows": ["back"], "loot": 10, "base": "Helicopter", "base_key": "helicopter", "hue": 0.5}
+const HORSEWOMAN := {"name": "Headless Horsewoman", "role": "melee", "key": "horsewoman", "cost": 130, "attack": 126, "hp": 48, "cooldown": 2, "rows": ["front"], "loot": 15, "base": "Headless Horseman", "base_key": "horseman", "hue": 0.75}
+const GOBLIN_UNITS := [GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN,
+	HUNGOVER_GOBLIN, MRS_SKELLY, BALD_KONDOR, SHRIEKING_HARPY, WASPS, GYROCOPTER, HORSEWOMAN]
 
 # You pick a hero at the start of a run; the other one is the boss.
 # name: how the logs call the hero. The two armies are balanced against each other
 # (sim: about the same win rate whichever hero you play). The boss's handicap is
-# Rules.BOSS_POINT_RATE.
+# Rules.BOSS_MANA_RATE.
 const HEROES := {
-	"pietr": {"name": "Pietr", "units": PIETR_UNITS, "opening": PIETR_OPENING},
-	"goblin_king": {"name": "the Goblin King", "units": GOBLIN_UNITS, "opening": OPENING_ARMY},
+	"pietr": {"name": "Pietr", "units": PIETR_UNITS},
+	"goblin_king": {"name": "the Goblin King", "units": GOBLIN_UNITS},
 }
 const OTHER_HERO := {"pietr": "goblin_king", "goblin_king": "pietr"}
 
 # What each row means for a unit that can choose (shown in the placement popup)
 const ROW_HELP := {
-	"front": "Front row: fights in the open and can hit the enemy hero.",
-	"back": "Back row: safe until your front row falls, hits the enemy back row first, but never the enemy hero.",
+	"front": "Front row: in the way of Mr Skelly's wheel.",
+	"back": "Back row: safe from the wheel (unless a Kondor rolls it down its back).",
 }
 
 
-static func buy_unit(unit_type: Dictionary, army: Array, points: int, log: Array,
+static func troop_count(army: Array) -> int:
+	# Troops on the field, for the cap (a Protective Wall doesn't count).
+	return army.filter(func(u): return u.ability != "wall").size()
+
+
+static func field_full(army: Array) -> bool:
+	return troop_count(army) >= MAX_TROOPS
+
+
+static func buy_unit(unit_type: Dictionary, army: Array, mana: int, log: Array,
 		owner: String, row := "") -> int:
-	if points < unit_type["cost"]:
-		log.append("Not enough points.")
-		return points
+	if mana < unit_type["cost"]:
+		log.append("Not enough mana.")
+		return mana
+	if field_full(army):
+		log.append("The field is full (%d troops): reinforce a troop instead." % MAX_TROOPS)
+		return mana
 	var unit := Unit.new(unit_type, row)
 	army.append(unit)
 	log.append("%s recruits a %s (%s row)!" % [owner, unit.name, unit.row])
-	return points - unit_type["cost"]
+	return mana - unit_type["cost"]
 
 
-static func available(unit_type: Dictionary, boss_level: int) -> bool:
-	# Some units only turn up from a later boss on (the Turtle and the Harpy).
-	return boss_level >= unit_type.get("from_boss", 1)
+
+
+
+static func reinforce(unit: Unit, card: Dictionary, mana: int, log: Array, owner: String) -> int:
+	# Play a troop card on one of your troops (the field is full): it heals to full, or if
+	# it's unhurt it gains FORTIFY % max HP. Costs the card's price. Returns mana left.
+	if mana < card["cost"]:
+		log.append("Not enough mana.")
+		return mana
+	if unit.hp < unit.max_hp:
+		log.append("%s heals %s to full HP (%d)." % [owner, unit.name, unit.max_hp])
+		unit.hp = unit.max_hp
+	else:
+		var gain: int = max(1, unit.max_hp * FORTIFY / 100)
+		unit.max_hp += gain
+		unit.hp += gain
+		unit.fortified += 1
+		log.append("%s fortifies %s: +%d max HP (%d)." % [owner, unit.name, gain, unit.max_hp])
+	return mana - card["cost"]
+
+
+static func ai_reinforce(mana: int, cards: Array, army: Array, log: Array, owner: String,
+		fortify := true) -> Array:
+	# The AI reinforces one troop with its cheapest affordable card: the most hurt one, or
+	# (if nobody is hurt and fortify is allowed) its priciest. Returns [mana, card or null].
+	var affordable := cards.filter(func(c): return c["cost"] <= mana)
+	affordable.sort_custom(func(a, b): return a["cost"] < b["cost"])
+	var troops := army.filter(func(u): return u.ability != "wall")
+	if affordable.is_empty() or troops.is_empty():
+		return [mana, null]
+	var hurt := troops.filter(func(u): return u.hp < u.max_hp)
+	var unit: Unit
+	if not hurt.is_empty():
+		hurt.sort_custom(func(a, b): return float(a.hp) / a.max_hp < float(b.hp) / b.max_hp)
+		unit = hurt[0]
+	elif fortify:
+		troops.sort_custom(func(a, b): return a.cost > b.cost)
+		unit = troops[0]
+	else:
+		return [mana, null]
+	return [reinforce(unit, affordable[0], mana, log, owner), affordable[0]]
 
 
 static func row_of(army: Array, row: String) -> Array:
@@ -163,22 +236,40 @@ static func has_kondor(army: Array) -> bool:
 const HERO := "hero"  # a target: the enemy hero
 
 
-static func set_stance(army: Array, stance: String) -> void:
-	# Before a fight: the side's stance (see STANCES) for every unit in it.
-	for unit in army:
-		unit.stance = stance
+static func raise_wall(army: Array, log: Array, whose: String) -> bool:
+	# A Protective Wall (Taunt, 20 HP) for the next fight. Returns false if the side already
+	# has one (one at a time). whose: "your" or "the Goblin King's", for the log.
+	if army.any(func(u): return u.ability == "wall"):
+		log.append("There's already a Protective Wall.")
+		return false
+	army.append(Unit.new(PROTECTIVE_WALL))
+	log.append("A Protective Wall rises in front of %s troops!" % whose)
+	return true
 
 
-static func end_of_fight(army: Array, enemy_army: Array) -> void:
-	# After every fight: insults wear off a little, and stances go back to normal.
-	for unit in army + enemy_army:
-		unit.weakened = max(0, unit.weakened - 1)
-		unit.stance = "normal"
+static func end_of_fight(army: Array, enemy_army: Array, log := []) -> void:
+	# After every fight: insults wear off a little, Storm and Jungle Juice wear off, and
+	# Protective Walls crumble.
+	for units in [army, enemy_army]:
+		for unit in units.duplicate():
+			unit.weakened = max(0, unit.weakened - 1)
+			unit.stunned = false
+			unit.berserk = false
+			if unit.ability == "wall":
+				units.erase(unit)
+				log.append("The Protective Wall crumbles.")
 
 
 static func new_poison() -> Dictionary:
-	# The heroes' poison: {"you": stacks, "enemy": stacks}. Lasts across fights.
-	return {"you": 0, "enemy": 0}
+	# The heroes' poison: {"you": damage per fight, "enemy": ..., "you_turns": fights left
+	# before it wears off, "enemy_turns": ...}. Kept across fights.
+	return {"you": 0, "enemy": 0, "you_turns": 0, "enemy_turns": 0}
+
+
+static func poison_tick(amount: int, turns: int) -> Array:
+	# One poison tick: [damage now, poison left, ticks left]. It wears off after its last tick.
+	turns -= 1
+	return [amount, amount if turns > 0 else 0, max(turns, 0)]
 
 
 static func begin_fight(army: Array, enemy_army: Array, poison: Dictionary, log: Array) -> void:
@@ -187,9 +278,17 @@ static func begin_fight(army: Array, enemy_army: Array, poison: Dictionary, log:
 	for pair in [["you", army], ["enemy", enemy_army]]:
 		var units: Array = pair[1]
 		for unit in units.duplicate():
-			unit.acted = false
-			if not unit.bite and unit.charge + 1 < unit.cooldown:
+			unit.acted = unit.ability == "wall" or unit.stunned  # a wall never acts
+			if unit.stunned:
+				log.append("%s is blown off course by the storm and sits this fight out." % unit.name)
+			if not unit.acted and not unit.bite and unit.charge + 1 < unit.cooldown:
 				unit_turn(unit, units, [], 0, "", log, poison, pair[0])
+
+
+static func fights_until_attack(unit: Unit) -> int:
+	# Between fights: in how many fights the unit attacks (1 = the next one). Units still
+	# charging (cooldown) sit the coming fights out (begin_fight).
+	return max(1, unit.cooldown - unit.charge)
 
 
 static func ready_groups(army: Array) -> Dictionary:
@@ -208,21 +307,18 @@ static func needs_target(unit: Unit) -> bool:
 	return not unit.ability in ["wheel", "support", "insult"]
 
 
-static func targets(unit: Unit, defenders: Array) -> Array:
-	# Who a unit may attack: its favourite (any row), else the row it reaches, else the
-	# other row. Front units hit the enemy hero (HERO) once the enemy army is gone; back
-	# units never do. Bees sting any unit in any row.
-	if unit.ability == "poison":
-		return defenders.duplicate() if not defenders.is_empty() else [HERO]
-	var first := "back" if unit.row == "back" else "front"
-	var second := "front" if unit.row == "back" else "back"
-	var reachable := row_of(defenders, first)
-	if reachable.is_empty():
-		reachable = row_of(defenders, second)
-	var favourites := defenders.filter(func(d): return d.name == unit.prefers and not d in reachable)
-	if not reachable.is_empty() or not favourites.is_empty():
-		return favourites + reachable
-	return [HERO] if unit.row == "front" else []
+static func taunters(defenders: Array) -> Array:
+	# The enemy units with Taunt: while any lives, attacks must go to them.
+	return defenders.filter(func(d): return d.taunt)
+
+
+static func targets(_unit: Unit, defenders: Array) -> Array:
+	# Who a unit may attack: any enemy unit in either row, or the enemy hero (HERO).
+	# While the enemy has Taunt units (tanks, the Protective Wall), only those.
+	var taunting := taunters(defenders)
+	if not taunting.is_empty():
+		return taunting
+	return defenders + [HERO]
 
 
 static func ai_choice(attackers: Array, defenders: Array) -> Array:
@@ -250,63 +346,63 @@ static func ai_choice(attackers: Array, defenders: Array) -> Array:
 
 
 static func ai_target(units: Array, attackers: Array, defenders: Array) -> Variant:
-	# Bees: a unit the rest of their side can't reach (so the poison has time to work),
-	# the toughest unpoisoned one. Others: their favourite, else the priciest unit the
-	# group can kill, else the weakest one in reach (focus fire).
+	# Bees: the toughest unpoisoned unit (so the poison has time to work), else the hero.
+	# Others: their favourite, else the priciest unit the group can kill, else the enemy
+	# hero if it can be reached, else the weakest unit (focus fire).
 	var options := targets(units[0], defenders)
-	if options.is_empty():
-		return null
-	if options == [HERO]:
-		return HERO
+	var troops := options.filter(func(t): return t is Unit)
+	if troops.is_empty():
+		return options[0] if not options.is_empty() else null
 	if units[0].ability == "poison":
-		var reached := []
-		for u in attackers:
-			if u.ability != "poison" and needs_target(u):
-				reached += targets(u, defenders)
-		var lonely := options.filter(func(t): return not t in reached)
-		if lonely.is_empty():
-			lonely = options
-		var best = lonely[0]
-		for t in lonely:
-			if bee_score(t) > bee_score(best):
+		var fresh := troops.filter(func(t): return t.poison == 0)
+		if fresh.is_empty():
+			return options[-1]
+		var best = fresh[0]
+		for t in fresh:
+			if t.hp > best.hp:
 				best = t
 		return best
-	for t in options:
-		if t.name == units[0].prefers:
+	for t in troops:
+		if t.family == units[0].prefers:
 			return t
 	var damage := 0
 	for u in units:
 		damage += u.attack
-	var killable := options.filter(func(t): return t.hp <= damage)
+	var killable := troops.filter(func(t): return t.hp <= damage)
 	if not killable.is_empty():
 		killable.sort_custom(func(a, b): return a.cost > b.cost)
 		return killable[0]
-	options.sort_custom(func(a, b): return a.hp < b.hp)
-	return options[0]
+	if HERO in options:
+		return HERO
+	troops.sort_custom(func(a, b): return a.hp < b.hp)
+	return troops[0]
 
 
-static func bee_score(target: Unit) -> int:
-	# Bees prefer unpoisoned targets, then tough ones.
-	return (100000 if target.poison == 0 else 0) + target.hp
+
 
 
 static func poison_heroes(poison: Dictionary, hp: int, boss_hp: int, boss_name: String, log: Array) -> Array:
 	# End of a fight: poisoned heroes take their poison. Returns [your hp, boss hp].
-	if poison["you"]:
-		hp -= poison["you"]
-		log.append("Poison burns you for %d damage!" % poison["you"])
-	if poison["enemy"]:
-		boss_hp -= poison["enemy"]
-		log.append("Poison burns %s for %d damage!" % [boss_name, poison["enemy"]])
-	return [hp, boss_hp]
+	# One tick each.
+	var hps := {"you": hp, "enemy": boss_hp}
+	for pair in [["you", "you"], ["enemy", boss_name]]:
+		var side: String = pair[0]
+		if poison[side]:
+			var tick := poison_tick(poison[side], poison[side + "_turns"])
+			poison[side] = tick[1]
+			poison[side + "_turns"] = tick[2]
+			hps[side] -= tick[0]
+			log.append("Poison burns %s for %d damage!" % [pair[1], tick[0]])
+			if not poison[side]:
+				log.append("The poison on %s wears off." % pair[1])
+	return [hps["you"], hps["enemy"]]
 
 
 static func other_side(side: String) -> String:
 	return "enemy" if side == "you" else "you"
 
 
-static func shielded(damage: int, percent: int) -> int:
-	return max(1, damage * percent / 100)
+
 
 
 static func unit_turn(unit: Unit, attackers: Array, defenders: Array, hero_hp: int,
@@ -320,8 +416,12 @@ static func unit_turn(unit: Unit, attackers: Array, defenders: Array, hero_hp: i
 	unit.acted = true
 	unit.turns += 1
 	if unit.poison:
-		unit.hp -= unit.poison
-		log.append("Poison burns %s for %d damage." % [unit.name, unit.poison])
+		var tick := poison_tick(unit.poison, unit.poison_turns)
+		unit.poison = tick[1]
+		unit.poison_turns = tick[2]
+		unit.hp -= tick[0]
+		log.append("Poison burns %s for %d damage.%s" % [unit.name, tick[0],
+				"" if unit.poison else " It wears off."])
 		if unit.hp <= 0:
 			log.append("%s has fallen!" % unit.name)
 			attackers.erase(unit)
@@ -361,25 +461,19 @@ static func unit_turn(unit: Unit, attackers: Array, defenders: Array, hero_hp: i
 
 
 static func pick_target(unit: Unit, defenders: Array):
-	# Favourite target first (any row). Otherwise the row the unit can reach, front of the
-	# formation first, preferring units that already had their turn this fight (so every
-	# unit gets a chance to act before it's knocked out).
-	for defender in defenders:
-		if defender.name == unit.prefers:
-			return defender
-	return nearest(unit, defenders)
-
-
-static func nearest(unit: Unit, defenders: Array):
-	var first := "back" if unit.row == "back" else "front"
-	var second := "front" if unit.row == "back" else "back"
-	var reachable := formation(defenders, first)
-	if reachable.is_empty():
-		reachable = formation(defenders, second)
-	var acted := reachable.filter(func(d): return d.acted)
+	# A target picked without being told (the Harpy's peck): a Taunt unit if there is one,
+	# else its favourite, else the front of the formation, preferring units that already
+	# had their turn this fight (so every unit gets a chance to act).
+	var troops := targets(unit, defenders).filter(func(t): return t is Unit)
+	for t in troops:
+		if t.family == unit.prefers:
+			return t
+	var in_line := (formation(defenders, "front") + formation(defenders, "back")).filter(
+			func(d): return d in troops)
+	var acted := in_line.filter(func(d): return d.acted)
 	if not acted.is_empty():
 		return acted[0]
-	return reachable[0] if not reachable.is_empty() else null
+	return in_line[0] if not in_line.is_empty() else null
 
 
 static func is_drunk_miss(unit: Unit, log: Array) -> bool:
@@ -400,8 +494,10 @@ static func cure(frog: Unit, army: Array, poison: Dictionary, side: String, log:
 		return
 	for u in poisoned:
 		u.poison = 0
+		u.poison_turns = 0
 	if hero_poisoned:
 		poison[side] = 0
+		poison[side + "_turns"] = 0
 	log.append("%s croaks a healing song: the poison is cured!" % frog.name)
 
 
@@ -410,14 +506,15 @@ static func hit_hero(unit: Unit, army: Array, hero_hp: int, hero_name: String, l
 	# side: whose unit is hitting; the other hero gets poisoned by Bees.
 	if is_drunk_miss(unit, log):
 		return hero_hp
-	var damage := shielded(unit.attack, SHIELD_DEALT) if unit.stance == "shield" else unit.attack
+	var damage := berserk_damage(unit, unit.attack)
 	hero_hp -= damage
 	log.append("%s hits %s for %d damage!" % [unit.name, hero_name, damage])
 	if unit.ability == "poison" and not poison.is_empty():
 		var foe := other_side(side)
 		poison[foe] += 1
+		poison[foe + "_turns"] = POISON_TURNS
 		var who := "You are" if hero_name == "you" else "%s is" % title(hero_name)
-		log.append("%s poisoned! (%d per fight)" % [who, poison[foe]])
+		log.append("%s poisoned! (%d per fight, for %d fights)" % [who, poison[foe], POISON_TURNS])
 	unit.hp -= HERO_RETALIATION
 	log.append("%s fights back for %d damage!" % [hero_name, HERO_RETALIATION])
 	if unit.hp <= 0:
@@ -460,15 +557,16 @@ static func kondor_bite(kondor: Unit, defenders: Array, hero_hp: int, hero_name:
 
 static func insult(harpy: Unit, defenders: Array, log: Array):
 	# The Harpy screeches insults at every Gnome and Archer: weakened, they take double
-	# damage for a while. Returns the one it pecks (the nearest of them), or null.
-	var targets := defenders.filter(func(d): return d.name in INSULT_TARGETS)
+	# damage for a while. Returns the one it pecks (one of them, or a Taunt unit if the
+	# enemy has one), or null.
+	var targets := defenders.filter(func(d): return d.family in INSULT_TARGETS)
 	if targets.is_empty():
 		return null
 	for target in targets:
 		target.weakened = WEAKENED_FIGHTS + 1  # this fight counts too: wears off at fight ends
 	log.append("%s screeches insults at all the Gnomes and Archers! They're weakened: double damage for %d more fights."
 			% [harpy.name, WEAKENED_FIGHTS])
-	return nearest(harpy, targets)
+	return pick_target(harpy, defenders if not taunters(defenders).is_empty() else targets)
 
 
 static func wheel_attack(skelly: Unit, army: Array, defenders: Array, log: Array) -> int:
@@ -498,37 +596,57 @@ static func hit(unit: Unit, target: Unit, damage: int, defenders: Array, log: Ar
 		target.shell = false
 		log.append("The %s's shell blocks the wheel and cracks!" % target.name)
 		return 0
-	var effective := ""
-	if target.name == unit.prefers:
+	damage = berserk_damage(unit, damage)
+	var effective := " (berserk)" if unit.berserk and unit.role == "melee" else ""
+	if target.family == unit.prefers:
 		damage *= BONUS_MULTIPLIER
-		effective = " Super effective!"
+		effective += " Super effective!"
 	if target.weakened:
 		damage *= WEAKENED_MULTIPLIER
 		effective += " (weakened)"
-	if unit.stance == "shield":
-		damage = shielded(damage, SHIELD_DEALT)
-	if target.stance == "shield":
-		damage = shielded(damage, SHIELD_TAKEN)
-		effective += " (shield wall)"
 	target.hp -= damage
 	log.append("%s hits %s for %d damage.%s" % [unit.name, target.name, damage, effective])
 	if target.hp > 0:
 		if unit.ability == "poison":
 			target.poison += 1
-			log.append("%s is poisoned! (%d per turn)" % [target.name, target.poison])
+			target.poison_turns = POISON_TURNS
+			log.append("%s is poisoned! (%d per turn, for %d turns)" % [target.name, target.poison, POISON_TURNS])
 		return 0
 
+	if not fall(target, defenders, log):
+		return 0
+	return drop_loot(target, log)
+
+
+static func fall(target: Unit, defenders: Array, log: Array) -> bool:
+	# A unit at 0 HP: a Phoenix may rise from the ashes, anything else leaves the field.
+	# Returns true if it's gone.
 	if target.ability == "rebirth":
 		var roll := randi_range(1, 100)
 		if roll <= target.rebirth:
 			target.hp = target.max_hp / 2
 			log.append("%s rises from the ashes with %d hp! (rolled %d, needed %d or less)"
 					% [target.name, target.hp, roll, target.rebirth])
-			return 0
+			return false
 		log.append("%s stays in the ashes. (rolled %d)" % [target.name, roll])
 	log.append("%s has fallen!" % target.name)
 	defenders.erase(target)
-	return drop_loot(target, log)
+	return true
+
+
+static func harm(target: Unit, damage: int, defenders: Array, log: Array, source: String) -> void:
+	# Damage from an effect card (no attacker, no loot): `source` names it in the log.
+	target.hp -= damage
+	log.append("%s hits %s for %d damage." % [source, target.name, damage])
+	if target.hp <= 0:
+		fall(target, defenders, log)
+
+
+static func berserk_damage(unit: Unit, damage: int) -> int:
+	# Jungle Juice: a berserk melee troop deals JUICE_BONUS % more.
+	if unit.berserk and unit.role == "melee":
+		return damage * (100 + JUICE_BONUS) / 100
+	return damage
 
 
 static func drop_loot(unit: Unit, log: Array) -> int:
@@ -559,7 +677,16 @@ static func title(hero_name: String) -> String:
 
 
 static func count_named(army: Array, unit_name: String) -> int:
-	return army.filter(func(unit): return unit.name == unit_name).size()
+	# Units of a troop family: "Gnome" counts Gnome Brawlers too
+	return army.filter(func(unit): return unit.family == unit_name).size()
+
+
+static func family(unit) -> String:
+	# The troop a unit (or unit type) is a variant of, or its own name: "Gnome" for a Gnome
+	# Brawler. Favourite targets, insults and the AI's wishes go by family.
+	if unit is Dictionary:
+		return unit.get("base", unit["name"])
+	return unit.family
 
 
 static func wish(hero_key: String, army: Array, opponent: Array, boss_level := 1) -> Dictionary:
@@ -577,13 +704,13 @@ static func pietr_wish(army: Array, opponent: Array, boss_level := 1) -> Diction
 	if count_named(opponent, "Mr Skelly") >= 2 and count_named(army, "Phoenix") == 0:
 		return PHOENIX
 	var turtles := count_named(army, "Turtle")
-	if available(TURTLE, boss_level) and turtles < (army.size() - turtles + 2) / 3:
+	if turtles < (army.size() - turtles + 2) / 3:
 		return TURTLE
 	return GNOME
 
 
 static func goblin_wish(army: Array, opponent: Array, boss_level := 1) -> Dictionary:
-	var insultable := opponent.filter(func(unit): return unit.name in INSULT_TARGETS).size()
+	var insultable := opponent.filter(func(unit): return unit.family in INSULT_TARGETS).size()
 	# A Kondor once there's an army for it to help
 	if count_named(army, "Bulbous Kondor") == 0 and army.size() >= 3:
 		return KONDOR
@@ -591,64 +718,54 @@ static func goblin_wish(army: Array, opponent: Array, boss_level := 1) -> Dictio
 	if count_named(army, "Mr Skelly") < max(1, opponent.size() / 3):
 		return SKELLY
 	# From boss 2: a Harpy for every 3 Gnomes and Archers you have
-	if available(HARPY, boss_level) and count_named(army, "Harpy") < insultable / 3:
+	if count_named(army, "Harpy") < insultable / 3:
 		return HARPY
 	return GOBLIN
 
 
 # ---------- AI shopping ----------
 
-static func ai_deploy(hero_key: String, points: int, army: Array, opponent: Array,
-		card_types: Array, log: Array, boss_level := 1) -> int:
-	# An AI hero's deployment, before any cards are dealt: its opening army (the units it
-	# has at this boss), then what it wants most from its deck until the points run out.
-	# card_types: the different units in its deck.
-	var hero: Dictionary = HEROES[hero_key]
-	var owner := title(hero["name"])
-	for unit_type in hero["opening"]:
-		if unit_type in card_types and points >= unit_type["cost"]:
-			points = buy_unit(unit_type, army, points, log, owner)
-	while true:
-		var affordable := card_types.filter(func(t): return t["cost"] <= points)
-		if affordable.is_empty():
-			return points
-		var wanted := wish(hero_key, army, opponent, boss_level)
-		var card: Dictionary = affordable[0]
-		for other in affordable:
-			if other["cost"] > card["cost"]:
-				card = other
-		if wanted in affordable:
-			card = wanted
-		points = buy_unit(card, army, points, log, owner)
-	return points
-
-
-static func ai_buy(hero_key: String, points: int, choices: Array, army: Array, opponent: Array,
-		log: Array, boss_level := 1, picks := 3) -> Array:
-	# The AI picks up to `picks` troop types from `choices` (the different units left in its
-	# deck) and buys as many of them as it likes: the troop it wants most, otherwise the
-	# priciest it can afford. It saves up if a wanted troop is nearly affordable.
-	# Returns [points left, the types it picked: each uses one card].
+static func ai_play(hero_key: String, mana: int, deck: TroopDeck, army: Array, opponent: Array,
+		log: Array, boss_level := 1, fortifies := 1) -> Array:
+	# An AI side plays troop cards from its hand (deck.hand; troop_deck.gd) before a fight:
+	# the troop it wants most, otherwise the priciest it can afford. It saves up if a wanted
+	# troop is in its hand and nearly affordable. With a full field it heals its hurt troops
+	# and fortifies at most `fortifies` times (the boss: once per poker game, so it doesn't
+	# sink all its mana into one troop). Effect cards: Effects.ai_play_effects, after this.
+	# Returns [mana left, the cards it played].
 	var owner := title(HEROES[hero_key]["name"])
-	var picked := []
+	var played := []
+	var fortified := 0
 	while true:
-		var allowed := picked.duplicate()
-		if picked.size() < picks:
-			allowed += choices.filter(func(c): return not c in picked)
-		var wanted := wish(hero_key, army, opponent, boss_level)
-		var affordable := allowed.filter(func(card): return card["cost"] <= points)
-		if wanted in allowed and not wanted in affordable and points >= wanted["cost"] / 2:
-			log.append("%s is saving up for a %s..." % [owner, wanted["name"]])
-			break
-		if affordable.is_empty():
-			break
-		var card: Dictionary = affordable[0]
-		for other in affordable:
-			if other["cost"] > card["cost"]:
-				card = other
-		if wanted in affordable:
-			card = wanted
-		points = buy_unit(card, army, points, log, owner)
-		if not card in picked:
-			picked.append(card)
-	return [points, picked]
+		var troops := deck.hand.filter(func(c): return c.get("kind", "troop") != "effect")
+		var card: Dictionary
+		if field_full(army):  # the cap: reinforce instead (heal the hurt, fortify once)
+			var healing := army.any(func(u): return u.ability != "wall" and u.hp < u.max_hp)
+			var result := ai_reinforce(mana, troops, army, log, owner, fortified < fortifies)
+			if result[1] == null:
+				break
+			mana = result[0]
+			card = result[1]
+			fortified += 0 if healing else 1
+		else:
+			var wanted_name: String = wish(hero_key, army, opponent, boss_level)["name"]
+			var affordable := troops.filter(func(c): return c["cost"] <= mana)
+			var wished := troops.filter(func(c): return family(c) == wanted_name)
+			var nearly: bool = not wished.is_empty() and mana >= wished[0]["cost"] / 2
+			if nearly and not wished.any(func(c): return c in affordable):
+				log.append("%s is saving up for a %s..." % [owner, wished[0]["name"]])
+				break
+			if affordable.is_empty():
+				break
+			var wanted := affordable.filter(func(c): return family(c) == wanted_name)
+			if not wanted.is_empty():
+				card = wanted[0]
+			else:
+				card = affordable[0]
+				for other in affordable:
+					if other["cost"] > card["cost"]:
+						card = other
+			mana = buy_unit(card, army, mana, log, owner)
+		deck.play(card)
+		played.append(card)
+	return [mana, played]

@@ -14,8 +14,8 @@ BOSS_CHIPS_GROWTH = 100 # ...and how many more each later boss brings (was 200: 
 
 # Costs are in chips (50 to 250). The hero shop opens after every boss: upgrades for you.
 HERO_ITEMS = [
-    {"name": "Combat Training", "cost": 50, "key": "point_bonus", "value": 5,
-     "description": "+5% points from scoring hands"},
+    {"name": "Combat Training", "cost": 50, "key": "mana_bonus", "value": 5,
+     "description": "+5% mana from scoring hands"},
     {"name": "Healthy Breakfast", "cost": 100, "key": "max_hp", "value": 10,
      "description": "+10 maximum HP"},
 ]
@@ -24,34 +24,34 @@ HERO_ITEMS = [
 # The dwarves sell to anyone: each hero gets upgrades for its own troops.
 DWARF_SHOP_FROM_BOSS = 2
 PIETR_DWARF_ITEMS = [
-    {"name": "Pointier Hats", "cost": 100, "key": "gnome_attack", "value": 1,
-     "description": "+1 Gnome attack"},
+    {"name": "Pointier Hats", "cost": 100, "key": "gnome_attack", "value": 6,
+     "description": "+6 Gnome attack"},
     {"name": "Gnome Beards", "cost": 150, "key": "gnome_hp", "value": 3,
      "description": "+3 Gnome HP (the beard absorbs it)"},
     {"name": "Leaf Armour", "cost": 150, "key": "archer_hp", "value": 4,
      "description": "+4 Elven Archer HP"},
-    {"name": "Fancier Arrows", "cost": 200, "key": "archer_attack", "value": 2,
-     "description": "+2 Elven Archer attack"},
-    {"name": "Phoenix Flames", "cost": 200, "key": "phoenix_attack", "value": 2,
-     "description": "+2 Phoenix attack"},
+    {"name": "Fancier Arrows", "cost": 200, "key": "archer_attack", "value": 12,
+     "description": "+12 Elven Archer attack"},
+    {"name": "Phoenix Flames", "cost": 200, "key": "phoenix_attack", "value": 12,
+     "description": "+12 Phoenix attack"},
     {"name": "Phoenix Ashes", "cost": 250, "key": "phoenix_rebirth", "value": 10,
      "description": "+10% rebirth chance"},
     {"name": "Polished Shell", "cost": 100, "key": "turtle_hp", "value": 10,
      "description": "+10 Turtle HP (and a fine monocle shine)"},
 ]
 GOBLIN_DWARF_ITEMS = [
-    {"name": "Stronger Grog", "cost": 100, "key": "goblin_attack", "value": 1,
-     "description": "+1 Inebriated Goblin attack"},
+    {"name": "Stronger Grog", "cost": 100, "key": "goblin_attack", "value": 6,
+     "description": "+6 Inebriated Goblin attack"},
     {"name": "Iron Helmets", "cost": 150, "key": "goblin_hp", "value": 3,
      "description": "+3 Inebriated Goblin HP (dented, but helmets)"},
     {"name": "Spare Bones", "cost": 150, "key": "skelly_hp", "value": 4,
      "description": "+4 Mr Skelly HP"},
-    {"name": "Heavier Wheel", "cost": 200, "key": "skelly_attack", "value": 1,
-     "description": "+1 Mr Skelly wheel damage"},
+    {"name": "Heavier Wheel", "cost": 200, "key": "skelly_attack", "value": 6,
+     "description": "+6 Mr Skelly wheel damage"},
     {"name": "Kondor Snacks", "cost": 150, "key": "kondor_hp", "value": 10,
      "description": "+10 Bulbous Kondor HP (more bulbous)"},
-    {"name": "Sharper Beak", "cost": 200, "key": "kondor_bite", "value": 4,
-     "description": "+4 Bulbous Kondor bite damage"},
+    {"name": "Sharper Beak", "cost": 200, "key": "kondor_bite", "value": 24,
+     "description": "+24 Bulbous Kondor bite damage"},
     {"name": "Ruder Words", "cost": 100, "key": "harpy_hp", "value": 5,
      "description": "+5 Harpy HP (thicker skin from all that shouting)"},
 ]
@@ -71,7 +71,7 @@ SHOP_ITEMS = HERO_ITEMS + PIETR_DWARF_ITEMS + GOBLIN_DWARF_ITEMS
 def upgraded(unit_type, upgrades):
     """A copy of a unit type with your shop upgrades added (e.g. gnome_attack)."""
     boosted = dict(unit_type)
-    key = unit_type.get("key", "")
+    key = unit_type.get("base_key", unit_type.get("key", ""))  # variants share upgrades
     for stat in ("attack", "hp", "bite"):
         if stat in boosted:
             boosted[stat] += upgrades.get(f"{key}_{stat}", 0)
@@ -85,6 +85,7 @@ def upgraded(unit_type, upgrades):
 # Beat it and you go on to the next biome, where everything ramps up. Boss levels keep
 # counting (boss 7 is the first boss of biome 2). Biome 1 is the ~1 hour run.
 BOSSES_PER_BIOME = 6
+BOSS_HP = 150           # every boss of biome 1 (your hero has rules.PLAYER_HP = 200)
 FINAL_BOSS_HP = 1.5     # the final boss has this much more HP...
 FINAL_BOSS_LOOT = 750   # ...and drops these chips instead of BOSS_LOOT
 BIOME_RAMP = 1.25       # every biome after the first multiplies boss HP by this
@@ -104,9 +105,9 @@ def is_final_boss(level):
 
 
 def boss_hp(level):
-    """200 HP for every boss of the first biome (the boss's growing army is the ramp; more
+    """BOSS_HP for every boss of the first biome (the boss's growing army is the ramp; more
     HP made fights too long), more for the final boss and in later biomes."""
-    hp = 200 * BIOME_RAMP ** (biome(level) - 1)
+    hp = BOSS_HP * BIOME_RAMP ** (biome(level) - 1)
     if is_final_boss(level):
         hp *= FINAL_BOSS_HP
     return int(hp)
@@ -116,8 +117,8 @@ def boss_loot(level):
     return FINAL_BOSS_LOOT if is_final_boss(level) else BOSS_LOOT
 
 
-def enemy_starting_points(level):
-    """Extra points for the boss's deployment pool (on top of rules.starting_pool):
+def enemy_starting_mana(level):
+    """Extra mana for the boss's deployment pool (on top of rules.starting_pool):
     50 fewer at boss 1, catching up by 25 per boss (sim: Gnomes vs Goblins at boss 1 is a
     mirror match, and the boss needs this small handicap there)."""
     return (level - 1) * 25 - 50

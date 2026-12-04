@@ -1,63 +1,56 @@
-"""Your personal deck of troop cards (not the poker deck).
+"""Decks of cards (not the poker deck).
 
-Every card is a troop type. After each poker game you choose up to PICKS different units
-from your draw pile, and buy as many of them as your points allow. Each type you pick uses
-one card: it goes to the discard pile (the troops stay on the field). So the deck decides
-which troops you can get: once your Phoenix cards are used, no Phoenix until the reshuffle.
-When the draw pile runs out, the discard pile is shuffled back in.
+Each hero has a collection of 23 unique cards: its 14 troops (7 types + a variant of each,
+units.py) and the 9 effect cards (effects.py). At the start of a run each side builds a
+deck of exactly DECK_SIZE cards from its collection: you on the deck screen, the AI boss
+with default_deck. Both decks are used from boss 1 on; there are no unlocks for now.
 
-Each boss starts with a fresh deck: your starting cards (Gnomes or Goblins) and the cards
-you unlocked this run. After a boss the unlock shop offers OFFER_SIZE cards (see offer):
-cheap tiers first, pricier tiers after later bosses. Unlocks last one run.
-
-The AI boss doesn't unlock: its deck grows on a schedule. The units that turn up by this
-boss (from_boss in units.py: Archers and Skellies at boss 2, Phoenixes and Kondors at 3,
-Turtles and Harpies at 4), plus one of its BOSS_EXTRAS per level after the first.
+Playing cards (D2): you hold a hand of up to HAND_SIZE cards. At each new boss the deck is
+shuffled and you draw a hand (for deployment); at the start of every poker game the hand
+is refilled to HAND_SIZE. Before a fight you play cards from your hand with mana: a troop
+card summons one troop (or, with a full field, heals or fortifies one: units.reinforce),
+an effect card does its trick (D5/D6). A played card is gone for the rest of that boss
+fight; unplayed cards stay in your hand. The next boss starts with the full deck again.
 
 No print() or input(): messages go into a `log` list.
 """
 import random
 
+import effects
 import units
 
-PICKS = 3              # troop types (cards) you may pick after every poker game
-LEVEL_COPIES = 2       # copies of a unit that turns up at a later boss (from_boss)
-UNLOCK_COPIES = 2      # copies added to your deck when you unlock a card
-OFFER_SIZE = 3         # cards the unlock shop shows after a boss
-
-# Starting decks, by unit name: how many copies
-STARTING_DECK = {
-    "pietr": {"Gnome": 6},
-    "goblin_king": {"Inebriated Goblin": 6},
-}
+DECK_SIZE = 20         # cards in a deck, all different
+HAND_SIZE = 5          # cards in your hand: refilled at the start of every poker game
+# The default deck (the boss's, and yours until you change it): everything but these
+DEFAULT_LEFT_OUT = ["Chips to Mana", "Earthquake", "Gale"]
 
 
 class Deck:
+    """A side's 20 cards during a boss fight: the draw pile, the hand and the played cards."""
+
     def __init__(self, cards):
-        self.draw_pile = list(cards)
+        self.cards = list(cards)
+        self.reset()
+
+    def reset(self):
+        """A new boss: every card back, shuffled, nothing in hand."""
+        self.draw_pile = list(self.cards)
         random.shuffle(self.draw_pile)
-        self.discard_pile = []
+        self.hand = []
+        self.played = []
 
-    def choices(self):
-        """The different units you can pick from the draw pile, cheapest first."""
-        return unique(self.draw_pile)
+    def refill(self):
+        """Draw until the hand holds HAND_SIZE cards (or the draw pile is empty)."""
+        while len(self.hand) < HAND_SIZE and self.draw_pile:
+            self.hand.append(self.draw_pile.pop())
 
-    def count(self, card):
-        return self.draw_pile.count(card)
+    def play(self, card):
+        """A card from the hand is played: gone for the rest of this boss fight."""
+        self.hand.remove(card)
+        self.played.append(card)
 
-    def take(self, card, log):
-        """Play a card: it goes from the draw pile to the discard pile. An empty draw pile
-        takes the shuffled discard pile."""
-        self.draw_pile.remove(card)
-        self.discard_pile.append(card)
-        if not self.draw_pile:
-            self.draw_pile, self.discard_pile = self.discard_pile, []
-            random.shuffle(self.draw_pile)
-            log.append("The discard pile is shuffled back into the deck.")
-
-    def card_types(self):
-        """Every different troop in the whole deck, cheapest first (the deployment shop)."""
-        return unique(self.draw_pile + self.discard_pile)
+    def troops_in_hand(self):
+        return [c for c in self.hand if is_troop(c)]
 
 
 def unique(cards):
@@ -68,68 +61,29 @@ def unique(cards):
     return found
 
 
+def is_troop(card):
+    """Troop cards summon a unit; the others are effect cards."""
+    return card.get("kind") != "effect"
+
+
 def unit_type(hero_key, name):
     return next(t for t in units.HEROES[hero_key]["units"] if t["name"] == name)
 
 
-def unlockable(hero_key):
-    """The cards a hero can unlock, cheapest first."""
-    return sorted((t for t in units.HEROES[hero_key]["units"] if "unlock" in t),
-                  key=lambda t: t["cost"])
+def collection(hero_key):
+    """Every card a hero can put in its deck: its 14 troops and the 9 effect cards."""
+    return list(units.HEROES[hero_key]["units"]) + list(effects.EFFECT_CARDS)
 
 
-def deck_cards(hero_key, unlocked):
-    """Your deck at the start of a boss: starting cards + unlocked cards (names)."""
-    cards = []
-    for name, copies in STARTING_DECK[hero_key].items():
-        cards += [unit_type(hero_key, name)] * copies
-    for t in units.HEROES[hero_key]["units"]:
-        if t["name"] in unlocked:
-            cards += [t] * UNLOCK_COPIES
+def default_deck(hero_key):
+    """A ready-made deck of DECK_SIZE cards: the whole collection but DEFAULT_LEFT_OUT."""
+    cards = [c for c in collection(hero_key) if c["name"] not in DEFAULT_LEFT_OUT]
+    assert len(cards) == DECK_SIZE
     return cards
 
 
-def boss_deck_cards(hero_key, boss_level):
-    """The AI boss's deck: starting cards, the units that have turned up by this boss
-    (from_boss) and its free extras (boss_unlocks)."""
-    cards = deck_cards(hero_key, boss_unlocks(hero_key, boss_level))
-    for t in units.HEROES[hero_key]["units"]:
-        if t.get("from_boss", 1) > 1 and units.available(t, boss_level):
-            cards += [t] * LEVEL_COPIES
-    return cards
-
-
-def boss_extras(hero_key):
-    """The unlockable cards without a from_boss (Frog, Piranha, Bear...), cheapest first."""
-    return [t for t in unlockable(hero_key) if "from_boss" not in t]
-
-
-def boss_unlocks(hero_key, boss_level):
-    """The AI boss gets one of its extras per level after the first, cheapest first."""
-    return [t["name"] for t in boss_extras(hero_key)[:boss_level - 1]]
-
-
-def max_tier(boss_beaten):
-    """The priciest tier the unlock shop offers after this boss: 2 up to boss 2, then 3."""
-    return 2 if boss_beaten <= 2 else 3
-
-
-def offer(hero_key, boss_beaten, unlocked):
-    """The cards the unlock shop shows after a boss: up to OFFER_SIZE cards you haven't
-    unlocked, up to max_tier. Tier-1 cards always come first, the rest are random."""
-    cards = [t for t in unlockable(hero_key)
-             if t["name"] not in unlocked and t["tier"] <= max_tier(boss_beaten)]
-    first = [t for t in cards if t["tier"] == 1]
-    others = [t for t in cards if t["tier"] > 1]
-    random.shuffle(others)
-    return (first + others)[:OFFER_SIZE]
-
-
-def unlock(card, chips, unlocked, log):
-    """Pay chips to add a card to your deck for the rest of the run. Returns chips left."""
-    if card["name"] in unlocked or chips <= card["unlock"]:
-        log.append("Can't unlock that (you need to keep at least 1 chip).")
-        return chips
-    unlocked.append(card["name"])
-    log.append(f"Unlocked the {card['name']} card: {UNLOCK_COPIES} copies join your deck.")
-    return chips - card["unlock"]
+def valid_deck(cards, hero_key):
+    """Exactly DECK_SIZE different cards, all from the hero's collection."""
+    names = [c["name"] for c in cards]
+    owned = [c["name"] for c in collection(hero_key)]
+    return len(cards) == DECK_SIZE and len(set(names)) == len(names) and all(n in owned for n in names)

@@ -1,0 +1,163 @@
+class_name DeckScreen
+extends Control
+## The deck screen (D1, Godot only): once per run, after choosing your hero, you pick
+## TroopDeck.DECK_SIZE of the 23 cards in your collection (troops and effect cards). Click
+## a card to take it in or out; Done works once exactly DECK_SIZE are in. Starts with the
+## default deck, so you can just press Done. Built in code (no scene).
+
+signal done(cards: Array)
+
+const CARD_SIZE := Vector2(176, 104)
+const IN_COLOUR := Color("#2e7d32")    # border of a card in the deck
+const OUT_COLOUR := Color("#555555")
+
+var collection := []   # every card you could take
+var chosen := []       # the cards in your deck now
+var buttons := {}      # card name -> its Button
+var counter: Label
+var done_button: Button
+
+
+func _init() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	hide()
+
+
+func open(cards: Array, starting: Array) -> void:
+	collection = cards
+	chosen = starting.duplicate()
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+	buttons = {}
+	build()
+	show()
+	update()
+
+
+func build() -> void:
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.55)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)
+	var centre := CenterContainer.new()
+	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(centre)
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#2b2f36")
+	style.set_corner_radius_all(10)
+	style.set_content_margin_all(16)
+	style.set_border_width_all(2)
+	style.border_color = Color("#ffca28")
+	panel.add_theme_stylebox_override("panel", style)
+	centre.add_child(panel)
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 10)
+	panel.add_child(page)
+	var title := Label.new()
+	title.text = "Build your deck: pick %d of your %d cards" % [TroopDeck.DECK_SIZE, collection.size()]
+	title.add_theme_font_size_override("font_size", 22)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	page.add_child(title)
+	var help := Label.new()
+	help.text = "Click a card to take it in or out. Each card can be played once per boss (troops summon a unit, effects do their trick)."
+	help.add_theme_font_size_override("font_size", 13)
+	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	page.add_child(help)
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	page.add_child(grid)
+	for card in collection:
+		grid.add_child(make_card(card))
+	var bottom := HBoxContainer.new()
+	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
+	bottom.add_theme_constant_override("separation", 16)
+	page.add_child(bottom)
+	counter = Label.new()
+	counter.add_theme_font_size_override("font_size", 18)
+	bottom.add_child(counter)
+	done_button = Button.new()
+	done_button.text = "Done"
+	done_button.custom_minimum_size = Vector2(140, 40)
+	done_button.focus_mode = Control.FOCUS_NONE
+	done_button.pressed.connect(finish)
+	bottom.add_child(done_button)
+
+
+func make_card(card: Dictionary) -> Button:
+	var button := Button.new()
+	button.custom_minimum_size = CARD_SIZE
+	button.focus_mode = Control.FOCUS_NONE
+	button.pressed.connect(func(): toggle(card))
+	button.tooltip_text = card_text(card, true)
+	var picture := Control.new()
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.position = Vector2(6, 6)
+	picture.custom_minimum_size = Vector2(52, 52)
+	picture.draw.connect(func():
+		if TroopDeck.is_troop(card):
+			UnitArt.draw(picture, card["name"], Vector2(26, 26), 48)
+		else:
+			UnitArt.draw_effect(picture, card["key"], Vector2(26, 26), 44))
+	button.add_child(picture)
+	var label := Label.new()
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.position = Vector2(62, 6)
+	label.size = Vector2(CARD_SIZE.x - 68, CARD_SIZE.y - 12)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", 12)
+	label.max_lines_visible = 5  # long effects: the tooltip has the whole text
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.text = card_text(card, false)
+	button.clip_contents = true
+	button.add_child(label)
+	buttons[card["name"]] = button
+	return button
+
+
+static func card_text(card: Dictionary, long: bool) -> String:
+	# Name, mana cost and what it does (troops: attack and HP)
+	var text := "%s\n%d mana\n" % [card["name"], card["cost"]]
+	if TroopDeck.is_troop(card):
+		text += "ATK %d  HP %d\n%s" % [card["attack"], card["hp"], card.get("role", "melee")]
+		if long:
+			text += "\n" + Compendium.describe(card["name"])
+	else:
+		text += card["description"]
+	return text
+
+
+func toggle(card: Dictionary) -> void:
+	if card in chosen:
+		chosen.erase(card)
+	elif chosen.size() < TroopDeck.DECK_SIZE:
+		chosen.append(card)
+	update()
+
+
+func update() -> void:
+	for card in collection:
+		var button: Button = buttons[card["name"]]
+		var taken: bool = card in chosen
+		button.modulate = Color.WHITE if taken else Color(1, 1, 1, 0.4)
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("#37474f") if taken else Color("#263238")
+		style.set_corner_radius_all(6)
+		style.set_border_width_all(3 if taken else 1)
+		style.border_color = IN_COLOUR if taken else OUT_COLOUR
+		for state in ["normal", "hover", "pressed"]:
+			button.add_theme_stylebox_override(state, style)
+	counter.text = "%d / %d cards in your deck" % [chosen.size(), TroopDeck.DECK_SIZE]
+	done_button.disabled = chosen.size() != TroopDeck.DECK_SIZE
+
+
+func finish() -> void:
+	if chosen.size() != TroopDeck.DECK_SIZE:
+		return
+	hide()
+	# Keep the collection's order (troops first, then effects)
+	done.emit(collection.filter(func(c): return c in chosen))

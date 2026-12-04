@@ -1,21 +1,28 @@
 class_name PokerGame
 extends RefCounted
-## One game of heads-up, fixed-limit Texas Hold'em. Port of prototype/poker.py.
-## The UI asks this class what is allowed, tells it what the player did, and reads results.
+## One game of heads-up No-Limit Texas Hold'em, with the standard rules. Port of
+## prototype/poker.py. The UI asks this class what is allowed, tells it what the player
+## did, and reads results.
 ##
-## 2 betting rounds ("streets"), to keep it quick: pre-flop -> flop (3 cards), then the
-## turn and river are dealt together and it goes straight to the showdown.
+## The rules (as in casino and tournament No-Limit Hold'em, heads-up):
+##   - Blinds: the dealer (the button) posts the small blind, the other player the big blind.
+##   - 4 betting rounds ("streets"): pre-flop (2 cards each), flop (3 table cards),
+##     turn (1 more), river (1 more), then the showdown.
+##   - Pre-flop the dealer acts first (and the big blind gets its "option" to raise when the
+##     small blind just calls); after the flop the big blind acts first.
+##   - Actions: fold, check (nothing to call), call, bet (first chips in on a street) or
+##     raise. A bet is at least the big blind. A raise adds at least as much as the last
+##     bet or raise on this street (the minimum raise). No limit on the number of raises.
+##     All-in for less is always allowed.
+##   - A bet the other player can't fully call is given back (the uncalled part).
+##   - Best 5-card hand out of 7 wins; a tie splits the pot.
 
-# Bets come in sizes (see BET_OPTIONS), so one all-in can decide a lot of chips.
 const STARTING_CHIPS := 800
 const SMALL_BLIND := 5
-const BIG_BLIND := 10
-const SMALL_BET := 10           # minimum bet pre-flop
-const BIG_BET := 20             # minimum bet on the flop
-const BETTING_ROUNDS := 2       # pre-flop and flop; then the last 2 table cards come at once
-const MAX_BETS_PER_STREET := 2  # a bet and one raise (the big blind counts as the first bet)
+const BIG_BLIND := 10           # also the smallest bet
+const BETTING_ROUNDS := 4       # pre-flop, flop, turn, river
 
-# The bet buttons. A raise is always at least the minimum bet.
+# The bet buttons (sizes of a bet or raise), plus any amount you pick (raise_to)
 const BET_OPTIONS := ["min", "half pot", "pot", "all-in"]
 
 # Enemy AI
@@ -28,6 +35,8 @@ const EQUITY := [0.3, 0.55, 0.75, 0.9]
 # A hurt boss hates folding when it's rich in chips (every fold feeds your troops), and
 # guards its chips when it's poor. Up to this much is added to (or taken from) its EQUITY.
 const STUBBORN := 0.3
+const ENEMY_RAISES := 2         # the boss re-raises at most this often per street (not a
+                                # rule: with No-Limit it would go all-in with any strong hand)
 
 const STREETS := ["pre-flop", "flop", "turn", "river"]
 const NEW_TABLE_CARDS := {"flop": 3, "turn": 1, "river": 1}
@@ -47,7 +56,8 @@ var final_pot := 0
 var enemy_hp_share := 1.0  # boss HP left, 0 to 1: the main scene sets it each game
 var revealed := false      # the Lens of Truth showed you the table to come
 var street_bets: Dictionary
-var bets_made := 0
+var last_raise := 0      # the last full bet or raise on this street (sets the minimum raise)
+var raises := {}         # bets and raises per player on this street
 var acted: Dictionary    # used as a set: who has acted this street
 var to_act: String
 
@@ -62,8 +72,8 @@ func _init(shared_chips: Dictionary, dealer_name: String, log: Array) -> void:
 	# Blinds: forced bets so there is something to play for
 	put(dealer, SMALL_BLIND)
 	put(OTHER[dealer], BIG_BLIND)
-	bets_made = 1
-	to_act = dealer  # pre-flop, the small blind acts first
+	last_raise = BIG_BLIND  # the big blind counts as the first bet
+	to_act = dealer  # pre-flop, the dealer (small blind) acts first
 	log.append("Blinds: %s %d, %s %d." % [who_name(dealer), SMALL_BLIND,
 			who_name(OTHER[dealer]), BIG_BLIND])
 
@@ -97,8 +107,10 @@ func upcoming_board() -> Array:
 	return cards
 
 
-func bet_size() -> int:
-	return SMALL_BET if street == 0 else BIG_BET
+func min_raise() -> int:
+	# The least a bet or raise must add on top of the call: the last bet or raise on this
+	# street, and never less than the big blind.
+	return max(last_raise, BIG_BLIND)
 
 
 func to_call(who: String) -> int:
@@ -110,35 +122,54 @@ func can_check(who: String) -> bool:
 
 
 func can_raise(who: String) -> bool:
-	return bets_made < MAX_BETS_PER_STREET and chips[who] > to_call(who) and chips[OTHER[who]] > 0
+	# You can bet or raise if you have chips beyond the call and the other player still
+	# has chips to answer with.
+	return chips[who] > to_call(who) and chips[OTHER[who]] > 0
 
 
 func all_in() -> bool:
 	return chips["you"] == 0 or chips["enemy"] == 0
 
 
-func raise_amount(who: String, option: String) -> int:
-	# Chips added on top of the call for one of the BET_OPTIONS.
+func raise_amount(who: String, option: Variant) -> int:
+	# Chips added on top of the call: for one of the BET_OPTIONS, or for a "raise to" total
+	# (an int: your bet on this street after the raise).
 	var call := to_call(who)
 	var pot_after_call := pot + call
-	var sizes := {"min": bet_size(), "half pot": pot_after_call / 2, "pot": pot_after_call,
-		"all-in": chips[who]}
-	var amount: int = max(sizes[option], bet_size())
-	# Never more than you have, or more than the other player could match
+	var amount: int
+	if option is int:
+		amount = option - street_bets[OTHER[who]]
+	else:
+		amount = {"min": min_raise(), "half pot": pot_after_call / 2, "pot": pot_after_call,
+			"all-in": chips[who]}[option]
+	amount = max(amount, min_raise())
+	# Never more than you have (that's all-in), or more than the other player could match
 	return min(amount, chips[who] - call, chips[OTHER[who]])
+
+
+func raise_to(who: String, option: Variant) -> int:
+	# Your total bet on this street after a bet or raise (what the buttons show).
+	return street_bets[OTHER[who]] + raise_amount(who, option)
+
+
+func raise_limits(who: String) -> Array:
+	# The smallest and largest "raise to" totals you may pick (the custom amount).
+	return [raise_to(who, "min"), raise_to(who, "all-in")]
 
 
 # ---------- Betting ----------
 
 func start_street() -> void:
 	street_bets = {"you": 0, "enemy": 0}
-	bets_made = 0
+	last_raise = 0  # no bet yet: the smallest bet is the big blind
+	raises = {"you": 0, "enemy": 0}
 	acted = {}
 	to_act = OTHER[dealer]  # after the flop, the big blind acts first
 
 
-func act(who: String, action: String, log: Array, option := "min") -> void:
-	# action is "fold", "check", "call" or "raise" (option: one of BET_OPTIONS).
+func act(who: String, action: String, log: Array, option: Variant = "min") -> void:
+	# action is "fold", "check", "call" or "raise" (option: one of BET_OPTIONS, or an int:
+	# the total to raise to).
 	var name := who_name(who)
 	var s := "s" if who == "enemy" else ""
 	if action == "fold":
@@ -154,12 +185,17 @@ func act(who: String, action: String, log: Array, option := "min") -> void:
 		else:
 			log.append("%s call%s %d." % [name, s, amount])
 	elif action == "raise":
-		var word := "bet" if to_call(who) == 0 else "raise"
+		var first_bet: bool = max(street_bets["you"], street_bets["enemy"]) == 0  # nothing in yet
 		var amount := raise_amount(who, option)
+		if amount >= min_raise():  # a full raise sets the next minimum raise
+			last_raise = amount
 		put(who, to_call(who) + amount)
-		bets_made += 1
+		raises[who] += 1
 		var all_in_text := " (all-in!)" if chips[who] == 0 else ""
-		log.append("%s %s%s %d.%s" % [name, word, s, amount, all_in_text])
+		if first_bet:
+			log.append("%s bet%s %d.%s" % [name, s, street_bets[who], all_in_text])
+		else:
+			log.append("%s raise%s to %d.%s" % [name, s, street_bets[who], all_in_text])
 	acted[who] = true
 	after_action(who, log)
 
@@ -182,10 +218,7 @@ func after_action(who: String, log: Array) -> void:
 
 func next_street(log: Array) -> void:
 	street += 1
-	if street == BETTING_ROUNDS:  # the rest of the table at once, then the showdown
-		var rest := deal(5 - board.size())
-		board += rest
-		log.append("Turn and river: %s" % Rules.cards_text(rest))
+	if street == BETTING_ROUNDS:  # after the river: the showdown
 		end_betting()
 		return
 	var new_cards := deal(NEW_TABLE_CARDS[street_name()])
@@ -241,7 +274,7 @@ func enemy_choice() -> Array:
 	# are good enough, and now and then bluffs big to push you into folding.
 	var strength := enemy_hand_strength()  # 0 weak, 1 okay, 2 strong, 3 monster
 	var call := to_call("enemy")
-	if can_raise("enemy"):
+	if can_raise("enemy") and (raises["enemy"] < ENEMY_RAISES or strength == 3):
 		var roll := randf()
 		if strength == 3:
 			return ["raise", "all-in" if street == BETTING_ROUNDS - 1 else "pot"]

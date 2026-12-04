@@ -19,6 +19,7 @@ const SPEED_COLOUR := Color("#1565c0")
 const ROW_COLOUR := Color("#5d4037")
 
 var game              # the main scene, for your upgrades
+var spread := 0       # 0: the troops, 1: their variants (click the tab at the bottom)
 var font := ThemeDB.fallback_font
 var bold := SystemFont.new()
 
@@ -47,11 +48,47 @@ static func describe(unit_name: String) -> String:
 		"Mr Skelly": "Back row. Rolls his wheel over the whole enemy front row. With a Kondor on his side, the wheel rolls down its back into the enemy back row for %dx damage." % Units.WHEEL_COMBO,
 		"Bulbous Kondor": "Big, bulbous tank. Doesn't attack: it throws its own Goblins at the enemy hero, and every %d rounds bites the priciest enemy troop (or the enemy hero) for %d." % [Units.KONDOR["bite_cooldown"], Units.KONDOR["bite"]],
 		"Harpy": "Support. Insults every enemy Gnome and Elven Archer: double damage taken this fight and the next %d. Then pecks one of them (or the nearest troop)." % Units.WEAKENED_FIGHTS,
-		"Swarm of Bees": "Angry, buzzing and cheap. Front-liners. Every sting adds 1 poison, to troops and heroes alike: a troop takes its poison at the start of each turn, a hero at the end of each fight. It builds up until a Frog cures it.",
+		"Swarm of Bees": "Angry, buzzing and cheap. Front-liners. Every sting adds 1 poison, to troops and heroes alike: a troop takes its poison at the start of each turn, a hero at the end of each fight. More stings stack it up; %d ticks after the last sting it wears off (or a Frog cures it)." % Units.POISON_TURNS,
 		"Helicopter": "Whirrs over the back row and shoots it up. Where did the goblins even get this?",
 		"Headless Horseman": "Charges in with a joust, head tucked under his arm. A heavy front-line hitter.",
 	}
-	return texts.get(unit_name, "")
+	texts["Protective Wall"] = "Raised by the Protective Wall card (%d mana). Doesn't attack. Crumbles after the fight." % Effects.WALL["cost"]
+	var text := ""
+	var variant := UnitArt.variant_of(unit_name)
+	if texts.has(unit_name):
+		text = texts[unit_name]
+	elif not variant.is_empty():
+		text = "%s variant: %s. %s" % [variant["base"], variant_difference(variant),
+				texts.get(variant["base"], "")]
+	if has_taunt(unit_name):
+		text = "TAUNT: enemies must attack it first. " + text
+	return text
+
+
+static func has_taunt(unit_name: String) -> bool:
+	if unit_name == Units.PROTECTIVE_WALL["name"]:
+		return true
+	for hero in Units.HEROES.values():
+		for t in hero["units"]:
+			if t["name"] == unit_name:
+				return t.get("taunt", false)
+	return false
+
+
+static func variant_difference(variant: Dictionary) -> String:
+	# "more attack, less HP": how a variant differs from its base troop
+	var base: Dictionary = {}
+	for hero in Units.HEROES.values():
+		for t in hero["units"]:
+			if t["name"] == variant["base"]:
+				base = t
+	var parts := PackedStringArray()
+	for stat in [["attack", "attack"], ["hp", "HP"], ["bite", "bite"]]:
+		if variant.get(stat[0], 0) > base.get(stat[0], 0):
+			parts.append("more " + stat[1])
+		elif variant.get(stat[0], 0) < base.get(stat[0], 0):
+			parts.append("less " + stat[1])
+	return ", ".join(parts)
 
 
 static func speed_text(cooldown: int) -> String:
@@ -98,6 +135,14 @@ func _gui_input(event: InputEvent) -> void:
 		var close_box := Rect2(book_rect().end.x - 44, book_rect().position.y + 8, 36, 36)
 		if not book_rect().has_point(event.position) or close_box.has_point(event.position):
 			hide()
+		elif tab_rect().has_point(event.position):  # flip between troops and variants
+			spread = 1 - spread
+			queue_redraw()
+
+
+func tab_rect() -> Rect2:
+	# The page-flip tab at the bottom middle of the book
+	return Rect2(book_rect().get_center().x - 90, book_rect().end.y - 34, 180, 30)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -129,8 +174,17 @@ func _draw() -> void:
 
 	var hero_key: String = game.hero_key if game else "pietr"
 	var boss: String = Units.title(Units.HEROES[Units.OTHER_HERO[hero_key]]["name"])
-	draw_page(left, "Your Troops", Units.HEROES[hero_key]["units"], true)
-	draw_page(right, "%s's Troops" % boss, Units.HEROES[Units.OTHER_HERO[hero_key]]["units"], false)
+	var what := "Troops" if spread == 0 else "Variants"
+	var yours: Array = Units.HEROES[hero_key]["units"].filter(func(t): return t.has("base") == (spread == 1))
+	var theirs: Array = Units.HEROES[Units.OTHER_HERO[hero_key]]["units"].filter(
+			func(t): return t.has("base") == (spread == 1))
+	draw_page(left, "Your " + what, yours, true)
+	draw_page(right, "%s's %s" % [boss, what], theirs, false)
+	# The page-flip tab
+	var tab := tab_rect()
+	draw_rect(tab, Color("#3e2723"))
+	draw_string(bold, tab.position + Vector2(0, 21), "Variants  >>" if spread == 0 else "<<  Troops",
+			HORIZONTAL_ALIGNMENT_CENTER, tab.size.x, 16, Color("#f5ecd7"))
 
 
 func draw_page(page: Rect2, title: String, unit_types: Array, yours: bool) -> void:
@@ -165,16 +219,9 @@ func draw_entry(pos: Vector2, width: float, unit_type: Dictionary, yours: bool) 
 	var name_width := bold.get_string_size(unit_type["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
 	var where := "· %s · %s" % [unit_type.get("role", "melee"), rows]
 	var text := describe(unit_type["name"])
-	if unit_type.has("unlock"):
-		if yours and game and unit_type["name"] in game.unlocked:
-			text += " Unlocked: in your deck."
-		elif yours:
-			text += " Tier %d: the unlock shop may offer it after a boss (%d chips)." % [unit_type["tier"], unit_type["unlock"]]
-		elif unit_type.has("from_boss"):
-			text += " In the boss's deck from boss %d." % unit_type["from_boss"]
-		else:  # the boss gets one extra per level after the first, cheapest first
-			var boss_key: String = Units.OTHER_HERO[game.hero_key] if game else "goblin_king"
-			text += " In the boss's deck from boss %d." % (TroopDeck.boss_extras(boss_key).find(unit_type) + 2)
+	if yours and game and not game.your_cards.is_empty():
+		text += " In your deck." if unit_type["name"] in game.your_cards.map(func(c): return c["name"]) \
+				else " Not in your deck."
 	draw_string(font, Vector2(x + name_width + 12, pos.y + 24), where, HORIZONTAL_ALIGNMENT_LEFT,
 			-1, 15, ROW_COLOUR)
 	# Stats, each in its own colour

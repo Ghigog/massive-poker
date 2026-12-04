@@ -18,6 +18,7 @@ const OUTLINE := Color(0, 0, 0, 0.55)
 
 const ART_DIR := "res://assets/units/"
 static var textures := {}  # unit name -> its PNG (Texture2D), or null if it has none
+static var hue := 0.0      # while drawing a variant: how far its colours turn (see tint)
 
 
 static func texture(unit_name: String) -> Texture2D:
@@ -32,16 +33,50 @@ static func texture(unit_name: String) -> Texture2D:
 	return textures[unit_name]
 
 
+static func variant_of(unit_name: String) -> Dictionary:
+	# The unit type of a variant (it has "base" and "hue"), or {} for a base troop.
+	for hero in Units.HEROES.values():
+		for t in hero["units"]:
+			if t["name"] == unit_name and t.has("base"):
+				return t
+	return {}
+
+
 static func draw(ci: CanvasItem, unit_name: String, center: Vector2, size: float) -> void:
 	var k := size / 46.0
 	# A soft shadow on the ground under every unit
 	ci.draw_colored_polygon(ellipse(center + Vector2(0, 21) * k, 15 * k, 4 * k), Color(0, 0, 0, 0.25))
+	# A variant (Gnome Brawler...) is its base troop's drawing in other colours, unless it
+	# has a PNG of its own
+	var variant := variant_of(unit_name)
 	var art := texture(unit_name)
+	var modulate := Color.WHITE
+	if art == null and not variant.is_empty():
+		art = texture(variant["base"])
+		modulate = Color.from_hsv(variant["hue"], 0.45, 1.0)  # a PNG can only be tinted
 	if art != null:  # real art: fit it in the box, keeping its shape
 		var scale: float = size / max(art.get_width(), art.get_height())
 		var box := Vector2(art.get_width(), art.get_height()) * scale
-		ci.draw_texture_rect(art, Rect2(center - box / 2, box), false)
+		ci.draw_texture_rect(art, Rect2(center - box / 2, box), false, modulate)
 		return
+	if not variant.is_empty():
+		hue = variant["hue"]
+		unit_name = variant["base"]
+	draw_base(ci, unit_name, center, k)
+	hue = 0.0
+
+
+static func tint(colour: Color) -> Color:
+	# A colour turned round the colour wheel by `hue` (variants). Greys, black, white and
+	# skin stay as they are, so faces and outlines look the same.
+	if hue == 0.0 or colour.s < 0.25 or colour == SKIN:
+		return colour
+	var turned := colour
+	turned.h = fmod(colour.h + hue, 1.0)
+	return turned
+
+
+static func draw_base(ci: CanvasItem, unit_name: String, center: Vector2, k: float) -> void:
 	match unit_name:
 		"Gnome": gnome(ci, center, k)
 		"Elven Archer": archer(ci, center, k)
@@ -57,6 +92,7 @@ static func draw(ci: CanvasItem, unit_name: String, center: Vector2, size: float
 		"Swarm of Bees": bees(ci, center, k)
 		"Helicopter": helicopter(ci, center, k)
 		"Headless Horseman": horseman(ci, center, k)
+		"Protective Wall": wall(ci, center, k)
 		_: ci.draw_circle(center, 18 * k, Color.GRAY)
 
 
@@ -75,23 +111,80 @@ static func shape(ci: CanvasItem, c: Vector2, k: float, points: Array, colour: C
 	var list := PackedVector2Array()
 	for p in points:
 		list.append(c + Vector2(p[0], p[1]) * k)
-	ci.draw_colored_polygon(list, colour)
+	ci.draw_colored_polygon(list, tint(colour))
 	list.append(list[0])
 	ci.draw_polyline(list, OUTLINE, max(1.0, k))
 
 
 static func dot(ci: CanvasItem, c: Vector2, k: float, x: float, y: float, r: float, colour: Color) -> void:
-	ci.draw_circle(c + Vector2(x, y) * k, r * k, colour)
+	ci.draw_circle(c + Vector2(x, y) * k, r * k, tint(colour))
 
 
 static func ring(ci: CanvasItem, c: Vector2, k: float, x: float, y: float, r: float, colour: Color) -> void:
 	# A filled circle with an outline
-	ci.draw_circle(c + Vector2(x, y) * k, r * k, colour)
+	ci.draw_circle(c + Vector2(x, y) * k, r * k, tint(colour))
 	ci.draw_arc(c + Vector2(x, y) * k, r * k, 0, TAU, 24, OUTLINE, max(1.0, k))
 
 
 static func line(ci: CanvasItem, c: Vector2, k: float, a: Array, b: Array, colour: Color, width := 1.5) -> void:
-	ci.draw_line(c + Vector2(a[0], a[1]) * k, c + Vector2(b[0], b[1]) * k, colour, width * k)
+	ci.draw_line(c + Vector2(a[0], a[1]) * k, c + Vector2(b[0], b[1]) * k, tint(colour), width * k)
+
+
+static func wall(ci: CanvasItem, c: Vector2, k: float) -> void:
+	# The Protective Wall: a few rows of grey stones
+	for row in 4:
+		for i in 3:
+			var x := -18 + i * 12 + (6 if row % 2 else 0)
+			if x > 12:
+				continue
+			shape(ci, c, k, [[x, 18 - row * 9], [x + 11, 18 - row * 9], [x + 11, 10 - row * 9], [x, 10 - row * 9]],
+					Color("#9e9e9e") if (row + i) % 2 else Color("#bdbdbd"))
+
+
+# ---------- Effect cards ----------
+
+static func draw_effect(ci: CanvasItem, key: String, c: Vector2, size: float) -> void:
+	# A small picture for each effect card (Effects.EFFECT_CARDS), in the 46 x 46 box.
+	var k := size / 46.0
+	match key:
+		"hail":  # a grey cloud and hailstones
+			ring(ci, c, k, -6, -8, 9, Color("#90a4ae"))
+			ring(ci, c, k, 6, -8, 10, Color("#90a4ae"))
+			for p in [[-10, 8], [-2, 14], [6, 6], [12, 14]]:
+				ring(ci, c, k, p[0], p[1], 3, Color("#e3f2fd"))
+		"storm":  # a dark cloud and a lightning bolt
+			ring(ci, c, k, -6, -8, 9, Color("#455a64"))
+			ring(ci, c, k, 6, -8, 10, Color("#455a64"))
+			shape(ci, c, k, [[0, 0], [-6, 12], [0, 10], [-4, 22], [8, 6], [2, 8], [6, 0]], Color("#ffeb3b"))
+		"gale":  # gusts of wind
+			for y in [-10, 0, 10]:
+				line(ci, c, k, [-16, y], [12, y], Color("#b3e5fc"), 3)
+				ring(ci, c, k, 12, y - 3, 3, Color("#b3e5fc"))
+		"earthquake":  # cracked ground
+			shape(ci, c, k, [[-18, 4], [18, 4], [18, 18], [-18, 18]], Color("#795548"))
+			line(ci, c, k, [-2, 4], [4, 10], Color("#212121"), 2)
+			line(ci, c, k, [4, 10], [-3, 18], Color("#212121"), 2)
+			shape(ci, c, k, [[-14, -6], [-4, -6], [-9, -16]], Color("#8d6e63"))
+			shape(ci, c, k, [[4, -2], [16, -2], [10, -14]], Color("#8d6e63"))
+		"firestorm":  # a big flame
+			shape(ci, c, k, [[-12, 18], [12, 18], [14, 2], [6, -6], [4, -20], [-4, -8], [-10, -14], [-14, 2]], Color("#ff5722"))
+			shape(ci, c, k, [[-6, 18], [6, 18], [7, 6], [1, -4], [-6, 6]], Color("#ffca28"))
+		"potion":  # a red bottle
+			ring(ci, c, k, 0, 6, 12, Color("#e53935"))
+			shape(ci, c, k, [[-4, -14], [4, -14], [4, -4], [-4, -4]], Color("#cfd8dc"))
+			shape(ci, c, k, [[-5, -19], [5, -19], [5, -14], [-5, -14]], Color("#8d6e63"))
+		"juice":  # a green cup with a straw
+			shape(ci, c, k, [[-10, -8], [10, -8], [7, 18], [-7, 18]], Color("#7cb342"))
+			line(ci, c, k, [4, -8], [10, -20], Color("#ff4081"), 2.5)
+			ring(ci, c, k, -2, 2, 3, Color("#c5e1a5"))
+		"wall":
+			wall(ci, c, k)
+		"chips_to_mana":  # a coin turning into a crystal
+			ring(ci, c, k, -8, 4, 9, Color("#ffca28"))
+			shape(ci, c, k, [[10, -14], [17, -4], [10, 12], [3, -4]], Color("#64b5f6"))
+			line(ci, c, k, [-1, -8], [6, -12], Color.WHITE, 2)
+		_:
+			ring(ci, c, k, 0, 0, 14, Color.GRAY)
 
 
 # ---------- Your units ----------
