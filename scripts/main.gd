@@ -1133,7 +1133,7 @@ func buy_in_row(unit_type: Dictionary, row: String, all := false) -> void:
 			picked.append(unit_type["name"])
 			your_deck.take(unit_type, log)
 		# Each unit has its own sound (recruit_gnome...), with a plain one as a fallback
-		var sound: String = "recruit_" + unit_type["key"]
+		var sound: String = "recruit_" + unit_type.get("base_key", unit_type["key"])
 		sfx.play(sound if sfx.streams.has(sound) else "recruit")
 	write_log(log)
 	refresh()
@@ -1821,10 +1821,12 @@ func update_unit_row() -> void:
 				"" if TroopDeck.PICKS - picked.size() == 1 else "s", your_deck.draw_pile.size()]
 	var piles := make_label(unit_row, 12, false, info)
 	piles.custom_minimum_size.x = 104
-	# Compact buttons: all 7 units of a hero must fit in the window's width
+	# Compact buttons: every troop in the row must fit in the window's width (with variants
+	# a deck can hold up to 14 troop types: the buttons get narrower)
+	var button_width: int = clampi(1160 / max(1, offer.size()) - 8, 96, 158)
 	for unit_type in offer:
 		var button := make_button(unit_row, "", func(): buy(unit_type))
-		button.custom_minimum_size = Vector2(158, 54)
+		button.custom_minimum_size = Vector2(button_width, 54)
 		button.tooltip_text = Compendium.unit_tooltip(upgraded(unit_type)) + "
 
 Shift+click: buy as many as your mana allow."
@@ -1846,7 +1848,7 @@ Shift+click: buy as many as your mana allow."
 		var text := make_label(face, 12, false, "%s\n%s" % [unit_type["name"], status])
 		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		text.custom_minimum_size.x = 108
+		text.custom_minimum_size.x = button_width - 50
 		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		button.disabled = not shopping or mana < unit_type["cost"] or not can_pick(unit_type)
 		face.modulate.a = 0.4 if button.disabled else 1.0
