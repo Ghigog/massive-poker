@@ -150,6 +150,10 @@ Insulted: takes double damage for %d more fights." % (unit.weakened - 1)
 			if unit.poison:
 				text += "
 Poisoned: takes %d damage at the start of its turn." % unit.poison
+			if game.phase != "fighting":
+				var wait := Units.fights_until_attack(unit)
+				text += "\nAttacks in the next fight." if wait == 1 else \
+						"\nCharging: sits out the next %d fight(s)." % (wait - 1)
 			if game.phase == "fighting" and unit.acted:
 				text += "
 Has acted this fight."
@@ -363,14 +367,38 @@ func draw_unit(unit: Unit, pos: Vector2, stack: Array = []) -> void:
 	draw_rect(Rect2(pos.x, bottom + 4, s, 5), Color("#333333"))
 	draw_rect(Rect2(pos.x, bottom + 4, s * hp / max(1, max_hp), 5), Color("#e53935"))
 
-	# Charge dots: one per round of cooldown, yellow once charged
-	for dot in unit.cooldown:
-		var fill := Color.YELLOW if dot < unit.charge else Color("#555555")
-		draw_circle(Vector2(pos.x + dot * 9 + 3, bottom + 15), 3, fill)
-	# The Kondor's bite has its own timer: smaller red dots after the yellow ones
+	draw_charge(stack, Vector2(pos.x, bottom + 11), s)
+	# The Kondor's bite has its own timer: small red dots under the charge tag
 	for dot in unit.bite_cooldown:
 		var fill := Color("#ff1744") if dot < unit.bite_charge else Color("#555555")
-		draw_circle(Vector2(pos.x + unit.cooldown * 9 + 3 + dot * 7 + 2.5, bottom + 15.5), 2.5, fill)
+		draw_circle(Vector2(pos.x + 3 + dot * 7 + 2.5, bottom + 29), 2.5, fill)
+
+
+func draw_charge(stack: Array, at: Vector2, width: float) -> void:
+	# When the troops attack (F6). Between fights: READY (they attack in the next fight),
+	# "2 ready" (part of a crowd) or "in 2" (charging: sits out until then). In a fight the
+	# units that are done are greyed out; the ones that only charged say so.
+	var text := ""
+	var colour := Color("#69f0ae")
+	if game.phase == "fighting":
+		if stack.all(func(u): return u.acted and u.charge > 0 and u.charge < u.cooldown):
+			text = "charging"
+			colour = Color("#bdbdbd")
+	else:
+		var ready := stack.filter(func(u): return Units.fights_until_attack(u) == 1).size()
+		if ready == stack.size():
+			text = "READY"
+		elif ready > 0:
+			text = "%d ready" % ready
+		else:
+			var soonest: int = stack.map(func(u): return Units.fights_until_attack(u)).min()
+			text = "in %d" % soonest
+			colour = Color("#bdbdbd")
+	if text == "":
+		return
+	var tag := Rect2(at, Vector2(width, 13))
+	draw_rect(tag, Color(0, 0, 0, 0.65))
+	draw_string(font, at + Vector2(0, 10.5), text, HORIZONTAL_ALIGNMENT_CENTER, width, 10, colour)
 
 
 func boss_colour() -> Color:

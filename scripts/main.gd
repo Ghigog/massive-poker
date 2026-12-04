@@ -1640,6 +1640,15 @@ func update_card_flags() -> void:
 		view.set_ghost(coming[i - shown] if i >= shown and view.card == null else null)
 
 
+func charge_summary(units: Array) -> String:
+	# "5 attack, 2 charging": who will act in the next fight (F6)
+	var ready := units.filter(func(u): return Units.fights_until_attack(u) == 1).size()
+	var text := "%d attack" % ready
+	if ready < units.size():
+		text += ", %d charging" % (units.size() - ready)
+	return text
+
+
 func update_hand_label() -> void:
 	var text := ""
 	if pending_artefact != null:
@@ -1650,6 +1659,9 @@ func update_hand_label() -> void:
 		else:
 			var scored := Rules.score_hand(selected)
 			text = "%s: +%d points" % [scored[0].capitalize(), scored[1]]
+	elif phase == "buy" and not army.is_empty():
+		text = "Next fight: %s  ·  %s: %s" % [charge_summary(army), Units.title(boss_name()),
+				charge_summary(enemy_army)]
 	elif phase == "betting":
 		var cards := shown_cards()
 		if not cards.is_empty():

@@ -192,6 +192,12 @@ static func begin_fight(army: Array, enemy_army: Array, poison: Dictionary, log:
 				unit_turn(unit, units, [], 0, "", log, poison, pair[0])
 
 
+static func fights_until_attack(unit: Unit) -> int:
+	# Between fights: in how many fights the unit attacks (1 = the next one). Units still
+	# charging (cooldown) sit the coming fights out (begin_fight).
+	return max(1, unit.cooldown - unit.charge)
+
+
 static func ready_groups(army: Array) -> Dictionary:
 	# The troop types that can still act this fight: {name: [ready units]}, in buy order.
 	var groups := {}
