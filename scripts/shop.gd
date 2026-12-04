@@ -93,9 +93,9 @@ static func is_final_boss(level: int) -> bool:
 
 
 static func boss_hp(level: int) -> int:
-	# Boss 1 has 200 HP (sim: ~8 poker games), +15% per boss, more for the final boss and
-	# in later biomes.
-	var hp := 200 * pow(1.15, level - 1) * pow(BIOME_RAMP, biome(level) - 1)
+	# 200 HP for every boss of the first biome (the boss's growing army is the ramp; more
+	# HP made fights too long), more for the final boss and in later biomes.
+	var hp := 200 * pow(BIOME_RAMP, biome(level) - 1)
 	if is_final_boss(level):
 		hp *= FINAL_BOSS_HP
 	return int(hp)
