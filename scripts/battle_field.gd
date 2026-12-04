@@ -150,7 +150,7 @@ func _get_tooltip(at_position: Vector2) -> String:
 Insulted: takes double damage for %d more fights." % (unit.weakened - 1)
 			if unit.poison:
 				text += "
-Poisoned: takes %d damage at the start of its turn." % unit.poison
+Poisoned: takes %d damage at the start of its next %d turn(s), then it wears off." % [unit.poison, unit.poison_turns]
 			if game.phase != "fighting":
 				var wait := Units.fights_until_attack(unit)
 				text += "\nAttacks in the next fight." if wait == 1 else \

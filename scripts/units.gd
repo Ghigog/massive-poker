@@ -22,10 +22,12 @@ const WEAKENED_MULTIPLIER := 2  # an insulted (weakened) unit takes double damag
 const WEAKENED_FIGHTS := 2      # ...for the rest of this fight and the next 2
 const LOOT_CHIPS := 25        # chips a unit drops when your units kill it (chance: "loot")
 const INSULT_TARGETS := ["Gnome", "Elven Archer"]  # who the Harpy's insults hurt
-# Poison (the Bees): every hit adds 1 poison to the target, unit or hero. A poisoned unit
-# takes its poison as damage at the start of each of its turns; a poisoned hero at the end
-# of each fight. Poison stays until cured: the Frog cures its whole side (hero included)
-# every CURE_EVERY turns of its own, and still attacks.
+# Poison (the Bees): every hit adds 1 poison to the target, unit or hero, and sets it to
+# last POISON_TURNS more ticks. A poisoned unit takes its poison as damage at the start of
+# each of its turns; a poisoned hero at the end of each fight. After POISON_TURNS ticks
+# without a new sting it wears off. The Frog cures its whole side (hero included) every
+# CURE_EVERY turns of its own, and still attacks.
+const POISON_TURNS := 3
 const CURE_EVERY := 3
 
 # The Protective Wall (replaces the old Shield wall stance): before a fight you can raise a
@@ -207,8 +209,15 @@ static func end_of_fight(army: Array, enemy_army: Array, log := []) -> void:
 
 
 static func new_poison() -> Dictionary:
-	# The heroes' poison: {"you": stacks, "enemy": stacks}. Lasts across fights.
-	return {"you": 0, "enemy": 0}
+	# The heroes' poison: {"you": damage per fight, "enemy": ..., "you_turns": fights left
+	# before it wears off, "enemy_turns": ...}. Kept across fights.
+	return {"you": 0, "enemy": 0, "you_turns": 0, "enemy_turns": 0}
+
+
+static func poison_tick(amount: int, turns: int) -> Array:
+	# One poison tick: [damage now, poison left, ticks left]. It wears off after its last tick.
+	turns -= 1
+	return [amount, amount if turns > 0 else 0, max(turns, 0)]
 
 
 static func begin_fight(army: Array, enemy_army: Array, poison: Dictionary, log: Array) -> void:
@@ -320,13 +329,19 @@ static func ai_target(units: Array, attackers: Array, defenders: Array) -> Varia
 
 static func poison_heroes(poison: Dictionary, hp: int, boss_hp: int, boss_name: String, log: Array) -> Array:
 	# End of a fight: poisoned heroes take their poison. Returns [your hp, boss hp].
-	if poison["you"]:
-		hp -= poison["you"]
-		log.append("Poison burns you for %d damage!" % poison["you"])
-	if poison["enemy"]:
-		boss_hp -= poison["enemy"]
-		log.append("Poison burns %s for %d damage!" % [boss_name, poison["enemy"]])
-	return [hp, boss_hp]
+	# One tick each.
+	var hps := {"you": hp, "enemy": boss_hp}
+	for pair in [["you", "you"], ["enemy", boss_name]]:
+		var side: String = pair[0]
+		if poison[side]:
+			var tick := poison_tick(poison[side], poison[side + "_turns"])
+			poison[side] = tick[1]
+			poison[side + "_turns"] = tick[2]
+			hps[side] -= tick[0]
+			log.append("Poison burns %s for %d damage!" % [pair[1], tick[0]])
+			if not poison[side]:
+				log.append("The poison on %s wears off." % pair[1])
+	return [hps["you"], hps["enemy"]]
 
 
 static func other_side(side: String) -> String:
@@ -347,8 +362,12 @@ static func unit_turn(unit: Unit, attackers: Array, defenders: Array, hero_hp: i
 	unit.acted = true
 	unit.turns += 1
 	if unit.poison:
-		unit.hp -= unit.poison
-		log.append("Poison burns %s for %d damage." % [unit.name, unit.poison])
+		var tick := poison_tick(unit.poison, unit.poison_turns)
+		unit.poison = tick[1]
+		unit.poison_turns = tick[2]
+		unit.hp -= tick[0]
+		log.append("Poison burns %s for %d damage.%s" % [unit.name, tick[0],
+				"" if unit.poison else " It wears off."])
 		if unit.hp <= 0:
 			log.append("%s has fallen!" % unit.name)
 			attackers.erase(unit)
@@ -421,8 +440,10 @@ static func cure(frog: Unit, army: Array, poison: Dictionary, side: String, log:
 		return
 	for u in poisoned:
 		u.poison = 0
+		u.poison_turns = 0
 	if hero_poisoned:
 		poison[side] = 0
+		poison[side + "_turns"] = 0
 	log.append("%s croaks a healing song: the poison is cured!" % frog.name)
 
 
@@ -437,8 +458,9 @@ static func hit_hero(unit: Unit, army: Array, hero_hp: int, hero_name: String, l
 	if unit.ability == "poison" and not poison.is_empty():
 		var foe := other_side(side)
 		poison[foe] += 1
+		poison[foe + "_turns"] = POISON_TURNS
 		var who := "You are" if hero_name == "you" else "%s is" % title(hero_name)
-		log.append("%s poisoned! (%d per fight)" % [who, poison[foe]])
+		log.append("%s poisoned! (%d per fight, for %d fights)" % [who, poison[foe], POISON_TURNS])
 	unit.hp -= HERO_RETALIATION
 	log.append("%s fights back for %d damage!" % [hero_name, HERO_RETALIATION])
 	if unit.hp <= 0:
@@ -532,7 +554,8 @@ static func hit(unit: Unit, target: Unit, damage: int, defenders: Array, log: Ar
 	if target.hp > 0:
 		if unit.ability == "poison":
 			target.poison += 1
-			log.append("%s is poisoned! (%d per turn)" % [target.name, target.poison])
+			target.poison_turns = POISON_TURNS
+			log.append("%s is poisoned! (%d per turn, for %d turns)" % [target.name, target.poison, POISON_TURNS])
 		return 0
 
 	if target.ability == "rebirth":
