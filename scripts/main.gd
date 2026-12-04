@@ -1405,7 +1405,12 @@ func start_next_boss() -> void:
 	enemy_hp = Shop.boss_hp(boss_level)
 	chips["enemy"] = Shop.boss_chips(boss_level)  # each boss brings more chips
 	var who := "The FINAL boss" if Shop.is_final_boss(boss_level) else "Boss %d" % boss_level
-	write_log(["%s appears with %d chips and %d HP!" % [who, chips["enemy"], enemy_hp]])
+	var lines := ["%s appears with %d chips and %d HP!" % [who, chips["enemy"], enemy_hp]]
+	if boss_level > 1:  # a fresh stake for every new boss
+		chips["you"] += Shop.NEW_BOSS_CHIPS
+		lines.append("A new challenger! You get %d chips to stake." % Shop.NEW_BOSS_CHIPS)
+		sfx.play("chips_big")
+	write_log(lines)
 	start_deployment()
 
 

@@ -8,6 +8,7 @@ import random
 import units
 
 BOSS_LOOT = 250         # chips every defeated boss drops
+NEW_BOSS_CHIPS = 500    # chips you get when each boss after the first appears (a fresh stake)
 BOSS_CHIPS = 800        # the first boss's chips...
 BOSS_CHIPS_GROWTH = 200 # ...and how many more each later boss brings
 

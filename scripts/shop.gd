@@ -5,6 +5,7 @@ extends RefCounted
 ## enemy units your units kill sometimes drop a few (the chance is "loot" in units.gd).
 
 const BOSS_LOOT := 250           # chips every defeated boss drops
+const NEW_BOSS_CHIPS := 500      # chips you get when each boss after the first appears (a fresh stake)
 const BOSS_CHIPS := 800          # the first boss's chips...
 const BOSS_CHIPS_GROWTH := 200   # ...and how many more each later boss brings
 
