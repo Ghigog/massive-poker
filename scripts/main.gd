@@ -67,6 +67,7 @@ var upgrades := {}
 var dealer := "enemy"
 var fight_token := 0   # changes on New game, so an unfinished fight stops
 var fight_count := 0   # who strikes first alternates with every fight
+var poison := Units.new_poison()  # the heroes' poison (Bees), until cured or the next boss
 var hand: PokerGame    # null during deployment
 var phase := "deploy"
 var selected := []     # the cards you clicked to build your hand
@@ -688,6 +689,7 @@ func reset_run() -> void:
 	dealer = "enemy"  # swaps before every poker game, so you deal first
 	fight_token += 1  # stops a fight that was still playing
 	fight_count = 0
+	poison = Units.new_poison()
 	artefacts = Artefact.starting_artefacts()  # the Lens of Truth
 	unlocked = []
 	stance = "normal"
@@ -775,6 +777,7 @@ func on_waypoint_chosen(waypoint: Dictionary) -> void:
 
 func start_deployment() -> void:
 	# Before the first hand of each boss: a pool of points and the troop shop.
+	poison = Units.new_poison()  # a new boss: the heroes' poison is gone
 	busy = true
 	phase = "deploy"
 	selected = []
@@ -1154,11 +1157,11 @@ func take_turn(unit: Unit) -> bool:
 
 	var log := []
 	if mine:
-		var result := Units.unit_turn(unit, army, enemy_army, enemy_hp, boss_name(), log)
+		var result := Units.unit_turn(unit, army, enemy_army, enemy_hp, boss_name(), log, poison, "you")
 		enemy_hp = result[0]
 		chips["you"] += result[1]  # chips dropped by enemy units yours killed
 	else:
-		player_hp = Units.unit_turn(unit, enemy_army, army, player_hp, "you", log)[0]
+		player_hp = Units.unit_turn(unit, enemy_army, army, player_hp, "you", log, poison, "enemy")[0]
 	field.marked = null
 	refresh()
 	if log.is_empty():
@@ -1192,6 +1195,16 @@ func play_turn_sounds(log: Array) -> void:
 
 func end_fight() -> void:
 	field.marked = null
+	if player_hp > 0 and enemy_hp > 0:  # poisoned heroes suffer at the end of a fight
+		var log := []
+		var hps := Units.poison_heroes(poison, player_hp, enemy_hp, boss_name(), log)
+		if player_hp > hps[0]:
+			field.float_damage(BattleField.PLAYER_HERO_SPOT, player_hp - hps[0], speed)
+		if enemy_hp > hps[1]:
+			field.float_damage(BattleField.ENEMY_HERO_SPOT, enemy_hp - hps[1], speed)
+		player_hp = hps[0]
+		enemy_hp = hps[1]
+		write_log(log)
 	Units.end_of_fight(army, enemy_army)  # new troops settle in, insults wear off
 	# Out of chips ends the run even if the boss fell in the same fight:
 	# you couldn't post the blinds against the next boss

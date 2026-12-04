@@ -96,6 +96,7 @@ def play(hero_key, strategy, level, unlocked=None, stance="normal"):
     points = units.ai_deploy(hero, rules.starting_pool(level), army, enemy,
                              your_deck.card_types(), [], level)
     buys = []
+    poison = units.new_poison()  # the heroes' poison, kept between fights
     result = "timeout"
     for game in range(1, MAX_GAMES + 1):
         cards = rules.make_deck()
@@ -114,7 +115,7 @@ def play(hero_key, strategy, level, unlocked=None, stance="normal"):
         # The side that strikes first alternates every fight (you start)
         units.set_stance(army, stance)
         hp, boss_hp, _ = units.fight_round(army, enemy, hp, boss_hp, [],
-                                           you_first=game % 2 == 1)
+                                           you_first=game % 2 == 1, poison=poison)
         if boss_hp <= 0:
             result = "win"
             break

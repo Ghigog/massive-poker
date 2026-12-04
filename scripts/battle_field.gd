@@ -114,6 +114,9 @@ func _get_tooltip(at_position: Vector2) -> String:
 			if unit.weakened:
 				text += "
 Insulted: takes double damage for %d more fights." % (unit.weakened - 1)
+			if unit.poison:
+				text += "
+Poisoned: takes %d damage at the start of its turn." % unit.poison
 			if order.has(unit):
 				text += "
 Acts #%d in the coming turn order." % order[unit]
@@ -161,6 +164,11 @@ func _draw() -> void:
 	else:
 		draw_king(Vector2(5, 30), YOUR_COLOUR, "YOU", 1)
 		draw_pietr(Vector2(FIELD_W - 105, 40), boss_colour(), "PIETR")
+	# Poisoned heroes (Bees): a green drop with the damage they take at the end of a fight
+	if game.poison["you"]:
+		draw_poison(PLAYER_HERO_SPOT + Vector2(UNIT_SIZE + 6, 4), game.poison["you"])
+	if game.poison["enemy"]:
+		draw_poison(ENEMY_HERO_SPOT + Vector2(-6, 4), game.poison["enemy"])
 
 	for zone in ZONES:
 		var near_x: int = ZONES[zone][0]
@@ -246,6 +254,8 @@ func draw_unit(unit: Unit, pos: Vector2) -> void:
 	if unit.weakened:  # insulted: takes double damage for a while
 		draw_circle(pos + Vector2(s - 4, 4), 9, Color("#c62828"))
 		text_centered(pos + Vector2(s - 4, 4), "x2", 11, Color.WHITE)
+	if unit.poison:  # poisoned: takes this much at the start of its turn
+		draw_poison(pos + Vector2(s - 4, s - 8), unit.poison)
 	if order.has(unit):  # its place in the coming turn order, in its side's colour
 		var badge := pos + Vector2(3, 3)
 		draw_circle(badge, 8.5, Color("#0d47a1") if mine else Color("#8e0000"))
@@ -271,6 +281,13 @@ func boss_colour() -> Color:
 	# Scarier every boss of a biome: the final boss (6th) is black
 	var level: int = min(Shop.boss_in_biome(game.boss_level), BOSS_COLOURS.size()) - 1
 	return Color(BOSS_COLOURS[level])
+
+
+func draw_poison(at: Vector2, amount: int) -> void:
+	# A green poison badge with the damage it does.
+	draw_circle(at, 9, Color("#2e7d32"))
+	draw_arc(at, 9, 0, TAU, 16, Color("#b9f6ca"), 1.2)
+	text_centered(at, str(amount), 11, Color.WHITE)
 
 
 func draw_pietr(p: Vector2, colour: Color, label: String) -> void:
