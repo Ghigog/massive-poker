@@ -9,14 +9,14 @@ A poker-hand incremental card game with a silly, Munchkin-style tone. Small team
 - **Boss / boss level**: the AI hero, back stronger each level (more HP and chips).
 - **Poker game** (also "hand" in the UI): one Hold'em deal with 2 betting rounds, then scoring, buying and a fight.
 - **Fight**: the units' turns after each poker game. A unit's "round" inside a fight is one turn.
-- **Deployment**: before the first poker game of each boss, spend the starting pool.
+- **Deployment**: at each new boss both sides get the starting pool; the boss buys its army, you spend yours in the first poker game's buy phase.
 - **Troop deck**: each hero's personal deck of unit cards (not the poker deck).
 - **Profile**: the player's saved progress (Godot `profile.gd`): unlocked heroes and stats (profile unlocks come later).
 
 ## Core loop (current design)
 Exact numbers live in the code (see Files). This section is about mechanics.
 - **Heroes.** You start a run by choosing Pietr or the Goblin King; the other hero is the boss. Boss 1 is Gnomes vs Goblins. You unlock every other troop yourself (see Unlocking cards); the boss's deck grows on a schedule (`from_boss`): Archer/Skelly (boss 2), Phoenix/Kondor (3), Turtle/Harpy (4), plus one free extra per level (`deck.boss_extras`: Frog/Piranha/Bear, Bees/Helicopter/Horseman). The armies are balanced against each other; the boss's handicap is half its hand score (`rules.BOSS_POINT_RATE`) and a slightly smaller pool (`shop.enemy_starting_points`).
-- **Deployment.** Both sides get a starting pool, smaller at boss 1 and growing every boss (`rules.starting_pool`). You buy any troop in your deck, as often as you like. The AI buys its hero's opening army (the units it has), then fills up from its deck.
+- **Deployment.** Both sides get a starting pool, smaller at boss 1 and growing every boss (`rules.starting_pool`). The first poker game is dealt right away (no Deal button); you spend the pool in its buy phase, like any other points. The AI buys its hero's opening army (the units it has), then fills up from its deck.
 - **Poker.** Heads-up Texas Hold'em, fresh 52-card deck each game, blinds 5/10. Only **2 betting rounds** (pre-flop, flop; `poker.BETTING_ROUNDS`): the turn and river are then dealt together and go to showdown. Max one bet + one raise per round. Bet buttons: min, half pot, pot, all-in. Chips are for betting and the shops. Pot goes to the best 7-card hand or whoever didn't fold.
 - **Fold display.** When the boss folds, a big red FOLD pops up next to its cards (`main.show_fold_stamp`).
 - **Enemy betting AI.** Bets by hand strength (discounts a scary table), calls by pot odds (its `EQUITY` is set a bit high so it doesn't fold too easily to big raises), bluffs sometimes. A hurt boss folds less when it has most of the chips and more when it's short (`poker.STUBBORN`).
@@ -29,7 +29,7 @@ Exact numbers live in the code (see Files). This section is about mechanics.
 - **Between bosses.** Hero shop (hero upgrades) → card unlock shop → world map. From boss 2 a Dwarf Shop (unit upgrades for your hero's troops) comes before each boss. The hero shop and Dwarf Shop show 3 random items per visit (`shop.offer`). All shops cost chips, on a shop backdrop (`shop_background.gd`). Bosses drop 250 chips (final boss 750), boss chips grow +100 per boss (`shop.BOSS_CHIPS_GROWTH`), and every boss after the first gives you 500 chips when it appears (`shop.NEW_BOSS_CHIPS`).
 - **Chips are the only shop currency** (essence was merged into chips): every upgrade or unlock shrinks your betting stack, and you must keep at least 1 chip. Bosses drop chips (`shop.BOSS_LOOT`); enemy units your units kill may drop a few (`units.LOOT_CHIPS`, chance per unit: `loot`). Fold penalties and hero retaliation never drop any.
 - **Artefacts.** Free cards in a row under the field. Forward March! (one-use, 1 per boss: back-row troop to the front). Lens of Truth (start of every run: reusable, shows the coming table cards, recharges).
-- **Look for Trouble** (`trouble.py`): pick 1 of 3 face-down cards of different ranks; if it's the highest (1 in 3): +150 points, +200 chips, full HP. Otherwise your whole army runs away. Once every 4 poker games, during deployment or buying.
+- **Look for Trouble** (`trouble.py`): pick 1 of 3 face-down cards of different ranks; if it's the highest (1 in 3): +150 points, +200 chips, full HP. Otherwise your whole army runs away. Once every 4 poker games, while buying.
 
 ## Units
 - **Pietr:** Gnome (cheap melee), Elven Archer (ranged, back, x2 vs Kondor), Phoenix (melee, front or back, rebirth, x2 vs Skelly), Turtle (tank, shell blocks one wheel hit). Unlockable: Mini Battle Frog (cheap, cures its side's poison every `CURE_EVERY` = 3 turns, hero included, and still attacks), Piranha Plant (medium), Giant Mechanical Bear (expensive tank).
