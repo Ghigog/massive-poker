@@ -117,19 +117,13 @@ const HORSEWOMAN := {"name": "Headless Horsewoman", "role": "melee", "key": "hor
 const GOBLIN_UNITS := [GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN,
 	HUNGOVER_GOBLIN, MRS_SKELLY, BALD_KONDOR, SHRIEKING_HARPY, WASPS, GYROCOPTER, HORSEWOMAN]
 
-# Each boss fight opens with a pool of mana (Rules.starting_pool). An AI hero buys its
-# opening army in this order (the units it has at this boss), then fills up from its deck.
-# You choose. (3 Gnomes, 2 Archers and a Phoenix, or 3 Goblins, 2 Skellies, a Kondor.)
-const OPENING_ARMY := [GOBLIN, GOBLIN, GOBLIN, SKELLY, SKELLY, KONDOR]
-const PIETR_OPENING := [GNOME, GNOME, GNOME, ARCHER, ARCHER, PHOENIX]
-
 # You pick a hero at the start of a run; the other one is the boss.
 # name: how the logs call the hero. The two armies are balanced against each other
 # (sim: about the same win rate whichever hero you play). The boss's handicap is
 # Rules.BOSS_MANA_RATE.
 const HEROES := {
-	"pietr": {"name": "Pietr", "units": PIETR_UNITS, "opening": PIETR_OPENING},
-	"goblin_king": {"name": "the Goblin King", "units": GOBLIN_UNITS, "opening": OPENING_ARMY},
+	"pietr": {"name": "Pietr", "units": PIETR_UNITS},
+	"goblin_king": {"name": "the Goblin King", "units": GOBLIN_UNITS},
 }
 const OTHER_HERO := {"pietr": "goblin_king", "goblin_king": "pietr"}
 
@@ -701,70 +695,47 @@ static func goblin_wish(army: Array, opponent: Array, boss_level := 1) -> Dictio
 
 # ---------- AI shopping ----------
 
-static func ai_deploy(hero_key: String, mana: int, army: Array, opponent: Array,
-		card_types: Array, log: Array, boss_level := 1) -> int:
-	# An AI hero's deployment, before any cards are dealt: its opening army (the units it
-	# has at this boss), then what it wants most from its deck until the mana run out.
-	# card_types: the different units in its deck.
-	var hero: Dictionary = HEROES[hero_key]
-	var owner := title(hero["name"])
-	for unit_type in hero["opening"]:
-		if unit_type in card_types and mana >= unit_type["cost"] and not field_full(army):
-			mana = buy_unit(unit_type, army, mana, log, owner)
-	while not field_full(army):
-		var affordable := card_types.filter(func(t): return t["cost"] <= mana)
-		if affordable.is_empty():
-			return mana
-		var wanted := wish(hero_key, army, opponent, boss_level)
-		var card: Dictionary = affordable[0]
-		for other in affordable:
-			if other["cost"] > card["cost"]:
-				card = other
-		if wanted in affordable:
-			card = wanted
-		mana = buy_unit(card, army, mana, log, owner)
-	return mana
-
-
-static func ai_buy(hero_key: String, mana: int, choices: Array, army: Array, opponent: Array,
-		log: Array, boss_level := 1, picks := 3, fortifies := 1) -> Array:
-	# The AI picks up to `picks` troop types from `choices` (the different units left in its
-	# deck) and buys as many of them as it likes: the troop it wants most, otherwise the
-	# priciest it can afford. It saves up if a wanted troop is nearly affordable.
-	# When the field is full it heals its hurt troops and fortifies at most `fortifies`
-	# times (the boss: once per poker game, so it doesn't sink all its mana into one troop).
-	# Returns [mana left, the types it picked: each uses one card].
+static func ai_play(hero_key: String, mana: int, deck: TroopDeck, army: Array, opponent: Array,
+		log: Array, boss_level := 1, fortifies := 1) -> Array:
+	# An AI side plays troop cards from its hand (deck.hand; troop_deck.gd) before a fight:
+	# the troop it wants most, otherwise the priciest it can afford. It saves up if a wanted
+	# troop is in its hand and nearly affordable. With a full field it heals its hurt troops
+	# and fortifies at most `fortifies` times (the boss: once per poker game, so it doesn't
+	# sink all its mana into one troop). Effect cards: not yet (D5/D6).
+	# Returns [mana left, the cards it played].
 	var owner := title(HEROES[hero_key]["name"])
-	var picked := []
+	var played := []
 	var fortified := 0
 	while true:
-		var allowed := picked.duplicate()
-		if picked.size() < picks:
-			allowed += choices.filter(func(c): return not c in picked)
+		var troops := deck.hand.filter(func(c): return c.get("kind", "troop") != "effect")
+		var card: Dictionary
 		if field_full(army):  # the cap: reinforce instead (heal the hurt, fortify once)
 			var healing := army.any(func(u): return u.ability != "wall" and u.hp < u.max_hp)
-			var result := ai_reinforce(mana, allowed, army, log, owner, fortified < fortifies)
+			var result := ai_reinforce(mana, troops, army, log, owner, fortified < fortifies)
 			if result[1] == null:
 				break
 			mana = result[0]
+			card = result[1]
 			fortified += 0 if healing else 1
-			if not result[1] in picked:
-				picked.append(result[1])
-			continue
-		var wanted := wish(hero_key, army, opponent, boss_level)
-		var affordable := allowed.filter(func(card): return card["cost"] <= mana)
-		if wanted in allowed and not wanted in affordable and mana >= wanted["cost"] / 2:
-			log.append("%s is saving up for a %s..." % [owner, wanted["name"]])
-			break
-		if affordable.is_empty():
-			break
-		var card: Dictionary = affordable[0]
-		for other in affordable:
-			if other["cost"] > card["cost"]:
-				card = other
-		if wanted in affordable:
-			card = wanted
-		mana = buy_unit(card, army, mana, log, owner)
-		if not card in picked:
-			picked.append(card)
-	return [mana, picked]
+		else:
+			var wanted_name: String = wish(hero_key, army, opponent, boss_level)["name"]
+			var affordable := troops.filter(func(c): return c["cost"] <= mana)
+			var wished := troops.filter(func(c): return family(c) == wanted_name)
+			var nearly: bool = not wished.is_empty() and mana >= wished[0]["cost"] / 2
+			if nearly and not wished.any(func(c): return c in affordable):
+				log.append("%s is saving up for a %s..." % [owner, wished[0]["name"]])
+				break
+			if affordable.is_empty():
+				break
+			var wanted := affordable.filter(func(c): return family(c) == wanted_name)
+			if not wanted.is_empty():
+				card = wanted[0]
+			else:
+				card = affordable[0]
+				for other in affordable:
+					if other["cost"] > card["cost"]:
+						card = other
+			mana = buy_unit(card, army, mana, log, owner)
+		deck.play(card)
+		played.append(card)
+	return [mana, played]

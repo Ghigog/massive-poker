@@ -5,10 +5,12 @@ units.py) and the 9 effect cards (effects.py). At the start of a run each side b
 deck of exactly DECK_SIZE cards from its collection: you on the deck screen, the AI boss
 with default_deck. Both decks are used from boss 1 on; there are no unlocks for now.
 
-Playing a card: after each poker game you choose up to PICKS different troops from your
-draw pile and buy as many of them as your mana allow; each type you pick uses its card
-(to the discard pile). Effect cards can't be played yet (D5/D6). When the draw pile runs
-out, the discard pile is shuffled back in. Every boss starts with the full deck again.
+Playing cards (D2): you hold a hand of up to HAND_SIZE cards. At each new boss the deck is
+shuffled and you draw a hand (for deployment); at the start of every poker game the hand
+is refilled to HAND_SIZE. Before a fight you play cards from your hand with mana: a troop
+card summons one troop (or, with a full field, heals or fortifies one: units.reinforce),
+an effect card does its trick (D5/D6). A played card is gone for the rest of that boss
+fight; unplayed cards stay in your hand. The next boss starts with the full deck again.
 
 No print() or input(): messages go into a `log` list.
 """
@@ -18,37 +20,37 @@ import effects
 import units
 
 DECK_SIZE = 20         # cards in a deck, all different
-PICKS = 3              # troop types (cards) you may pick after every poker game
+HAND_SIZE = 5          # cards in your hand: refilled at the start of every poker game
 # The default deck (the boss's, and yours until you change it): everything but these
 DEFAULT_LEFT_OUT = ["Chips to Mana", "Earthquake", "Gale"]
 
 
 class Deck:
+    """A side's 20 cards during a boss fight: the draw pile, the hand and the played cards."""
+
     def __init__(self, cards):
-        self.draw_pile = list(cards)
+        self.cards = list(cards)
+        self.reset()
+
+    def reset(self):
+        """A new boss: every card back, shuffled, nothing in hand."""
+        self.draw_pile = list(self.cards)
         random.shuffle(self.draw_pile)
-        self.discard_pile = []
+        self.hand = []
+        self.played = []
 
-    def choices(self):
-        """The different troops you can pick from the draw pile, cheapest first."""
-        return unique(c for c in self.draw_pile if is_troop(c))
+    def refill(self):
+        """Draw until the hand holds HAND_SIZE cards (or the draw pile is empty)."""
+        while len(self.hand) < HAND_SIZE and self.draw_pile:
+            self.hand.append(self.draw_pile.pop())
 
-    def count(self, card):
-        return self.draw_pile.count(card)
+    def play(self, card):
+        """A card from the hand is played: gone for the rest of this boss fight."""
+        self.hand.remove(card)
+        self.played.append(card)
 
-    def take(self, card, log):
-        """Play a card: it goes from the draw pile to the discard pile. An empty draw pile
-        takes the shuffled discard pile."""
-        self.draw_pile.remove(card)
-        self.discard_pile.append(card)
-        if not self.draw_pile:
-            self.draw_pile, self.discard_pile = self.discard_pile, []
-            random.shuffle(self.draw_pile)
-            log.append("The discard pile is shuffled back into the deck.")
-
-    def card_types(self):
-        """Every different troop in the whole deck, cheapest first (the deployment shop)."""
-        return unique(c for c in self.draw_pile + self.discard_pile if is_troop(c))
+    def troops_in_hand(self):
+        return [c for c in self.hand if is_troop(c)]
 
 
 def unique(cards):

@@ -11,10 +11,10 @@ extends Control
 ## and you buy troops from your whole deck, then Deal hand (only shown during deployment)
 ## deals the first poker game. Unspent mana carries over.
 ## Then each poker game goes through phases:
-##   "dealing" -> "betting" -> "build" (pick your scoring cards) -> "buy" (units) -> "fighting"
+##   "dealing" -> "betting" -> "build" (pick your scoring cards) -> "buy" (play cards) -> "fighting"
 ## plus "shop" between bosses and "over" at the end.
-## Troops come from your troop deck (troop_deck.gd): after the betting you pick up to 3
-## troop types and buy as many of them as you like. Each picked type uses one card.
+## Cards come from your 20-card deck (troop_deck.gd, built on the deck screen): you hold a
+## hand of 5, refilled every poker game, and play them with mana before a fight.
 ##
 ## Cards on screen are CardView nodes (card_view.gd). The game logic changes first, then
 ## present() writes the log and animates the cards to match, and only then does the game
@@ -93,7 +93,6 @@ var shop_offer := []   # the items the hero shop or Dwarf Shop shows this visit 
 var your_cards := []   # the 20 cards you picked on the deck screen (whole run)
 var your_deck: TroopDeck
 var boss_deck: TroopDeck
-var picked := []       # names of the units you picked from your deck this poker game
 var discovered := []   # names of the units you've met this run (the compendium hides the rest)
 var paused_time_scale := 0.0  # while the pause menu is open: the time scale to go back to
 var profile: Profile   # the player's saved progress (null until one is picked)
@@ -714,7 +713,6 @@ func reset_run() -> void:
 	world_map.first_level = 1
 	your_deck = null
 	boss_deck = null
-	picked = []
 	discovered = []
 	field.marked = null
 	log_lines.clear()
@@ -822,14 +820,13 @@ func start_deployment() -> void:
 	# Both decks start full again: yours from the deck screen, the boss's default deck
 	your_deck = TroopDeck.new(your_cards)
 	boss_deck = TroopDeck.new(TroopDeck.default_deck(boss_key))
-	picked = []
+	your_deck.refill()  # your first hand of 5, for deployment
+	boss_deck.refill()
 	enemy_mana += pool + Shop.enemy_starting_mana(boss_level)  # the same pool, give or take
 	var enemy_before := enemy_army.duplicate()
-	enemy_mana = Units.ai_deploy(boss_key, enemy_mana, enemy_army, army, boss_deck.card_types(),
-			log, boss_level)
-	discover(your_deck.card_types().map(func(t): return t["name"]))
+	enemy_mana = Units.ai_play(boss_key, enemy_mana, boss_deck, enemy_army, army, log, boss_level)[0]
 	show_summons(enemy_before)
-	log.append("You get +%d mana to recruit troops from your deck, then Deal hand." % pool)
+	log.append("You get +%d mana: play cards from your hand, then Deal hand." % pool)
 	write_log(log)
 	busy = false
 	refresh()
@@ -848,6 +845,8 @@ func start_poker_game() -> void:
 	refresh()
 	await clear_cards()
 	var log := ["--- Poker game %d ---" % game_number]
+	your_deck.refill()  # back to a hand of 5 (D2)
+	boss_deck.refill()
 	hand = PokerGame.new(chips, dealer, log)
 	hand.enemy_hp_share = enemy_hp / float(Shop.boss_hp(boss_level))
 	for artefact in artefacts:
@@ -1006,7 +1005,6 @@ func after_betting(log: Array) -> void:
 		Units.fold_penalty(enemy_army, log)
 		mana += Rules.FOLD_CONSOLATION
 		log.append("%s folded, so you get +%d mana." % [Units.title(boss_name()), Rules.FOLD_CONSOLATION])
-	picked = []
 
 	if hand.folded != null:
 		log.append("Folded: no hand scoring this time.")
@@ -1030,12 +1028,8 @@ func enemy_scores_and_shops(log: Array) -> void:
 			log.append("%s won the poker hand: +%d bonus mana." % [Units.title(boss_name()), bonus])
 		enemy_mana += score
 		log.append("%s scores a %s: +%d mana." % [Units.title(boss_name()), scored[0], score])
-	# The boss picks up to 3 different troops from its deck; those cards are discarded
-	var result := Units.ai_buy(boss_key, enemy_mana, boss_deck.choices(), enemy_army, army, log,
-			boss_level, TroopDeck.PICKS)
-	enemy_mana = result[0]
-	for card in result[1]:
-		boss_deck.take(card, [])
+	# The boss plays cards from its hand of 5 (they're gone for this boss fight)
+	enemy_mana = Units.ai_play(boss_key, enemy_mana, boss_deck, enemy_army, army, log, boss_level)[0]
 
 
 func click_card(view: CardView) -> void:
@@ -1070,87 +1064,59 @@ func confirm_hand() -> void:
 	refresh()
 
 
-func buy(unit_type: Dictionary) -> void:
-	# Click: one unit. Shift+click: as many as your mana allow (and the field has room).
-	# Field full (C1): the card reinforces one of your troops instead: click it next.
-	var all := Input.is_key_pressed(KEY_SHIFT)
+func play_card(card: Dictionary) -> void:
+	# Click a card in your hand (D2): a troop card summons one troop (with a full field it
+	# heals or fortifies one of yours: click the troop next). Effect cards: D5/D6.
+	if not phase in ["deploy", "buy"] or busy or mana < card["cost"] or not TroopDeck.is_troop(card):
+		return
 	if Units.field_full(army):
-		reinforce_card = null if reinforce_card == unit_type else unit_type  # click again: cancel
+		reinforce_card = null if reinforce_card == card else card  # click again: cancel
 		pending_artefact = null
 		refresh()
 		return
-	if unit_type["rows"].size() > 1:
-		ask_row(unit_type, all)  # e.g. the Phoenix: front or back?
+	if card["rows"].size() > 1:
+		ask_row(card)  # e.g. the Phoenix: front or back?
 	else:
-		buy_in_row(unit_type, unit_type["rows"][0], all)
+		summon(card, card["rows"][0])
 
 
-func can_pick(unit_type: Dictionary) -> bool:
-	# After a poker game: up to 3 troop types from your draw pile, as many of each as you
-	# like. Deployment: anything in your deck.
-	if phase == "deploy" or unit_type["name"] in picked:
-		return true
-	return your_deck.count(unit_type) > 0 and picked.size() < TroopDeck.PICKS
-
-
-func ask_row(unit_type: Dictionary, all := false) -> void:
-	# Pick the row for a unit that can stand in either. Cancel skips the purchase.
-	# all: buy as many as your mana allow (Shift+click), all in that row.
-	open_popup("Where should your %s%s stand?" % [unit_type["name"], "s" if all else ""])
-	for row in unit_type["rows"]:
+func ask_row(card: Dictionary) -> void:
+	# Pick the row for a unit that can stand in either. Cancel keeps the card.
+	open_popup("Where should your %s stand?" % card["name"])
+	for row in card["rows"]:
 		var button := make_button(popup_box, Units.ROW_HELP[row], func():
 			close_popup()
-			buy_in_row(unit_type, row, all))
+			summon(card, row))
 		button.custom_minimum_size.x = 420
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	make_button(popup_box, "Cancel", close_popup)
 
 
-func buy_in_row(unit_type: Dictionary, row: String, all := false) -> void:
-	# all: keep buying while the mana last (Shift+click)
-	if not can_pick(unit_type):
-		return
+func summon(card: Dictionary, row: String) -> void:
+	# Play a troop card: one troop on the field; the card is gone for this boss fight.
 	var log := []
 	var before := mana
-	var bought := 0
-	var unit := upgraded(unit_type)
-	mana = Units.buy_unit(unit, army, mana, log, "You", row)  # says so if you can't afford it
+	mana = Units.buy_unit(upgraded(card), army, mana, log, "You", row)  # says so if it can't
 	if mana < before:
-		bought = 1
-	while all and bought > 0 and mana >= unit["cost"] and not Units.field_full(army):
-		mana = Units.buy_unit(unit, army, mana, log, "You", row)
-		bought += 1
-	if bought > 1:  # one log line instead of one per unit
-		log = ["You recruit %d %s." % [bought, unit_type["name"]]]
-	if mana < before:
-		use_card(unit_type, log)
+		your_deck.play(card)
 		# Each unit has its own sound (recruit_gnome...), with a plain one as a fallback
-		var sound: String = "recruit_" + unit_type.get("base_key", unit_type["key"])
+		var sound: String = "recruit_" + card.get("base_key", card["key"])
 		sfx.play(sound if sfx.streams.has(sound) else "recruit")
 	write_log(log)
 	refresh()
 
 
-func use_card(unit_type: Dictionary, log: Array) -> void:
-	# The first troop of a type bought (or reinforced with) after a poker game uses a card
-	if phase != "deploy" and not unit_type["name"] in picked:
-		picked.append(unit_type["name"])
-		your_deck.take(unit_type, log)
-
-
 func reinforce_troop(unit: Unit) -> void:
 	# Field full: the chosen card heals the troop to full, or fortifies it if it's unhurt.
 	var card: Dictionary = reinforce_card
-	if not can_pick(card) or mana < card["cost"]:
-		reinforce_card = null
+	reinforce_card = null
+	if not card in your_deck.hand or mana < card["cost"]:
 		refresh()
 		return
 	var log := []
 	mana = Units.reinforce(unit, card, mana, log, "You")
-	use_card(card, log)
+	your_deck.play(card)
 	sfx.play("artefact")
-	if mana < card["cost"] or not can_pick(card):
-		reinforce_card = null  # can't play it again
 	write_log(log)
 	refresh()
 
@@ -1257,22 +1223,10 @@ func try_fight() -> void:
 
 
 func affordable_troops() -> Array:
-	# The troops in the buy row you could still summon now
-	if not phase in ["deploy", "buy"] or Units.field_full(army):
+	# The troop cards in your hand you could still summon now (the field has room)
+	if not phase in ["deploy", "buy"] or Units.field_full(army) or your_deck == null:
 		return []
-	return troop_offer().filter(func(t): return can_pick(t) and mana >= t["cost"])
-
-
-func troop_offer() -> Array:
-	# The troops the buy row shows: during deployment every troop in your deck; after a
-	# poker game the different units left in your draw pile, plus the ones you picked this
-	# poker game (their card is used).
-	if your_deck == null:
-		return []
-	if phase == "deploy":
-		return your_deck.card_types()
-	return TroopDeck.unique(your_deck.choices() + your_deck.card_types().filter(
-			func(t): return t["name"] in picked))
+	return your_deck.troops_in_hand().filter(func(c): return mana >= c["cost"])
 
 
 func fight() -> void:
@@ -1284,7 +1238,6 @@ func fight() -> void:
 	phase = "fighting"
 	pending_artefact = null
 	reinforce_card = null
-	picked = []
 	auto_fight = false
 	field.new_units = []  # the boss's new troops stop glowing
 	chosen_group = []
@@ -1572,9 +1525,9 @@ func refresh() -> void:
 	overlay.color.a = 0.2 if menu_background.visible or shop_background.visible else 0.6  # let the scene show
 	var phase_text: String = {"menu": "Main menu", "choose": "Choose your hero", "map": "World map",
 		"deckbuild": "Build your deck",
-		"deploy": "Deploy your troops, then Deal hand",
+		"deploy": "Play cards from your hand, then Deal hand",
 		"dealing": "Dealing...", "betting": hand.street_name().capitalize() if hand else "",
-		"build": "Build your hand", "buy": "Buy troops, then Fight!",
+		"build": "Build your hand", "buy": "Play cards, then Fight!",
 		"fighting": fight_hint(),
 		"shop": "Visit the Shop", "over": "Game over"}[phase]
 	var boss_text := "FINAL BOSS" if Shop.is_final_boss(boss_level) else \
@@ -1738,7 +1691,7 @@ func update_hand_label() -> void:
 		text = "Field full: click a troop to heal or fortify it (+%d%% HP) with %s. Card again: cancel" % [
 				Units.FORTIFY, reinforce_card["name"]]
 	elif phase == "deploy":
-		text = "Spend your starting mana on troops from your deck, then Deal hand"
+		text = "Spend your starting mana on cards from your hand, then Deal hand"
 	elif phase == "build":
 		if selected.is_empty():
 			text = "Click 1 to 5 cards to build your hand"
@@ -1867,14 +1820,14 @@ func pick_trouble(pick: int) -> void:
 
 
 func update_unit_row() -> void:
-	# The troops you can buy after a poker game: the different units left in your draw pile
-	# (pick up to 3). Rebuilt only when what it shows changes (refresh runs on every turn).
+	# Your hand (D2): up to 5 cards, played before a fight with mana. Rebuilt only when
+	# what it shows changes (refresh runs on every unit's turn).
 	var shopping := phase in ["deploy", "buy"] and not busy
-	var offer := troop_offer()
-	var key := "%s|%s|%s|%d|%s|%s" % [phase, shopping, picked, mana, offer.map(func(t): return t["name"]),
-			Units.field_full(army)]
+	var cards: Array = your_deck.hand if your_deck != null else []
+	var key := "%s|%s|%d|%s|%s|%s" % [phase, shopping, mana, cards.map(func(c): return c["name"]),
+			Units.field_full(army), reinforce_card != null]
 	if your_deck != null:
-		key += "|%d|%d" % [your_deck.draw_pile.size(), your_deck.discard_pile.size()]
+		key += "|%d|%d" % [your_deck.draw_pile.size(), your_deck.played.size()]
 	if key == unit_row_key:
 		return
 	unit_row_key = key
@@ -1883,54 +1836,60 @@ func update_unit_row() -> void:
 		child.queue_free()
 	if your_deck == null:
 		return
-	# The picking only matters once you've unlocked other troops: with one troop type in
-	# the deck you simply buy as many as you like.
-	var one_type: bool = your_deck.card_types().size() == 1
-	var info := "Your troops\nbuy as many\nas you like"
-	if not one_type and phase == "deploy":
-		info = "Troop deck\n%d cards" % (your_deck.draw_pile.size() + your_deck.discard_pile.size())
-	elif not one_type:
-		info = "Pick %d more\ntroop type%s\n%d cards in deck" % [TroopDeck.PICKS - picked.size(),
-				"" if TroopDeck.PICKS - picked.size() == 1 else "s", your_deck.draw_pile.size()]
-	if Units.field_full(army):  # C1: cards now heal or fortify
-		info = "Field full (%d)\nclick a card, then\na troop to heal it" % Units.MAX_TROOPS
+	var info := "Your hand\n%d in the deck\n%d played" % [your_deck.draw_pile.size(), your_deck.played.size()]
+	if Units.field_full(army):  # C1: troop cards now heal or fortify
+		info = "Field full (%d):\na troop card heals\nor fortifies" % Units.MAX_TROOPS
 	var piles := make_label(unit_row, 12, false, info)
-	piles.custom_minimum_size.x = 104
-	# Compact buttons: every troop in the row must fit in the window's width (with variants
-	# a deck can hold up to 14 troop types: the buttons get narrower)
-	var button_width: int = clampi(1160 / max(1, offer.size()) - 8, 96, 158)
-	for unit_type in offer:
-		var button := make_button(unit_row, "", func(): buy(unit_type))
-		button.custom_minimum_size = Vector2(button_width, 54)
-		button.tooltip_text = Compendium.unit_tooltip(upgraded(unit_type)) + "
+	piles.custom_minimum_size.x = 120
+	for card in cards:
+		unit_row.add_child(make_hand_card(card, shopping))
 
-Shift+click: buy as many as your mana allow."
-		var face := HBoxContainer.new()
-		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		face.set_anchors_preset(Control.PRESET_FULL_RECT)
-		face.add_theme_constant_override("separation", 2)
-		button.add_child(face)
-		var picture := Control.new()
-		picture.custom_minimum_size = Vector2(44, 54)
-		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		picture.draw.connect(func(): UnitArt.draw(picture, unit_type["name"], Vector2(23, 25), 36))
-		face.add_child(picture)
-		var status := "%d mana" % unit_type["cost"]
-		if not one_type and phase != "deploy":
-			status += " · x%d" % your_deck.count(unit_type)  # cards of it left in the deck
-		if unit_type["name"] in picked:
-			status = "%d mana · picked" % unit_type["cost"]  # buy as many as you like
-		var text := make_label(face, 12, false, "%s\n%s" % [unit_type["name"], status])
-		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		text.custom_minimum_size.x = button_width - 50
-		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		button.disabled = not shopping or mana < unit_type["cost"] or not can_pick(unit_type)
-		face.modulate.a = 0.4 if button.disabled else 1.0
-		if not button.disabled:  # F8: troops you can still summon glow, so you don't forget
-			var glow := button.create_tween().set_loops()
-			glow.tween_property(button, "self_modulate", Color(1.5, 1.35, 0.7), 0.6)
-			glow.tween_property(button, "self_modulate", Color.WHITE, 0.6)
+
+func make_hand_card(card: Dictionary, shopping: bool) -> Button:
+	# One card of your hand: its picture, name, mana cost; click to play it.
+	var troop := TroopDeck.is_troop(card)
+	var button := make_button(unit_row, "", func(): play_card(card))
+	unit_row.remove_child(button)  # the caller adds it
+	button.custom_minimum_size = Vector2(196, 54)
+	if troop:
+		button.tooltip_text = Compendium.unit_tooltip(upgraded(card))
+	else:
+		button.tooltip_text = "%s (%d mana)\n%s\nEffect cards can't be played yet (D5/D6)." % [
+				card["name"], card["cost"], card["description"]]
+	var face := HBoxContainer.new()
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.set_anchors_preset(Control.PRESET_FULL_RECT)
+	face.add_theme_constant_override("separation", 2)
+	button.add_child(face)
+	var picture := Control.new()
+	picture.custom_minimum_size = Vector2(44, 54)
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.draw.connect(func():
+		if troop:
+			UnitArt.draw(picture, card["name"], Vector2(23, 25), 36)
+		else:
+			UnitArt.draw_effect(picture, card["key"], Vector2(23, 27), 34))
+	face.add_child(picture)
+	var status := "%d mana" % card["cost"]
+	if troop:
+		status += " · ATK %d HP %d" % [card["attack"], card["hp"]]
+	else:
+		status += " · effect"
+	var text := make_label(face, 12, false, "%s\n%s" % [card["name"], status])
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.custom_minimum_size.x = 146
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.disabled = not shopping or mana < card["cost"] or not troop
+	face.modulate.a = 0.4 if button.disabled else 1.0
+	if card == reinforce_card:
+		button.modulate = Color(1.4, 1.2, 0.5)  # waiting for you to click a troop
+	elif not button.disabled and not Units.field_full(army):
+		# F8: troops you can still summon glow, so you don't forget
+		var glow := button.create_tween().set_loops()
+		glow.tween_property(button, "self_modulate", Color(1.5, 1.35, 0.7), 0.6)
+		glow.tween_property(button, "self_modulate", Color.WHITE, 0.6)
+	return button
 
 
 # ---------- Message log ----------

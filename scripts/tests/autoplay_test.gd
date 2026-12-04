@@ -22,6 +22,30 @@ func _initialize():
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 
+func play_hand():
+	# D2: play the troop cards in the hand you can afford (a full field: reinforce)
+	var deck: TroopDeck = main.your_deck
+	assert(deck.hand.size() <= TroopDeck.HAND_SIZE, "too many cards in hand")
+	for card in deck.troops_in_hand():
+		if main.mana < card["cost"] or randf() < 0.2:
+			continue
+		if Units.field_full(main.army):  # the card heals a hurt troop or fortifies an unhurt one
+			var troop: Unit = main.army.filter(func(u): return u.ability != "wall").pick_random()
+			var hurt: bool = troop.hp < troop.max_hp
+			var max_before: int = troop.max_hp
+			main.play_card(card)
+			assert(main.reinforce_card == card, "a full field should ask for a troop")
+			main.click_unit(troop)
+			assert(troop.hp == troop.max_hp, "reinforcing should leave the troop at full HP")
+			assert(hurt or troop.max_hp > max_before, "an unhurt troop should be fortified")
+			reinforces += 1
+		else:
+			main.summon(card, card["rows"].pick_random())
+			cards_bought += 1
+		assert(card in deck.played and not card in deck.hand, "a played card is gone")
+	check_cap()
+
+
 func check_cap():
 	# C1: never more than MAX_TROOPS troops a side (walls don't count)
 	assert(Units.troop_count(main.army) <= Units.MAX_TROOPS, "too many troops on your side")
@@ -61,20 +85,15 @@ func _process(_delta):
 				return false
 			if main.world_map.state == "choosing":
 				main.world_map.travel(main.world_map.choices().pick_random())
-		"deploy":  # spend the starting mana on anything in the deck, then Deal hand
+		"deploy":  # play cards from the hand of 5, then Deal hand
 			assert(main.deal_button.visible, "Deal hand should show during deployment")
-			var types: Array = main.your_deck.card_types()
-			if randf() < 0.5:  # Shift+click: as many as the mana allows
-				main.buy_in_row(types[0], types[0]["rows"][0], true)
-				assert(main.mana < types[0]["cost"] or Units.field_full(main.army), "buy max should spend the mana")
-			while main.mana >= types[0]["cost"] and not Units.field_full(main.army):
-				var t: Dictionary = types.filter(func(x): return x["cost"] <= main.mana).pick_random()
-				main.buy_in_row(t, t["rows"][0])
-			check_cap()
-			assert(main.picked.is_empty(), "deployment shouldn't use up deck cards")
+			assert(main.your_deck.hand.size() == TroopDeck.HAND_SIZE, "deployment starts with a hand of 5")
+			play_hand()
 			main.start_poker_game()
 		"betting":
 			assert(not main.deal_button.visible, "Deal hand should be gone once the hand starts")
+			var deck: TroopDeck = main.your_deck
+			assert(deck.hand.size() == TroopDeck.HAND_SIZE or deck.draw_pile.is_empty(), "the hand refills to 5")
 			if main.game_number == 1 and main.boss_level == 1 and main.hand.to_act == "you" \
 					and main.hand.street == 0:  # the pause menu stops time
 				var scale := Engine.time_scale
@@ -121,43 +140,11 @@ func _process(_delta):
 
 
 				return false
-			var first: Array = main.your_deck.choices()
-			if main.game_number == 1 and randf() < 0.5 and not first.is_empty():
-				# Shift+click: as many as the mana allow (the starting pool is spent here)
-				main.buy_in_row(first[0], first[0]["rows"][0], true)
-				assert(main.mana < first[0]["cost"] or Units.field_full(main.army), "buy max should spend the mana")
 			if not main.wall_button.disabled and randf() < 0.3:  # a Protective Wall (Taunt)
 				main.raise_wall()
 				walls_raised += 1
 				assert(main.army.any(func(u): return u.taunt), "the wall should have Taunt")
-			for t in main.your_deck.choices():
-				if main.mana >= t["cost"] and randf() < 0.7:
-					var before: int = main.army.size()
-					main.buy_in_row(t, t["rows"].pick_random())
-					if main.army.size() > before:
-						cards_bought += 1
-						if main.mana >= t["cost"] and not Units.field_full(main.army):  # again
-							main.buy_in_row(t, t["rows"][0])
-							assert(main.army.size() == before + 2, "couldn't buy a picked type twice")
-			assert(main.picked.size() <= TroopDeck.PICKS, "picked more than 3 troops")
-			for name in main.picked:  # spend the rest on the picked troops while there's room
-				var t: Dictionary = TroopDeck.unit_type(main.hero_key, name)
-				while main.mana >= t["cost"] and not Units.field_full(main.army):
-					main.buy_in_row(t, t["rows"][0])
-			check_cap()
-			# Field full: a card heals a hurt troop, or fortifies an unhurt one
-			if Units.field_full(main.army) and not main.picked.is_empty():
-				var card: Dictionary = TroopDeck.unit_type(main.hero_key, main.picked[0])
-				if main.mana >= card["cost"]:
-					var troop: Unit = main.army.filter(func(u): return u.ability != "wall").pick_random()
-					var hurt: bool = troop.hp < troop.max_hp
-					var max_before: int = troop.max_hp
-					main.buy(card)
-					assert(main.reinforce_card == card, "a full field should ask for a troop")
-					main.click_unit(troop)
-					assert(troop.hp == troop.max_hp, "reinforcing should leave the troop at full HP")
-					assert(hurt or troop.max_hp > max_before, "an unhurt troop should be fortified")
-					reinforces += 1
+			play_hand()
 			var backs := Units.row_of(main.army, "back")
 			var marches: Array = main.artefacts.filter(func(a): return a.target == "back troop")
 			if not marches.is_empty() and not backs.is_empty():

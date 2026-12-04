@@ -8,49 +8,52 @@ extends RefCounted
 ## (deck_screen.gd), the AI boss with default_deck. Both decks are used from boss 1 on;
 ## there are no unlocks for now.
 ##
-## Playing a card: after each poker game you choose up to PICKS different troops from your
-## draw pile and buy as many of them as your mana allow; each type you pick uses its card
-## (to the discard pile). Effect cards can't be played yet (D5/D6). When the draw pile runs
-## out, the discard pile is shuffled back in. Every boss starts with the full deck again.
+## Playing cards (D2): you hold a hand of up to HAND_SIZE cards. At each new boss the deck
+## is shuffled and you draw a hand (for deployment); at the start of every poker game the
+## hand is refilled to HAND_SIZE. Before a fight you play cards from your hand with mana: a
+## troop card summons one troop (or, with a full field, heals or fortifies one:
+## Units.reinforce), an effect card does its trick (D5/D6). A played card is gone for the
+## rest of that boss fight; unplayed cards stay in your hand. The next boss starts with the
+## full deck again.
 
 const DECK_SIZE := 20      # cards in a deck, all different
-const PICKS := 3           # troop types (cards) you may pick after every poker game
+const HAND_SIZE := 5       # cards in your hand: refilled at the start of every poker game
 # The default deck (the boss's, and yours until you change it): everything but these
 const DEFAULT_LEFT_OUT := ["Chips to Mana", "Earthquake", "Gale"]
 
+var cards := []         # all the deck's cards
 var draw_pile := []
-var discard_pile := []
+var hand := []
+var played := []        # gone for the rest of this boss fight
 
 
-func _init(cards: Array) -> void:
+func _init(deck_cards: Array) -> void:
+	cards = deck_cards.duplicate()
+	reset()
+
+
+func reset() -> void:
+	# A new boss: every card back, shuffled, nothing in hand.
 	draw_pile = cards.duplicate()
 	draw_pile.shuffle()
+	hand = []
+	played = []
 
 
-func choices() -> Array:
-	# The different troops you can pick from the draw pile, cheapest first.
-	return unique(draw_pile.filter(func(c): return is_troop(c)))
+func refill() -> void:
+	# Draw until the hand holds HAND_SIZE cards (or the draw pile is empty).
+	while hand.size() < HAND_SIZE and not draw_pile.is_empty():
+		hand.append(draw_pile.pop_back())
 
 
-func count(card: Dictionary) -> int:
-	return draw_pile.count(card)
+func play(card: Dictionary) -> void:
+	# A card from the hand is played: gone for the rest of this boss fight.
+	hand.erase(card)
+	played.append(card)
 
 
-func take(card: Dictionary, log: Array) -> void:
-	# Play a card: it goes from the draw pile to the discard pile. An empty draw pile
-	# takes the shuffled discard pile.
-	draw_pile.erase(card)
-	discard_pile.append(card)
-	if draw_pile.is_empty():
-		draw_pile = discard_pile
-		discard_pile = []
-		draw_pile.shuffle()
-		log.append("The discard pile is shuffled back into the deck.")
-
-
-func card_types() -> Array:
-	# Every different troop in the whole deck, cheapest first (the deployment shop).
-	return unique((draw_pile + discard_pile).filter(func(c): return is_troop(c)))
+func troops_in_hand() -> Array:
+	return hand.filter(func(c): return is_troop(c))
 
 
 static func unique(cards: Array) -> Array:
