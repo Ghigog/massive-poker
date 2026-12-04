@@ -17,7 +17,7 @@ A silly poker-powered auto-battler. Play as Pietr or the Goblin King, play heads
 
 A run is 6 bosses (the 6th is the final boss), then a new, harder biome. Card unlocks last one run; your profile keeps your heroes and stats. The Menu button (or Esc) pauses the game: resume, go back to the main menu or save and quit. Your profile is saved all the time; a run in progress isn't saved yet.
 
-**Look for Trouble:** once every 4 poker games, pick 1 of 3 face-down cards. Highest card: points, chips and full HP. Anything else: your whole army runs away.
+**Look for Trouble** (hidden for now, `main.TROUBLE_ENABLED`): once every 4 poker games, pick 1 of 3 face-down cards. Highest card: points, chips and full HP. Anything else: your whole army runs away.
 
 ### Units
 
