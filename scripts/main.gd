@@ -866,6 +866,8 @@ func player_bet(action: String, option := "min") -> void:
 	var to_call := hand.to_call("you")
 	hand.act("you", action, log, option)
 	play_bet_sound("you", action, to_call)
+	if action == "fold":
+		show_fold_stamp(player_views)
 	await present(log)
 	await enemy_turns()
 	busy = false
@@ -903,7 +905,8 @@ func enemy_turns() -> void:
 
 
 func show_fold_stamp(views: Array) -> void:
-	# A big red FOLD next to the folder's cards that pops in, waits and fades away.
+	# A big red FOLD next to the folder's cards that pops in, waits and fades away. The
+	# folded cards stay greyed out until the next deal (update_card_flags).
 	var stamp := Label.new()
 	stamp.text = "FOLD"
 	stamp.add_theme_font_size_override("font_size", 56)
@@ -1561,6 +1564,10 @@ func update_card_flags() -> void:
 		view.set_selected(has_card and view.card in selected)
 		view.glow = has_card and mine and view.card in best_cards
 		view.set_clickable(can_pick and mine and has_card)
+		# Folded cards turn grey (self_modulate: clear_away animates modulate)
+		var folder = hand.folded if hand else null
+		var folded: bool = (folder == "you" and view in player_views) or (folder == "enemy" and view in enemy_views)
+		view.self_modulate = Color(0.45, 0.45, 0.45) if folded else Color.WHITE
 		view.queue_redraw()
 	var coming := hand.upcoming_board() if hand and hand.revealed and not hand.betting_done else []
 	for i in 5:
