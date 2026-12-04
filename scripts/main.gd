@@ -97,7 +97,7 @@ var picked := []       # names of the units you picked from your deck this poker
 var discovered := []   # names of the units you've met this run (the compendium hides the rest)
 var paused_time_scale := 0.0  # while the pause menu is open: the time scale to go back to
 var profile: Profile   # the player's saved progress (null until one is picked)
-var stance := "normal" # your stance for the next fight (Units.STANCES)
+
 var trouble_wait := 0  # poker games until Look for Trouble can be used again
 var trouble_cards := []   # the 3 face-down cards while Look for Trouble is open
 var trouble_views := []
@@ -129,7 +129,7 @@ var fight_button: Button
 var auto_button: Button
 var new_game_button: Button
 var trouble_button: Button
-var stance_buttons := {}  # stance -> its toggle button
+var wall_button: Button   # raise a Protective Wall for the next fight
 var sound_button: Button
 var unit_row: HBoxContainer  # the troop cards you can buy (rebuilt when they change)
 var unit_row_key := ""       # what the row shows right now, to rebuild only on changes
@@ -338,20 +338,11 @@ func build_layout() -> void:
 		button.toggle_mode = true
 		button.button_group = group
 		button.button_pressed = s == 1
-	# Your stance for the next fight (see Units.STANCES)
-	make_label(controls, 14, false, "   Stance:")
-	var stance_group := ButtonGroup.new()
-	var stance_help := {"normal": "Normal: fight the enemy army as usual.",
-		"shield": "Shield wall: your troops take only %d%% of the damage, but also deal only %d%%." % [Units.SHIELD_TAKEN, Units.SHIELD_DEALT]}
-	for st in Units.STANCES:
-		var button := make_button(controls, {"normal": "Normal", "shield": "Shield wall"}[st],
-				func(): stance = st)
-		button.custom_minimum_size.x = 96
-		button.toggle_mode = true
-		button.button_group = stance_group
-		button.button_pressed = st == "normal"
-		button.tooltip_text = stance_help[st]
-		stance_buttons[st] = button
+	# The Protective Wall (replaced the Shield wall stance; an effect card later)
+	wall_button = make_button(controls, "Protective Wall (%d mana)" % Units.WALL_COST, raise_wall)
+	wall_button.custom_minimum_size.x = 200
+	wall_button.tooltip_text = ("A 20 HP wall with Taunt: the enemy must attack it first. It doesn't "
+			+ "attack and crumbles after the next fight.")
 
 	log_box = RichTextLabel.new()
 	log_box.bbcode_enabled = true
@@ -751,8 +742,7 @@ func reset_run() -> void:
 	poison = Units.new_poison()
 	artefacts = Artefact.starting_artefacts()  # the Lens of Truth
 	unlocked = []
-	stance = "normal"
-	stance_buttons["normal"].button_pressed = true
+
 	trouble_wait = 0
 	world_map.biome = 1
 	world_map.first_level = 1
@@ -1233,6 +1223,15 @@ func update_artefacts() -> void:
 
 # ---------- Fighting ----------
 
+func raise_wall() -> void:
+	# A Protective Wall for the next fight (Taunt: the enemy must hit it first)
+	var log := []
+	mana = Units.raise_wall(army, mana, log)
+	write_log(log)
+	sfx.play("recruit")
+	refresh()
+
+
 func try_fight() -> void:
 	# The Fight! button (F8): if you can still summon troops, ask first.
 	var affordable := affordable_troops()
@@ -1271,7 +1270,7 @@ func fight() -> void:
 	# troops (all ready units of that type attack), then its target.
 	var you_first := fight_count % 2 == 0  # who strikes first alternates every fight
 	fight_count += 1
-	Units.set_stance(army, stance)
+
 	phase = "fighting"
 	pending_artefact = null
 	picked = []
@@ -1280,8 +1279,7 @@ func fight() -> void:
 	chosen_group = []
 	var first := "You strike" if you_first else "%s strikes" % Units.title(boss_name())
 	var lines := ["--- Fight! ---", "%s first this time. Click one of your troops, then its target." % first]
-	if stance == "shield":
-		lines.append("Your troops raise a shield wall!")
+
 	Units.begin_fight(army, enemy_army, poison, lines)  # troops still charging sit this one out
 	write_log(lines)
 	sfx.play("fight_start")
@@ -1490,7 +1488,9 @@ func end_fight() -> void:
 		player_hp = hps[0]
 		enemy_hp = hps[1]
 		write_log(log)
-	Units.end_of_fight(army, enemy_army)  # new troops settle in, insults wear off
+	var settle := []
+	Units.end_of_fight(army, enemy_army, settle)  # insults wear off, walls crumble
+	write_log(settle)
 	# Out of chips ends the run even if the boss fell in the same fight:
 	# you couldn't post the blinds against the next boss
 	if chips["you"] == 0:
@@ -1787,8 +1787,8 @@ func update_buttons() -> void:
 	auto_button.disabled = not (phase == "fighting" and choosing)
 	new_game_button.disabled = busy
 	var shopping := phase in ["deploy", "buy"] and not busy
-	for st in stance_buttons:
-		stance_buttons[st].disabled = not shopping
+	wall_button.disabled = not shopping or mana < Units.WALL_COST \
+			or army.any(func(u): return u.ability == "wall")  # one wall at a time
 	trouble_button.disabled = not TROUBLE_ENABLED or not shopping or trouble_wait > 0 \
 			or overlay.visible
 	trouble_button.text = "Look for Trouble!" if trouble_wait == 0 else \

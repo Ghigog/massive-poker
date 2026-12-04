@@ -84,6 +84,7 @@ static func upgraded(unit_type: Dictionary, upgrades: Dictionary) -> Dictionary:
 # Beat it and you go on to the next biome, where everything ramps up. Boss levels keep
 # counting (boss 7 is the first boss of biome 2). Biome 1 is the ~1 hour run.
 const BOSSES_PER_BIOME := 6
+const BOSS_HP := 160          # every boss of biome 1 (your hero has Rules.PLAYER_HP = 80)
 const FINAL_BOSS_HP := 1.5     # the final boss has this much more HP...
 const FINAL_BOSS_LOOT := 750   # ...and drops these chips instead of BOSS_LOOT
 const BIOME_RAMP := 1.25       # every biome after the first multiplies boss HP by this
@@ -103,9 +104,9 @@ static func is_final_boss(level: int) -> bool:
 
 
 static func boss_hp(level: int) -> int:
-	# 200 HP for every boss of the first biome (the boss's growing army is the ramp; more
+	# BOSS_HP for every boss of the first biome (the boss's growing army is the ramp; more
 	# HP made fights too long), more for the final boss and in later biomes.
-	var hp := 200 * pow(BIOME_RAMP, biome(level) - 1)
+	var hp := BOSS_HP * pow(BIOME_RAMP, biome(level) - 1)
 	if is_final_boss(level):
 		hp *= FINAL_BOSS_HP
 	return int(hp)

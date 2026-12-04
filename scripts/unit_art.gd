@@ -92,6 +92,7 @@ static func draw_base(ci: CanvasItem, unit_name: String, center: Vector2, k: flo
 		"Swarm of Bees": bees(ci, center, k)
 		"Helicopter": helicopter(ci, center, k)
 		"Headless Horseman": horseman(ci, center, k)
+		"Protective Wall": wall(ci, center, k)
 		_: ci.draw_circle(center, 18 * k, Color.GRAY)
 
 
@@ -127,6 +128,17 @@ static func ring(ci: CanvasItem, c: Vector2, k: float, x: float, y: float, r: fl
 
 static func line(ci: CanvasItem, c: Vector2, k: float, a: Array, b: Array, colour: Color, width := 1.5) -> void:
 	ci.draw_line(c + Vector2(a[0], a[1]) * k, c + Vector2(b[0], b[1]) * k, tint(colour), width * k)
+
+
+static func wall(ci: CanvasItem, c: Vector2, k: float) -> void:
+	# The Protective Wall: a few rows of grey stones
+	for row in 4:
+		for i in 3:
+			var x := -18 + i * 12 + (6 if row % 2 else 0)
+			if x > 12:
+				continue
+			shape(ci, c, k, [[x, 18 - row * 9], [x + 11, 18 - row * 9], [x + 11, 10 - row * 9], [x, 10 - row * 9]],
+					Color("#9e9e9e") if (row + i) % 2 else Color("#bdbdbd"))
 
 
 # ---------- Your units ----------

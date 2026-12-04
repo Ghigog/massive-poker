@@ -2,13 +2,11 @@
 
 No print() or input(): messages go into a `log` list, like rules.py.
 
-Each army has a front row and a back row:
-  - Front-row units hit the enemy front row. Once it's empty, they reach the back row,
-    and once both rows are empty, the hero.
-  - Back-row units hit the enemy back row first, then the front row,
-    but they never hit the hero.
-  - A unit with a favourite target ("prefers") goes for it first, in either row,
-    and deals double damage to it.
+Targeting: every unit (archers included) can attack any enemy unit, in either row, or the
+enemy hero, EXCEPT while the enemy has a unit with Taunt (the tanks, and the Protective
+Wall): then it must attack a Taunt unit first. Rows still matter for the wheel (it rolls
+over the front row) and for where units stand. A unit with a favourite target ("prefers")
+deals double damage to it.
 
 There are two heroes (HEROES at the bottom). You play one, the other is the boss.
 
@@ -51,12 +49,13 @@ INSULT_TARGETS = ("Gnome", "Elven Archer")  # who the Harpy's insults hurt
 # every CURE_EVERY turns of its own, and still attacks.
 CURE_EVERY = 3
 
-# Stances: each side picks one before a fight (the AI boss always fights "normal").
-#   "shield": a defensive barrier: your units take SHIELD_TAKEN % of the damage, but
-#             deal only SHIELD_DEALT %
-STANCES = ["normal", "shield"]
-SHIELD_TAKEN = 75
-SHIELD_DEALT = 50
+# The Protective Wall (replaces the old Shield wall stance): before a fight you can raise a
+# wall for WALL_COST mana. It has Taunt (it must be attacked first), doesn't attack and
+# crumbles at the end of the fight. It becomes an effect card later (D6).
+PROTECTIVE_WALL = {"name": "Protective Wall", "role": "tank", "key": "wall", "cost": 40,
+                   "attack": 0, "hp": 20, "cooldown": 1, "rows": ["front"], "ability": "wall",
+                   "taunt": True}
+WALL_COST = PROTECTIVE_WALL["cost"]
 
 # Where units stand in a row, from the middle of the field outwards ("cheap melee": melee
 # units costing less than CHEAP_MELEE, the super frontliners). Units nearer the middle
@@ -95,7 +94,7 @@ PIETR_UNITS = [
     {"name": "Phoenix", "role": "melee", "key": "phoenix", "cost": 100, "attack": 22, "hp": 35, "cooldown": 3,
      "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15, "tier": 3, "unlock": 450, "from_boss": 3},
     {"name": "Turtle", "role": "tank", "key": "turtle", "cost": 50, "attack": 3, "hp": 40, "cooldown": 1,
-     "rows": ["front"], "ability": "shell", "from_boss": 4, "loot": 10, "tier": 2, "unlock": 300},
+     "rows": ["front"], "ability": "shell", "from_boss": 4, "loot": 10, "tier": 2, "unlock": 300, "taunt": True},
     # Unlockable cards: plain stats for now (tricks later). Tuned with python sim.py cards:
     # each is about as good as 2 more of the starting card of the same price (boss 2-3).
     {"name": "Mini Battle Frog", "role": "melee", "key": "frog", "cost": 30, "attack": 4, "hp": 12, "cooldown": 1,
@@ -103,7 +102,7 @@ PIETR_UNITS = [
     {"name": "Piranha Plant", "role": "melee", "key": "piranha", "cost": 60, "attack": 8, "hp": 30, "cooldown": 2,
      "rows": ["front"], "loot": 10, "tier": 2, "unlock": 300},  # in the back row it was too weak (sim)
     {"name": "Giant Mechanical Bear", "role": "tank", "key": "bear", "cost": 130, "attack": 17, "hp": 70,
-     "cooldown": 2, "rows": ["front"], "loot": 15, "tier": 3, "unlock": 450},
+     "cooldown": 2, "rows": ["front"], "loot": 15, "tier": 3, "unlock": 450, "taunt": True},
 ]
 GNOME, ARCHER, PHOENIX, TURTLE, FROG, PIRANHA, BEAR = PIETR_UNITS
 
@@ -114,7 +113,7 @@ GOBLIN_UNITS = [
     {"name": "Mr Skelly", "role": "ranged", "key": "skelly", "cost": 60, "attack": 3, "hp": 14, "cooldown": 3,
      "rows": ["back"], "ability": "wheel", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 2},
     {"name": "Bulbous Kondor", "role": "tank", "key": "kondor", "cost": 100, "attack": 0, "hp": 50, "cooldown": 2,
-     "rows": ["front"], "ability": "support", "bite": 18, "bite_cooldown": 4, "loot": 15, "tier": 3, "unlock": 450, "from_boss": 3},
+     "rows": ["front"], "ability": "support", "bite": 18, "bite_cooldown": 4, "loot": 15, "tier": 3, "unlock": 450, "from_boss": 3, "taunt": True},
     {"name": "Harpy", "role": "support", "key": "harpy", "cost": 40, "attack": 3, "hp": 10, "cooldown": 2,
      "rows": ["back"], "ability": "insult", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 4},
     # Unlockable cards: plain stats for now. Tuned with python sim.py cards. Cheap cards
@@ -181,9 +180,8 @@ PIETR_OPENING = [GNOME, GNOME, GNOME, ARCHER, ARCHER, PHOENIX]
 
 # What each row means for a unit that can choose (shown in the placement popup)
 ROW_HELP = {
-    "front": "Front row: fights in the open and can hit the enemy hero.",
-    "back": "Back row: safe until your front row falls, hits the enemy back row first, "
-            "but never the enemy hero.",
+    "front": "Front row: in the way of Mr Skelly's wheel.",
+    "back": "Back row: safe from the wheel (unless a Kondor rolls it down its back).",
 }
 
 
@@ -209,7 +207,7 @@ class Unit:
         self.weakened = 0     # fights left of taking double damage (Harpy insults)
         self.role = unit_type.get("role", "melee")
         self.acted = False    # had its turn in this fight (others prefer to hit those)
-        self.stance = "normal"  # its side's stance in this fight (see STANCES)
+        self.taunt = unit_type.get("taunt", False)  # enemies must attack it first
         self.poison = 0       # damage it takes at the start of each of its turns (Bees)
         self.turns = 0        # turns it has had (the Frog cures every CURE_EVERY)
 
@@ -260,22 +258,25 @@ def has_kondor(army):
 HERO = "hero"  # a target: the enemy hero
 
 
-def set_stance(army, stance):
-    """Before a fight: the side's stance (see STANCES) for every unit in it."""
-    for unit in army:
-        unit.stance = stance
+def raise_wall(army, mana, log):
+    """Pay WALL_COST mana for a Protective Wall (Taunt, 20 HP) for the next fight."""
+    if mana < WALL_COST or any(unit.ability == "wall" for unit in army):
+        log.append(f"No Protective Wall: one at a time, for {WALL_COST} mana.")
+        return mana
+    army.append(Unit(PROTECTIVE_WALL))
+    log.append("A Protective Wall rises in front of your troops!")
+    return mana - WALL_COST
 
 
-def end_of_fight(*armies):
-    """After every fight: insults wear off a little, and stances go back to normal."""
+def end_of_fight(*armies, log=None):
+    """After every fight: insults wear off a little, and Protective Walls crumble."""
     for army in armies:
-        for unit in army:
+        for unit in list(army):
             unit.weakened = max(0, unit.weakened - 1)
-            unit.stance = "normal"
-
-
-def shielded(damage, percent):
-    return max(1, damage * percent // 100)
+            if unit.ability == "wall":
+                army.remove(unit)
+                if log is not None:
+                    log.append("The Protective Wall crumbles.")
 
 
 def new_poison():
@@ -288,8 +289,8 @@ def begin_fight(army, enemy_army, poison, log):
     charge: their turn is used up, they can't be picked this fight."""
     for side, units in (("you", army), ("enemy", enemy_army)):
         for unit in list(units):
-            unit.acted = False
-            if not unit.bite and unit.charge + 1 < unit.cooldown:
+            unit.acted = unit.ability == "wall"  # a wall never acts
+            if not unit.acted and not unit.bite and unit.charge + 1 < unit.cooldown:
                 unit_turn(unit, units, [], 0, "", log, poison, side)
 
 
@@ -313,18 +314,15 @@ def needs_target(unit):
     return unit.ability not in ("wheel", "support", "insult")
 
 
+def taunters(defenders):
+    """The enemy units with Taunt: while any lives, attacks must go to them."""
+    return [d for d in defenders if d.taunt]
+
+
 def targets(unit, defenders):
-    """Who a unit may attack: its favourite (any row), else the row it reaches, else
-    the other row. Front units hit the enemy hero (HERO) once the enemy army is gone;
-    back units never do. Bees sting any unit in any row."""
-    if unit.ability == "poison":
-        return list(defenders) or [HERO]
-    first, second = ("back", "front") if unit.row == "back" else ("front", "back")
-    reachable = row_of(defenders, first) or row_of(defenders, second)
-    favourites = [d for d in defenders if d.family == unit.prefers and d not in reachable]
-    if reachable or favourites:
-        return favourites + reachable
-    return [HERO] if unit.row == "front" else []
+    """Who a unit may attack: any enemy unit in either row, or the enemy hero (HERO).
+    While the enemy has Taunt units (tanks, the Protective Wall), only those."""
+    return taunters(defenders) or list(defenders) + [HERO]
 
 
 def group_attack(units, target, attackers, defenders, hero_hp, hero_name, log, poison, side):
@@ -364,25 +362,26 @@ def ai_choice(attackers, defenders):
 
 
 def ai_target(units, attackers, defenders):
-    """Bees: a unit the rest of their side can't reach (so the poison has time to work),
-    the toughest unpoisoned one. Others: their favourite, else the priciest unit the group
-    can kill, else the weakest one in reach (focus fire)."""
+    """Bees: the toughest unpoisoned unit (so the poison has time to work), else the hero.
+    Others: their favourite, else the priciest unit the group can kill, else the enemy
+    hero if it can be reached, else the weakest unit (focus fire)."""
     options = targets(units[0], defenders)
-    if not options or options == [HERO]:
+    troops = [t for t in options if t != HERO]
+    if not troops:
         return options[0] if options else None
     if units[0].ability == "poison":
-        others = [u for u in attackers if u.ability != "poison" and needs_target(u)]
-        reached = [t for u in others for t in targets(u, defenders)]
-        lonely = [t for t in options if t not in reached] or options
-        return max(lonely, key=lambda t: (t.poison == 0, t.hp))
-    favourites = [t for t in options if t.family == units[0].prefers]
+        fresh = [t for t in troops if t.poison == 0]
+        return max(fresh, key=lambda t: t.hp) if fresh else options[-1]
+    favourites = [t for t in troops if t.family == units[0].prefers]
     if favourites:
         return favourites[0]
     damage = sum(u.attack for u in units)
-    killable = [t for t in options if t.hp <= damage]
+    killable = [t for t in troops if t.hp <= damage]
     if killable:
         return max(killable, key=lambda t: t.cost)
-    return min(options, key=lambda t: t.hp)
+    if HERO in options:
+        return HERO
+    return min(troops, key=lambda t: t.hp)
 
 
 def fight_round(army, enemy_army, hp, boss_hp, log, you_first=True, poison=None):
@@ -409,7 +408,7 @@ def fight_round(army, enemy_army, hp, boss_hp, log, you_first=True, poison=None)
         side = other_side(side)
     if hp > 0 and boss_hp > 0:
         hp, boss_hp = poison_heroes(poison, hp, boss_hp, "the Goblin King", log)
-    end_of_fight(army, enemy_army)
+    end_of_fight(army, enemy_army, log=log)
     return hp, boss_hp, loot
 
 
@@ -476,20 +475,16 @@ def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log, poison=None, 
 
 
 def pick_target(unit, defenders):
-    """Favourite target first (any row). Otherwise the row the unit can reach, front of the
-    formation first, preferring units that already had their turn this fight (so every
-    unit gets a chance to act before it's knocked out)."""
-    favourites = [d for d in defenders if d.family == unit.prefers]
+    """A target picked without being told (the Harpy's peck): a Taunt unit if there is
+    one, else its favourite, else the front of the formation, preferring units that
+    already had their turn this fight (so every unit gets a chance to act)."""
+    troops = [t for t in targets(unit, defenders) if t != HERO]
+    favourites = [d for d in troops if d.family == unit.prefers]
     if favourites:
         return favourites[0]
-    return nearest(unit, defenders)
-
-
-def nearest(unit, defenders):
-    first, second = ("back", "front") if unit.row == "back" else ("front", "back")
-    reachable = formation(defenders, first) or formation(defenders, second)
-    acted = [d for d in reachable if d.acted]
-    return (acted or reachable or [None])[0]
+    in_line = [d for d in formation(defenders, "front") + formation(defenders, "back") if d in troops]
+    acted = [d for d in in_line if d.acted]
+    return (acted or in_line or [None])[0]
 
 
 def is_drunk_miss(unit, log):
@@ -519,7 +514,7 @@ def hit_hero(unit, army, hero_hp, hero_name, log, poison=None, side="you"):
     """side: whose unit is hitting; the other hero gets poisoned by Bees."""
     if is_drunk_miss(unit, log):
         return hero_hp
-    damage = shielded(unit.attack, SHIELD_DEALT) if unit.stance == "shield" else unit.attack
+    damage = unit.attack
     hero_hp -= damage
     log.append(f"{unit.name} hits {hero_name} for {damage} damage!")
     if unit.ability == "poison" and poison is not None:
@@ -564,7 +559,8 @@ def kondor_bite(kondor, defenders, hero_hp, hero_name, log):
 
 def insult(harpy, defenders, log):
     """The Harpy screeches insults at every Gnome and Archer: weakened, they take double
-    damage for a while. Returns the one it pecks (the nearest of them), or None."""
+    damage for a while. Returns the one it pecks (one of them, or a Taunt unit if the
+    enemy has one), or None."""
     targets = [d for d in defenders if d.family in INSULT_TARGETS]
     if not targets:
         return None
@@ -572,7 +568,7 @@ def insult(harpy, defenders, log):
         target.weakened = WEAKENED_FIGHTS + 1  # this fight counts too: wears off at fight ends
     log.append(f"{harpy.name} screeches insults at all the Gnomes and Archers! "
                f"They're weakened: double damage for {WEAKENED_FIGHTS} more fights.")
-    return nearest(harpy, targets)
+    return pick_target(harpy, defenders if taunters(defenders) else targets)
 
 
 def wheel_attack(skelly, army, defenders, log):
@@ -607,11 +603,6 @@ def hit(unit, target, damage, defenders, log):
     if target.weakened:
         damage *= WEAKENED_MULTIPLIER
         effective += " (weakened)"
-    if unit.stance == "shield":
-        damage = shielded(damage, SHIELD_DEALT)
-    if target.stance == "shield":
-        damage = shielded(damage, SHIELD_TAKEN)
-        effective += " (shield wall)"
     target.hp -= damage
     log.append(f"{unit.name} hits {target.name} for {damage} damage.{effective}")
     if target.hp > 0:

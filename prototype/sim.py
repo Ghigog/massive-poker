@@ -5,7 +5,6 @@ Run from the prototype folder:
     python sim.py 1 3        both heroes against boss 1 and boss 3
     python sim.py cards      the unlockable cards: how much each one helps (and stat variants)
     python sim.py tune       try starting pool / mana per hand / Gnome cost (Pietr)
-    python sim.py stances    always charge / always shield wall vs always normal
 
 Simplified on purpose: no betting or chips, both sides play their best-scoring hand
 every poker game (the boss gets rules.BOSS_MANA_RATE of its score). Both sides
@@ -76,7 +75,7 @@ def sim_unlocks(hero_key, level):
     return unlocked
 
 
-def play(hero_key, strategy, level, unlocked=None, stance="normal"):
+def play(hero_key, strategy, level, unlocked=None):
     """One boss fight. hero_key: the hero you play. unlocked: names of your unlocked cards
     (default: sim_unlocks, one per boss beaten).
     Returns a dict: result, games (poker games played), hp (yours left) and
@@ -113,7 +112,6 @@ def play(hero_key, strategy, level, unlocked=None, stance="normal"):
             your_deck.take(card, [])
         buys.append(bool(bought))
         # The side that strikes first alternates every fight (you start)
-        units.set_stance(army, stance)
         hp, boss_hp, _ = units.fight_round(army, enemy, hp, boss_hp, [],
                                            you_first=game % 2 == 1, poison=poison)
         if boss_hp <= 0:
@@ -221,20 +219,8 @@ def tune(level=1):
     gnome["cost"], rules.STARTING_POOL, rules.MANA_PER_HAND = original
 
 
-def stances(levels=(1, 3)):
-    """Always fighting in one stance (units.STANCES) against always normal."""
-    for level in levels:
-        print(f"--- Boss {level}: one stance in every fight ({CARD_RUNS} fights per line) ---")
-        for hero_key in units.HEROES:
-            for stance in units.STANCES:
-                results = [play(hero_key, smart, level, stance=stance) for _ in range(CARD_RUNS)]
-                print(line(f"{units.HEROES[hero_key]['name']}: {stance}", summary(results)))
-
-
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["stances"]:
-        stances([int(level) for level in sys.argv[2:]] or (1, 3))
-    elif sys.argv[1:2] == ["tune"]:
+    if sys.argv[1:2] == ["tune"]:
         tune(int(sys.argv[2]) if len(sys.argv) > 2 else 1)
     elif sys.argv[1:2] == ["cards"]:
         cards([int(level) for level in sys.argv[2:]] or (2, 3))

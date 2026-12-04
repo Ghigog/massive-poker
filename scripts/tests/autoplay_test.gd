@@ -11,7 +11,7 @@ var lens_uses := 0
 var unlocks := 0
 var cards_bought := 0
 var trouble_uses := 0
-var stances_used := {}
+var walls_raised := 0
 var group_attacks := 0
 var auto_fights := 0
 var streets_seen := {}  # betting rounds the bot got to act in (all 4 should come up)
@@ -74,7 +74,7 @@ func _process(_delta):
 				elif r < 0.3 and main.hand.can_raise("you"):
 					if randf() < 0.3:  # a custom amount (the slider): any legal "raise to" total
 						var limits: Array = main.hand.raise_limits("you")
-						var total := randi_range(limits[0], limits[1])
+						var total := randi_range(limits[0], limits[0] + (limits[1] - limits[0]) / 5)
 						var other_bet: int = main.hand.street_bets["enemy"]
 						var min_inc: int = main.hand.min_raise()
 						main.player_bet("raise", total)
@@ -82,7 +82,8 @@ func _process(_delta):
 							streets_seen[main.hand.street] = true
 						assert(total - other_bet >= min_inc or total == limits[1], "raise under the minimum")
 					else:
-						main.player_bet("raise", PokerGame.BET_OPTIONS.pick_random())
+						# all-in only now and then, so the bot doesn't go broke on hand 1
+						main.player_bet("raise", "all-in" if randf() < 0.05 else ["min", "half pot", "pot"].pick_random())
 				else:
 					main.player_bet("call")
 		"build":
@@ -105,8 +106,10 @@ func _process(_delta):
 				# Shift+click: as many as the mana allow (the starting pool is spent here)
 				main.buy_in_row(first[0], first[0]["rows"][0], true)
 				assert(main.mana < first[0]["cost"], "buy max should spend the mana")
-			main.stance = Units.STANCES.pick_random()
-			stances_used[main.stance] = stances_used.get(main.stance, 0) + 1
+			if not main.wall_button.disabled and randf() < 0.3:  # a Protective Wall (Taunt)
+				main.raise_wall()
+				walls_raised += 1
+				assert(main.army.any(func(u): return u.taunt), "the wall should have Taunt")
 			for t in main.your_deck.choices():
 				if main.mana >= t["cost"] and randf() < 0.7:
 					var before: int = main.army.size()
@@ -141,7 +144,12 @@ func _process(_delta):
 			main.click_unit(unit)  # pick a troop type (area attacks go at once)
 			if main.choosing and not main.chosen_group.is_empty():
 				assert(main.chosen_group.all(func(u): return u.name == unit.name), "group is one type")
-				var target = main.attack_targets().pick_random()
+				var options: Array = main.attack_targets()
+				if main.enemy_army.any(func(u): return u.taunt):  # Taunt: only those can be hit
+					assert(options.all(func(t): return t is Unit and t.taunt), "Taunt units must be hit first")
+				else:
+					assert(Units.HERO in options, "with no Taunt the hero can be attacked")
+				var target = options.pick_random()
 				if target is Unit:
 					main.click_unit(target)
 				else:
@@ -173,7 +181,7 @@ func _process(_delta):
 			if runs >= 4:
 				print("unlocks: ", unlocks, ", troop cards picked: ", cards_bought, ", unlocked last run: ", main.unlocked)
 				print("artefacts used: ", artefacts_used, ", lens uses: ", lens_uses, ", dwarf shop visits: ", dwarf_visits, ", sounds loaded: ", main.sfx.streams.size())
-				print("trouble: %d uses; stances: %s; profile: %s" % [trouble_uses, stances_used, main.profile.summary()])
+				print("trouble: %d uses; walls raised: %d; profile: %s" % [trouble_uses, walls_raised, main.profile.summary()])
 				print("group attacks picked: %d, auto fights: %d" % [group_attacks, auto_fights])
 				print("betting rounds played: ", streets_seen.keys())
 				assert(streets_seen.size() == PokerGame.BETTING_ROUNDS, "all 4 betting rounds should come up")
