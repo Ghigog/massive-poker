@@ -1609,7 +1609,8 @@ func update_buttons() -> void:
 	var shopping := phase == "buy" and not busy
 	for st in stance_buttons:
 		stance_buttons[st].disabled = not shopping
-	trouble_button.disabled = not TROUBLE_ENABLED or not shopping or trouble_wait > 0 \n			or overlay.visible
+	trouble_button.disabled = not TROUBLE_ENABLED or not shopping or trouble_wait > 0 \
+			or overlay.visible
 	trouble_button.text = "Look for Trouble!" if trouble_wait == 0 else \
 			"Look for Trouble\n(ready in %d hands)" % trouble_wait
 	update_unit_row()
