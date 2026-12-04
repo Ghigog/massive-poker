@@ -284,7 +284,7 @@ func build_layout() -> void:
 		bet_buttons[option] = button
 	confirm_button = make_button(actions, "Confirm hand", confirm_hand)
 	colour_button(confirm_button, GO_COLOUR)
-	fight_button = make_button(actions, "Fight!", fight)
+	fight_button = make_button(actions, "Fight!", try_fight)
 	colour_button(fight_button, FIGHT_COLOUR)
 	auto_button = make_button(actions, "Auto", fight_automatically)
 	auto_button.tooltip_text = "Let your troops pick their own targets for the rest of this fight."
@@ -1211,6 +1211,36 @@ func update_artefacts() -> void:
 
 # ---------- Fighting ----------
 
+func try_fight() -> void:
+	# The Fight! button (F8): if you can still summon troops, ask first.
+	var affordable := affordable_troops()
+	if affordable.is_empty():
+		fight()
+		return
+	var names := PackedStringArray(affordable.map(func(t): return t["name"]))
+	open_popup("You still have %d points: enough for %s.\nFight anyway?" % [points, ", ".join(names)])
+	make_button(popup_box, "Keep summoning", close_popup)
+	make_button(popup_box, "Fight anyway", func():
+		close_popup()
+		fight())
+
+
+func affordable_troops() -> Array:
+	# The troops in the buy row you could still summon now
+	if phase != "buy":
+		return []
+	return troop_offer().filter(func(t): return can_pick(t) and points >= t["cost"])
+
+
+func troop_offer() -> Array:
+	# The troops the buy row shows: the different units left in your draw pile, plus the
+	# ones you picked this poker game (their card is used).
+	if your_deck == null:
+		return []
+	return TroopDeck.unique(your_deck.choices() + your_deck.card_types().filter(
+			func(t): return t["name"] in picked))
+
+
 func fight() -> void:
 	# Group attacks, the sides taking turns (see Units): on your turn you click one of your
 	# troops (all ready units of that type attack), then its target.
@@ -1770,10 +1800,7 @@ func update_unit_row() -> void:
 	# The troops you can buy after a poker game: the different units left in your draw pile
 	# (pick up to 3). Rebuilt only when what it shows changes (refresh runs on every turn).
 	var shopping := phase == "buy" and not busy
-	var offer := []
-	if your_deck != null:  # the types left in your draw pile, plus the ones you picked (card used)
-		offer = TroopDeck.unique(your_deck.choices() + your_deck.card_types().filter(
-				func(t): return t["name"] in picked))
+	var offer := troop_offer()
 	var key := "%s|%s|%s|%d|%s" % [phase, shopping, picked, points, offer.map(func(t): return t["name"])]
 	if your_deck != null:
 		key += "|%d|%d" % [your_deck.draw_pile.size(), your_deck.discard_pile.size()]
@@ -1823,6 +1850,10 @@ Shift+click: buy as many as your points allow."
 		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		button.disabled = not shopping or points < unit_type["cost"] or not can_pick(unit_type)
 		face.modulate.a = 0.4 if button.disabled else 1.0
+		if not button.disabled:  # F8: troops you can still summon glow, so you don't forget
+			var glow := button.create_tween().set_loops()
+			glow.tween_property(button, "self_modulate", Color(1.5, 1.35, 0.7), 0.6)
+			glow.tween_property(button, "self_modulate", Color.WHITE, 0.6)
 
 
 # ---------- Message log ----------
