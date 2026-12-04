@@ -7,7 +7,7 @@ extends RefCounted
 const BOSS_LOOT := 250           # chips every defeated boss drops
 const NEW_BOSS_CHIPS := 500      # chips you get when each boss after the first appears (a fresh stake)
 const BOSS_CHIPS := 800          # the first boss's chips...
-const BOSS_CHIPS_GROWTH := 200   # ...and how many more each later boss brings
+const BOSS_CHIPS_GROWTH := 100   # ...and how many more each later boss brings (was 200: too many)
 
 # Costs are in chips (50 to 250). The hero shop opens after every boss: upgrades for you.
 const HERO_ITEMS := [
