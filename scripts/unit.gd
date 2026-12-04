@@ -22,7 +22,7 @@ var shell: bool           # the Turtle's shell, until the wheel cracks it
 var weakened := 0         # fights left of taking double damage (Harpy insults)
 var role: String          # "support", "melee", "ranged" or "tank" (turn order, formation)
 var acted := false        # had its turn in this fight (others prefer to hit those)
-var stance := "normal"    # its side's stance in this fight (Units.STANCES)
+var taunt := false        # enemies must attack it first (tanks, the Protective Wall)
 var poison := 0           # damage it takes at the start of each of its turns (Bees)
 var turns := 0            # turns it has had (the Frog cures every Units.CURE_EVERY)
 
@@ -43,5 +43,6 @@ func _init(unit_type: Dictionary, chosen_row := "") -> void:
 	charge = cooldown  # newly recruited units are ready immediately
 	bite = unit_type.get("bite", 0)
 	bite_cooldown = unit_type.get("bite_cooldown", 0)
+	taunt = unit_type.get("taunt", false)
 	shell = ability == "shell"
 	role = unit_type.get("role", "melee")

@@ -52,13 +52,27 @@ static func describe(unit_name: String) -> String:
 		"Helicopter": "Whirrs over the back row and shoots it up. Where did the goblins even get this?",
 		"Headless Horseman": "Charges in with a joust, head tucked under his arm. A heavy front-line hitter.",
 	}
-	if texts.has(unit_name):
-		return texts[unit_name]
+	texts["Protective Wall"] = "Raised before a fight for %d mana. Doesn't attack. Crumbles after the fight." % Units.WALL_COST
+	var text := ""
 	var variant := UnitArt.variant_of(unit_name)
-	if variant.is_empty():
-		return ""
-	return "%s variant: %s. %s" % [variant["base"], variant_difference(variant),
-			texts.get(variant["base"], "")]
+	if texts.has(unit_name):
+		text = texts[unit_name]
+	elif not variant.is_empty():
+		text = "%s variant: %s. %s" % [variant["base"], variant_difference(variant),
+				texts.get(variant["base"], "")]
+	if has_taunt(unit_name):
+		text = "TAUNT: enemies must attack it first. " + text
+	return text
+
+
+static func has_taunt(unit_name: String) -> bool:
+	if unit_name == Units.PROTECTIVE_WALL["name"]:
+		return true
+	for hero in Units.HEROES.values():
+		for t in hero["units"]:
+			if t["name"] == unit_name:
+				return t.get("taunt", false)
+	return false
 
 
 static func variant_difference(variant: Dictionary) -> String:

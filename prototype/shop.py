@@ -85,6 +85,7 @@ def upgraded(unit_type, upgrades):
 # Beat it and you go on to the next biome, where everything ramps up. Boss levels keep
 # counting (boss 7 is the first boss of biome 2). Biome 1 is the ~1 hour run.
 BOSSES_PER_BIOME = 6
+BOSS_HP = 160           # every boss of biome 1 (your hero has rules.PLAYER_HP = 80)
 FINAL_BOSS_HP = 1.5     # the final boss has this much more HP...
 FINAL_BOSS_LOOT = 750   # ...and drops these chips instead of BOSS_LOOT
 BIOME_RAMP = 1.25       # every biome after the first multiplies boss HP by this
@@ -104,9 +105,9 @@ def is_final_boss(level):
 
 
 def boss_hp(level):
-    """200 HP for every boss of the first biome (the boss's growing army is the ramp; more
+    """BOSS_HP for every boss of the first biome (the boss's growing army is the ramp; more
     HP made fights too long), more for the final boss and in later biomes."""
-    hp = 200 * BIOME_RAMP ** (biome(level) - 1)
+    hp = BOSS_HP * BIOME_RAMP ** (biome(level) - 1)
     if is_final_boss(level):
         hp *= FINAL_BOSS_HP
     return int(hp)

@@ -164,7 +164,7 @@ Has acted this fight."
 
 func unit_type_of(unit: Unit) -> Dictionary:
 	# The unit's type, with the unit's own (possibly upgraded) numbers.
-	for hero in Units.HEROES.values():
+	for hero in Units.HEROES.values() + [{"units": [Units.PROTECTIVE_WALL]}]:
 		for t in hero["units"]:
 			if t["name"] == unit.name:
 				var shown: Dictionary = t.duplicate()
@@ -369,6 +369,8 @@ func draw_unit(unit: Unit, pos: Vector2, stack: Array = []) -> void:
 		text_centered(pos + Vector2(s - 4, 4), "x2", 11, Color.WHITE)
 	if poison:  # poisoned: takes this much at the start of its turn
 		draw_poison(pos + Vector2(s - 4, s - 8), poison)
+	if unit.taunt:  # Taunt: the enemy must attack it first
+		draw_taunt(pos + Vector2(4, s - 8))
 	if game.phase == "fighting" and all_acted:  # done for this fight: greyed out
 		draw_rect(Rect2(pos, Vector2.ONE * s), Color(0, 0, 0, 0.35))
 	if stack.size() > 1:  # how many in the crowd (and how many can still attack)
@@ -423,6 +425,16 @@ func boss_colour() -> Color:
 	# Scarier every boss of a biome: the final boss (6th) is black
 	var level: int = min(Shop.boss_in_biome(game.boss_level), BOSS_COLOURS.size()) - 1
 	return Color(BOSS_COLOURS[level])
+
+
+func draw_taunt(at: Vector2) -> void:
+	# A small shield badge: this unit has Taunt
+	var shield := PackedVector2Array([at + Vector2(-7, -7), at + Vector2(7, -7), at + Vector2(7, 0),
+			at + Vector2(0, 8), at + Vector2(-7, 0)])
+	draw_colored_polygon(shield, Color("#ffb300"))
+	shield.append(shield[0])
+	draw_polyline(shield, Color("#3e2723"), 1.5)
+	draw_string(font, at + Vector2(-4, 3), "T", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#3e2723"))
 
 
 func draw_poison(at: Vector2, amount: int) -> void:
