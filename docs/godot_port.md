@@ -13,6 +13,7 @@ Lives in the root Godot project: `scenes/main.tscn` (main scene) and `scripts/`.
 | scripts/trouble.gd | trouble.py | Look for Trouble (the gamble pile) |
 | scripts/profile.gd | (new) | profiles saved in user://profiles (heroes, stats; card unlocks last one run) |
 | scripts/menu_background.gd | (new) | crude backdrop for the main menu and hero choice |
+| scripts/shop_background.gd | (new) | crude shop interior behind the shops |
 | scripts/shop.gd | shop.py | hero shop and Dwarf Shop upgrades (chips), boss scaling |
 | scripts/poker_game.gd | poker.py | one Hold'em game, betting, enemy betting AI |
 | scripts/main.gd | (was gui.py) | the window, game flow, log |

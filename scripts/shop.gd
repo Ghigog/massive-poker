@@ -4,9 +4,10 @@ extends RefCounted
 ## Upgrades cost chips, the same chips you bet with. Bosses drop chips when beaten, and
 ## enemy units your units kill sometimes drop a few (the chance is "loot" in units.gd).
 
-const BOSS_LOOT := 150           # chips every defeated boss drops
+const BOSS_LOOT := 250           # chips every defeated boss drops
+const NEW_BOSS_CHIPS := 500      # chips you get when each boss after the first appears (a fresh stake)
 const BOSS_CHIPS := 800          # the first boss's chips...
-const BOSS_CHIPS_GROWTH := 200   # ...and how many more each later boss brings
+const BOSS_CHIPS_GROWTH := 100   # ...and how many more each later boss brings (was 200: too many)
 
 # Costs are in chips (50 to 250). The hero shop opens after every boss: upgrades for you.
 const HERO_ITEMS := [
@@ -52,6 +53,15 @@ const GOBLIN_DWARF_ITEMS := [
 		"description": "+5 Harpy HP (thicker skin from all that shouting)"},
 ]
 const DWARF_ITEMS := {"pietr": PIETR_DWARF_ITEMS, "goblin_king": GOBLIN_DWARF_ITEMS}
+const SHOP_OFFER := 3          # items the hero shop and the Dwarf Shop show per visit
+
+
+static func offer(items: Array) -> Array:
+	# The items a shop shows this visit: SHOP_OFFER random ones, in list order.
+	var shuffled := items.duplicate()
+	shuffled.shuffle()
+	var picked := shuffled.slice(0, SHOP_OFFER)
+	return items.filter(func(item): return item in picked)
 
 # every upgrade, for counting what you own
 const SHOP_ITEMS := HERO_ITEMS + PIETR_DWARF_ITEMS + GOBLIN_DWARF_ITEMS
@@ -75,7 +85,7 @@ static func upgraded(unit_type: Dictionary, upgrades: Dictionary) -> Dictionary:
 # counting (boss 7 is the first boss of biome 2). Biome 1 is the ~1 hour run.
 const BOSSES_PER_BIOME := 6
 const FINAL_BOSS_HP := 1.5     # the final boss has this much more HP...
-const FINAL_BOSS_LOOT := 500   # ...and drops these chips instead of BOSS_LOOT
+const FINAL_BOSS_LOOT := 750   # ...and drops these chips instead of BOSS_LOOT
 const BIOME_RAMP := 1.25       # every biome after the first multiplies boss HP by this
 
 
