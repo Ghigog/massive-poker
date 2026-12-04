@@ -6,15 +6,42 @@ extends RefCounted
 ##   UnitArt.draw(canvas_item, "Gnome", centre, size)
 ##
 ## Each drawing is designed in a 46 x 46 box around (0, 0) and scaled to `size`.
+##
+## Real art: drop a PNG named after the unit's key (gnome.png, goblin.png, bees.png...) in
+## res://assets/units/ and it is used instead of the drawing, scaled to fit the box (square,
+## transparent background, facing right, about 128 x 128). Units without a PNG keep their
+## drawing, so art can arrive one unit at a time. Credits: assets/units/CREDITS.txt.
 
 const SKIN := Color("#ffcc80")
 const OUTLINE := Color(0, 0, 0, 0.55)
+
+
+const ART_DIR := "res://assets/units/"
+static var textures := {}  # unit name -> its PNG (Texture2D), or null if it has none
+
+
+static func texture(unit_name: String) -> Texture2D:
+	# The unit's PNG from ART_DIR, if there is one (looked up once).
+	if not textures.has(unit_name):
+		textures[unit_name] = null
+		for hero in Units.HEROES.values():
+			for t in hero["units"]:
+				var path: String = ART_DIR + t["key"] + ".png"
+				if t["name"] == unit_name and ResourceLoader.exists(path):
+					textures[unit_name] = load(path)
+	return textures[unit_name]
 
 
 static func draw(ci: CanvasItem, unit_name: String, center: Vector2, size: float) -> void:
 	var k := size / 46.0
 	# A soft shadow on the ground under every unit
 	ci.draw_colored_polygon(ellipse(center + Vector2(0, 21) * k, 15 * k, 4 * k), Color(0, 0, 0, 0.25))
+	var art := texture(unit_name)
+	if art != null:  # real art: fit it in the box, keeping its shape
+		var scale: float = size / max(art.get_width(), art.get_height())
+		var box := Vector2(art.get_width(), art.get_height()) * scale
+		ci.draw_texture_rect(art, Rect2(center - box / 2, box), false)
+		return
 	match unit_name:
 		"Gnome": gnome(ci, center, k)
 		"Elven Archer": archer(ci, center, k)

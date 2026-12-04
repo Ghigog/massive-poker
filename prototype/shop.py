@@ -3,11 +3,14 @@ upgrade makes your stack smaller. Bosses drop chips when beaten, and enemy units
 units kill sometimes drop a few (the chance is "loot" in units.py).
 """
 
+import random
+
 import units
 
-BOSS_LOOT = 150         # chips every defeated boss drops
+BOSS_LOOT = 250         # chips every defeated boss drops
+NEW_BOSS_CHIPS = 500    # chips you get when each boss after the first appears (a fresh stake)
 BOSS_CHIPS = 800        # the first boss's chips...
-BOSS_CHIPS_GROWTH = 200 # ...and how many more each later boss brings
+BOSS_CHIPS_GROWTH = 100 # ...and how many more each later boss brings (was 200: too many)
 
 # Costs are in chips (50 to 250). The hero shop opens after every boss: upgrades for you.
 HERO_ITEMS = [
@@ -53,6 +56,13 @@ GOBLIN_DWARF_ITEMS = [
      "description": "+5 Harpy HP (thicker skin from all that shouting)"},
 ]
 DWARF_ITEMS = {"pietr": PIETR_DWARF_ITEMS, "goblin_king": GOBLIN_DWARF_ITEMS}
+SHOP_OFFER = 3          # items the hero shop and the Dwarf Shop show per visit
+
+
+def offer(items):
+    """The items a shop shows this visit: SHOP_OFFER random ones, in list order."""
+    picked = random.sample(items, min(SHOP_OFFER, len(items)))
+    return [item for item in items if item in picked]
 
 # every upgrade, for counting what you own
 SHOP_ITEMS = HERO_ITEMS + PIETR_DWARF_ITEMS + GOBLIN_DWARF_ITEMS
@@ -76,7 +86,7 @@ def upgraded(unit_type, upgrades):
 # counting (boss 7 is the first boss of biome 2). Biome 1 is the ~1 hour run.
 BOSSES_PER_BIOME = 6
 FINAL_BOSS_HP = 1.5     # the final boss has this much more HP...
-FINAL_BOSS_LOOT = 500   # ...and drops these chips instead of BOSS_LOOT
+FINAL_BOSS_LOOT = 750   # ...and drops these chips instead of BOSS_LOOT
 BIOME_RAMP = 1.25       # every biome after the first multiplies boss HP by this
 
 
