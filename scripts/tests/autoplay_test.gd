@@ -10,6 +10,8 @@ var unlocks := 0
 var cards_bought := 0
 var trouble_uses := 0
 var stances_used := {}
+var group_attacks := 0
+var auto_fights := 0
 
 func _initialize():
 	Engine.time_scale = 50
@@ -97,6 +99,25 @@ func _process(_delta):
 				assert(backs[0].row == "front", "artefact should move the troop forward")
 				artefacts_used += 1
 			main.fight()
+		"fighting":
+			if not main.choosing:
+				return false
+			if randf() < 0.1:
+				main.fight_automatically()
+				auto_fights += 1
+				return false
+			var ready: Array = main.army.filter(func(u): return not u.acted)
+			var unit: Unit = ready.pick_random()
+			main.click_unit(unit)  # pick a troop type (area attacks go at once)
+			if main.choosing and not main.chosen_group.is_empty():
+				assert(main.chosen_group.all(func(u): return u.name == unit.name), "group is one type")
+				var target = main.attack_targets().pick_random()
+				if target is Unit:
+					main.click_unit(target)
+				else:
+					main.choose_target(target)
+				assert(main.chosen_group.is_empty(), "the group should have attacked")
+			group_attacks += 1
 		"shop":
 			if main.shop_kind == "cards":
 				assert(main.card_offer.size() <= TroopDeck.OFFER_SIZE, "too many cards on offer")
@@ -107,7 +128,8 @@ func _process(_delta):
 				main.leave_card_shop()
 				return false
 			var dwarf: bool = main.shop_kind == "dwarf"
-			for item in (Shop.DWARF_ITEMS[main.hero_key] if dwarf else Shop.HERO_ITEMS):
+			assert(main.shop_offer.size() <= Shop.SHOP_OFFER, "too many shop items")
+			for item in main.shop_offer:
 				if main.chips["you"] > item["cost"] + 300:
 					main.buy_upgrade(item, func(): pass)
 			if dwarf:
@@ -122,6 +144,7 @@ func _process(_delta):
 				print("unlocks: ", unlocks, ", troop cards picked: ", cards_bought, ", unlocked last run: ", main.unlocked)
 				print("artefacts used: ", artefacts_used, ", lens uses: ", lens_uses, ", dwarf shop visits: ", dwarf_visits, ", sounds loaded: ", main.sfx.streams.size())
 				print("trouble: %d uses; stances: %s; profile: %s" % [trouble_uses, stances_used, main.profile.summary()])
+				print("group attacks picked: %d, auto fights: %d" % [group_attacks, auto_fights])
 				print("log top: ", main.log_box.get_parsed_text().left(300))
 				Profile.delete_named("autotest_bot")
 				return true

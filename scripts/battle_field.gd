@@ -12,6 +12,7 @@ const MIDDLE := FIELD_W / 2         # the line between the two armies
 # Where damage numbers pop up over each hero (top-left of a unit-sized box)
 const PLAYER_HERO_SPOT := Vector2(15 + 45 - UNIT_SIZE / 2, 60)
 const ENEMY_HERO_SPOT := Vector2(FIELD_W - 121 + 55 - UNIT_SIZE / 2, 70)
+const ENEMY_HERO_RECT := Rect2(FIELD_W - 125, 15, 122, 170)  # click here to target the boss
 const FLOAT_RISE := 44              # pixels a damage number rises
 const FLOAT_TIME := 0.66            # seconds it takes (divided by the fight speed)
 # Formation: each row is split into bands (Units.BANDS: cheap melee nearest the middle, then
@@ -36,11 +37,11 @@ const BOSS_COLOURS := ["#8e24aa", "#3949ab", "#00897b", "#f4511e", "#c62828", "#
 const YOUR_COLOUR := Color("#1e88e5")
 
 signal unit_clicked(unit: Unit)
+signal hero_clicked  # the enemy hero (a target in a fight)
 
 var game  # the main scene: army, enemy_army, boss_level
 var marked = null  # top-left of the unit whose turn it is (gold ring), or null
 var targets := []  # units an artefact can be used on: outlined, clickable
-var order := {}    # unit -> its place in the coming turn order (1 = acts first), drawn on it
 var font := ThemeDB.fallback_font
 var grass_height := 0        # the grass below is made once per field height
 var grass_patches := []      # [centre, radius, colour]: lighter and darker patches
@@ -117,9 +118,9 @@ Insulted: takes double damage for %d more fights." % (unit.weakened - 1)
 			if unit.poison:
 				text += "
 Poisoned: takes %d damage at the start of its turn." % unit.poison
-			if order.has(unit):
+			if game.phase == "fighting" and unit.acted:
 				text += "
-Acts #%d in the coming turn order." % order[unit]
+Has acted this fight."
 			return text
 	return ""
 
@@ -138,7 +139,8 @@ func unit_type_of(unit: Unit) -> Dictionary:
 
 func refresh() -> void:
 	custom_minimum_size.y = field_height()
-	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not targets.is_empty() 			else Control.CURSOR_ARROW
+	var clickable: bool = not targets.is_empty() or (game.phase == "fighting" and game.choosing)
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if clickable else Control.CURSOR_ARROW
 	queue_redraw()
 
 
@@ -149,6 +151,8 @@ func _gui_input(event: InputEvent) -> void:
 			if Rect2(spots[unit], Vector2.ONE * UNIT_SIZE).has_point(event.position):
 				unit_clicked.emit(unit)
 				return
+		if ENEMY_HERO_RECT.has_point(event.position):
+			hero_clicked.emit()
 
 
 # ---------- Drawing ----------
@@ -190,6 +194,20 @@ func _draw() -> void:
 		if spots.has(unit):
 			draw_rect(Rect2(spots[unit] - Vector2(5, 5), Vector2.ONE * (UNIT_SIZE + 10)),
 					Color("#18ffff"), false, 2.0)
+
+	# Your turn in a fight: your chosen troops in gold, what they can attack in red
+	if game.phase == "fighting" and game.choosing:
+		var pulse := 0.6 + 0.4 * sin(Time.get_ticks_msec() / 180.0)
+		for unit in game.chosen_group:
+			if spots.has(unit):
+				draw_rect(Rect2(spots[unit] - Vector2(4, 4), Vector2.ONE * (UNIT_SIZE + 8)), Color.GOLD, false, 2.5)
+		for target in game.attack_targets():
+			if target is Unit and spots.has(target):
+				draw_rect(Rect2(spots[target] - Vector2(4, 4), Vector2.ONE * (UNIT_SIZE + 8)),
+						Color(1, 0.2, 0.2, pulse), false, 2.5)
+			elif not target is Unit:
+				draw_rect(ENEMY_HERO_RECT, Color(1, 0.2, 0.2, pulse), false, 3.0)
+		queue_redraw()  # keeps the pulse going
 
 	if marked != null:
 		draw_rect(Rect2(marked - Vector2(4, 4), Vector2.ONE * (UNIT_SIZE + 8)), Color.GOLD, false, 3.0)
@@ -256,11 +274,8 @@ func draw_unit(unit: Unit, pos: Vector2) -> void:
 		text_centered(pos + Vector2(s - 4, 4), "x2", 11, Color.WHITE)
 	if unit.poison:  # poisoned: takes this much at the start of its turn
 		draw_poison(pos + Vector2(s - 4, s - 8), unit.poison)
-	if order.has(unit):  # its place in the coming turn order, in its side's colour
-		var badge := pos + Vector2(3, 3)
-		draw_circle(badge, 8.5, Color("#0d47a1") if mine else Color("#8e0000"))
-		draw_arc(badge, 8.5, 0, TAU, 16, Color.WHITE, 1.2)
-		text_centered(badge, str(order[unit]), 11, Color.WHITE)
+	if game.phase == "fighting" and unit.acted:  # done for this fight: greyed out
+		draw_rect(Rect2(pos, Vector2.ONE * s), Color(0, 0, 0, 0.35))
 
 	# Small HP bar under the unit
 	var bottom := pos.y + s

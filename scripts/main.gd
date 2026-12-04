@@ -73,13 +73,17 @@ var phase := "deploy"
 var selected := []     # the cards you clicked to build your hand
 var best_cards := []   # the cards that make your best hand right now
 var speed := 1
-var turn_queue := []
+var fight_side := "you"    # whose group attack is next in a fight
+var choosing := false       # your turn in a fight: waiting for you to pick troops, then a target
+var chosen_group := []      # your troops picked to attack (all ready units of one type)
+var auto_fight := false     # Auto: the AI picks your attacks for the rest of this fight
 var busy := false      # true while cards animate: the buttons wait
 var artefacts := []    # your unused Artefacts
 var pending_artefact = null  # an artefact waiting for you to click a troop
 var shop_kind := ""    # which shop is open: "hero", "dwarf" or "cards"
 var hero_key := "pietr"         # the hero you play (Units.HEROES)
 var boss_key := "goblin_king"   # the other one: the boss
+var shop_offer := []   # the items the hero shop or Dwarf Shop shows this visit (Shop.offer)
 var card_offer := []   # the cards the unlock shop shows after this boss (TroopDeck.offer)
 var unlocked := []     # names of the troop cards you unlocked with chips (whole run)
 var your_deck: TroopDeck
@@ -112,6 +116,7 @@ var bet_buttons := {}   # bet option -> Button
 var confirm_button: Button
 var deal_button: Button
 var fight_button: Button
+var auto_button: Button
 var new_game_button: Button
 var trouble_button: Button
 var stance_buttons := {}  # stance -> its toggle button
@@ -129,6 +134,7 @@ var overlay: ColorRect
 var popup_box: VBoxContainer
 var world_map: WorldMap
 var menu_background: Control
+var shop_background: Control
 var compendium: Compendium
 
 
@@ -141,6 +147,8 @@ func _ready() -> void:
 	world_map.waypoint_chosen.connect(on_waypoint_chosen)
 	menu_background = preload("res://scripts/menu_background.gd").new()  # hides the field in menus
 	add_child(menu_background)
+	shop_background = preload("res://scripts/shop_background.gd").new()  # behind the shops
+	add_child(shop_background)
 	build_overlay()
 	compendium = Compendium.new()  # on top of everything
 	compendium.game = self
@@ -228,6 +236,7 @@ func build_layout() -> void:
 	field = BattleField.new()
 	field.game = self
 	field.unit_clicked.connect(click_unit)
+	field.hero_clicked.connect(func(): if phase == "fighting" and choosing: choose_target(Units.HERO))
 	page.add_child(field)
 
 	# Under the field: your artefacts (left) and the gamble pile (right, not built yet)
@@ -268,6 +277,9 @@ func build_layout() -> void:
 	colour_button(deal_button, GO_COLOUR)
 	fight_button = make_button(actions, "Fight!", fight)
 	colour_button(fight_button, FIGHT_COLOUR)
+	auto_button = make_button(actions, "Auto", fight_automatically)
+	auto_button.tooltip_text = "Let your troops pick their own targets for the rest of this fight."
+	colour_button(auto_button, FIGHT_COLOUR)
 
 	# The troop cards you can buy: built by update_unit_row()
 	unit_row = make_row(page)
@@ -300,10 +312,9 @@ func build_layout() -> void:
 	make_label(controls, 14, false, "   Stance:")
 	var stance_group := ButtonGroup.new()
 	var stance_help := {"normal": "Normal: fight the enemy army as usual.",
-		"charge": "Charge!: troops with a plain attack ignore the enemy army and hit the enemy hero,\neven from the back row. But each of them takes a free hit (attack of opportunity).",
 		"shield": "Shield wall: your troops take only %d%% of the damage, but also deal only %d%%." % [Units.SHIELD_TAKEN, Units.SHIELD_DEALT]}
 	for st in Units.STANCES:
-		var button := make_button(controls, {"normal": "Normal", "charge": "Charge!", "shield": "Shield wall"}[st],
+		var button := make_button(controls, {"normal": "Normal", "shield": "Shield wall"}[st],
 				func(): stance = st)
 		button.custom_minimum_size.x = 96
 		button.toggle_mode = true
@@ -492,7 +503,7 @@ func show_shop() -> void:
 	phase = "shop"
 	shop_kind = "hero"
 	open_popup("Hero Shop - you have %d chips" % chips["you"])
-	add_shop_items(Shop.HERO_ITEMS, show_shop)
+	add_shop_items(shop_offer, show_shop)
 	make_button(popup_box, "Continue", leave_shop)
 	refresh()
 
@@ -503,7 +514,7 @@ func show_dwarf_shop() -> void:
 	shop_kind = "dwarf"
 	open_popup("Dwarf Shop - you have %d chips" % chips["you"])
 	make_label(popup_box, 13, false, "\"Finest dwarven craftsmanship! Sharper, tougher, shinier.\"")
-	add_shop_items(Shop.DWARF_ITEMS[hero_key], show_dwarf_shop)
+	add_shop_items(shop_offer, show_dwarf_shop)
 	make_button(popup_box, "Back on the road", leave_dwarf_shop)
 	refresh()
 
@@ -787,6 +798,7 @@ func show_map() -> void:
 func on_waypoint_chosen(waypoint: Dictionary) -> void:
 	write_log(["You arrive at %s." % waypoint["name"]])
 	if waypoint["kind"] == "shop":
+		shop_offer = Shop.offer(Shop.DWARF_ITEMS[hero_key])  # a few items per visit
 		show_dwarf_shop()
 	else:
 		start_next_boss()
@@ -1084,6 +1096,12 @@ func choose_artefact(artefact: Artefact) -> void:
 
 
 func click_unit(unit: Unit) -> void:
+	if phase == "fighting" and choosing:
+		if unit in army and not unit.acted:
+			choose_group(unit)
+		elif unit in enemy_army:
+			choose_target(unit)
+		return
 	if pending_artefact == null or not unit in army or not phase in ["deploy", "buy"]:
 		return
 	var log := []
@@ -1124,42 +1142,111 @@ func update_artefacts() -> void:
 # ---------- Fighting ----------
 
 func fight() -> void:
-	# Units take turns one at a time: your 1st, their 1st, your 2nd, their 2nd...
+	# Group attacks, the sides taking turns (see Units): on your turn you click one of your
+	# troops (all ready units of that type attack), then its target.
 	var you_first := fight_count % 2 == 0  # who strikes first alternates every fight
 	fight_count += 1
-	turn_queue = Units.turn_order(army, enemy_army, you_first)
 	Units.set_stance(army, stance)
 	phase = "fighting"
 	pending_artefact = null
 	picked = []
+	auto_fight = false
+	chosen_group = []
 	var first := "You strike" if you_first else "%s strikes" % Units.title(boss_name())
-	var lines := ["--- Fight! ---", "%s first this time." % first]
-	if stance != "normal":
-		lines.append({"charge": "Your troops charge at %s!" % boss_name(),
-			"shield": "Your troops raise a shield wall!"}[stance])
+	var lines := ["--- Fight! ---", "%s first this time. Click one of your troops, then its target." % first]
+	if stance == "shield":
+		lines.append("Your troops raise a shield wall!")
+	Units.begin_fight(army, enemy_army, poison, lines)  # troops still charging sit this one out
 	write_log(lines)
 	sfx.play("fight_start")
+	fight_side = "you" if you_first else "enemy"
 	refresh()
 	var token := fight_token  # New game during the pause below cancels this fight
 	await wait(0.6)
-	play_turns(token)
+	next_attack(token)
 
 
-func play_turns(token: int) -> void:
-	while true:
+func next_attack(token: int) -> void:
+	# Whose group attack is next: yours (wait for clicks, unless Auto) or the boss's.
+	if token != fight_token:
+		return  # back to the menu mid-fight
+	var mine := Units.ready_groups(army)
+	var theirs := Units.ready_groups(enemy_army)
+	if enemy_hp <= 0 or player_hp <= 0 or (mine.is_empty() and theirs.is_empty()):
+		end_fight()
+		return
+	if (fight_side == "you" and mine.is_empty()) or (fight_side == "enemy" and theirs.is_empty()):
+		fight_side = Units.other_side(fight_side)  # nobody left to act on this side
+	if fight_side == "you" and not auto_fight:
+		choosing = true
+		refresh()
+		return
+	var choice := Units.ai_choice(army, enemy_army) if fight_side == "you" \
+			else Units.ai_choice(enemy_army, army)
+	play_group(choice[0], choice[1], token)
+
+
+func play_group(units: Array, target: Variant, token: int) -> void:
+	# Every unit of the group attacks the target in turn, until it falls (the rest stay
+	# ready for a later turn). Then it's the other side's turn.
+	choosing = false
+	chosen_group = []
+	var defenders := enemy_army if fight_side == "you" else army
+	for unit in units:
 		if token != fight_token:
-			return  # New game was clicked mid-fight
-		if enemy_hp <= 0 or player_hp <= 0 or turn_queue.is_empty():
-			end_fight()
 			return
-		var unit: Unit = turn_queue.pop_front()
-		# Units that are still charging up don't make you wait
-		if take_turn(unit):
+		if target is Unit and not target in defenders:
+			break  # it has fallen: the others weren't needed
+		if take_turn(unit, target):
 			await get_tree().create_timer(TURN_DELAY / speed).timeout
+		if enemy_hp <= 0 or player_hp <= 0:
+			break
+	fight_side = Units.other_side(fight_side)
+	next_attack(token)
 
 
-func take_turn(unit: Unit) -> bool:
-	# One unit's turn. Returns true if something happened worth watching.
+func fight_automatically() -> void:
+	# The Auto button: the AI picks your attacks for the rest of this fight.
+	auto_fight = true
+	if choosing:
+		next_attack(fight_token)
+
+
+func choose_group(unit: Unit) -> void:
+	# Your turn: you clicked one of your ready troops. Troops with an area or automatic
+	# attack go at once; the others wait for you to click a target.
+	var group: Array = Units.ready_groups(army).get(unit.name, [])
+	if group.is_empty():
+		return
+	sfx.play("card_select")
+	var options := Units.targets(unit, enemy_army)
+	if not Units.needs_target(unit) or options.is_empty():
+		play_group(group, null, fight_token)
+		return
+	if options == [Units.HERO]:  # nobody left to fight: straight at the enemy hero
+		play_group(group, Units.HERO, fight_token)
+		return
+	chosen_group = group
+	refresh()
+
+
+func choose_target(target: Variant) -> void:
+	# Your turn: you clicked an enemy troop (or the enemy hero) for your chosen troops.
+	if chosen_group.is_empty() or not target in Units.targets(chosen_group[0], enemy_army):
+		return
+	play_group(chosen_group, target, fight_token)
+
+
+func attack_targets() -> Array:
+	# What the field outlines in red: the targets your chosen troops can attack.
+	if not choosing or chosen_group.is_empty():
+		return []
+	return Units.targets(chosen_group[0], enemy_army)
+
+
+func take_turn(unit: Unit, target: Variant = null) -> bool:
+	# One unit's turn (target: what it attacks, see Units.unit_turn). Returns true if
+	# something happened worth watching.
 	var mine := unit in army
 	if not mine and not unit in enemy_army:
 		return false  # died (or got thrown) before its turn
@@ -1174,11 +1261,11 @@ func take_turn(unit: Unit) -> bool:
 
 	var log := []
 	if mine:
-		var result := Units.unit_turn(unit, army, enemy_army, enemy_hp, boss_name(), log, poison, "you")
+		var result := Units.unit_turn(unit, army, enemy_army, enemy_hp, boss_name(), log, poison, "you", target)
 		enemy_hp = result[0]
 		chips["you"] += result[1]  # chips dropped by enemy units yours killed
 	else:
-		player_hp = Units.unit_turn(unit, enemy_army, army, player_hp, "you", log, poison, "enemy")[0]
+		player_hp = Units.unit_turn(unit, enemy_army, army, player_hp, "you", log, poison, "enemy", target)[0]
 	field.marked = null
 	refresh()
 	if log.is_empty():
@@ -1253,6 +1340,7 @@ func boss_defeated(log: Array) -> void:
 	write_log(log)
 	sfx.play("boss_defeated")
 	sfx.play("essence", 1.2)
+	shop_offer = Shop.offer(Shop.HERO_ITEMS)  # a few items per visit
 	show_shop()
 
 
@@ -1283,12 +1371,13 @@ func finish(log: Array) -> void:
 
 func refresh() -> void:
 	menu_background.visible = phase in ["menu", "choose"]
-	overlay.color.a = 0.2 if menu_background.visible else 0.6  # let the menu scene show
+	shop_background.visible = phase == "shop"
+	overlay.color.a = 0.2 if menu_background.visible or shop_background.visible else 0.6  # let the scene show
 	var phase_text: String = {"menu": "Main menu", "choose": "Choose your hero", "map": "World map",
 		"deploy": "Deploy your troops, then Deal cards",
 		"dealing": "Dealing...", "betting": hand.street_name().capitalize() if hand else "",
 		"build": "Build your hand", "buy": "Buy troops, then Fight!",
-		"fighting": "Fight!",
+		"fighting": fight_hint(),
 		"shop": "Visit the Shop", "over": "Game over"}[phase]
 	var boss_text := "FINAL BOSS" if Shop.is_final_boss(boss_level) else \
 			"Boss %d/%d" % [Shop.boss_in_biome(boss_level), Shop.BOSSES_PER_BIOME]
@@ -1308,21 +1397,15 @@ func refresh() -> void:
 	update_buttons()
 	update_artefacts()
 	discover(enemy_army.map(func(unit): return unit.name))  # seen on the boss's side
-	field.order = turn_numbers()
 	field.refresh()
 
 
-func turn_numbers() -> Dictionary:
-	# unit -> its place in the turn order, shown on the field: the rest of the turns during
-	# a fight, otherwise the order the next fight would have (Units.planned_order).
-	var queue := turn_queue
-	if phase != "fighting":
-		queue = Units.planned_order(army, enemy_army, fight_count % 2 == 0)
-	var numbers := {}
-	for unit in queue:
-		if unit in army or unit in enemy_army:
-			numbers[unit] = numbers.size() + 1
-	return numbers
+func fight_hint() -> String:
+	if not choosing:
+		return "Fight!"
+	if chosen_group.is_empty():
+		return "Your turn: click one of your troops"
+	return "Click a target for your %s (%d)" % [chosen_group[0].name, chosen_group.size()]
 
 
 # ---------- Cards on screen ----------
@@ -1465,6 +1548,7 @@ func update_buttons() -> void:
 	confirm_button.disabled = busy or not (phase == "build" and not selected.is_empty())
 	deal_button.disabled = busy or phase != "deploy"
 	fight_button.disabled = busy or phase != "buy"
+	auto_button.disabled = not (phase == "fighting" and choosing)
 	new_game_button.disabled = busy
 	var shopping := phase in ["deploy", "buy"] and not busy
 	for st in stance_buttons:
