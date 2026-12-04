@@ -15,7 +15,7 @@ POOL_GROWTH = 100           # AND the boss, and how many more each later boss (s
                             # Sim: boss 1 ~91-96% wins, boss 3 ~72-84% (no unlocks or upgrades)
 BOSS_MANA_RATE = 50        # % of its hand score the AI boss gets: the player's edge. The armies
                             # are even, so this decides the difficulty (sim: 50 -> ~93% wins at boss 1)
-MANA_PER_HAND = 15        # guaranteed mana every poker game, even after a fold (sim: python sim.py tune)
+MANA_PER_HAND = 10        # guaranteed mana every poker game, even after a fold (sim: python sim.py tune)
 
 # Each hand type gives: (base mana, multiplier).
 # Mana = (base + value of the scoring cards) x multiplier.
