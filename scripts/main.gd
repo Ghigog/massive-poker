@@ -41,6 +41,8 @@ const GO_COLOUR := Color("#1565c0")        # confirm hand, deal cards
 const FIGHT_COLOUR := Color("#6a1b9a")
 const FIGHT_SPEEDS := [1, 2, 5]
 const MAX_LOG_LINES := 400
+# Look for Trouble (trouble.gd) is being redesigned as a risky move: hidden until then.
+const TROUBLE_ENABLED := false
 
 # The sound of a unit's turn: the first pattern found in its log lines. [pattern, sound]
 const TURN_SOUNDS := [
@@ -437,6 +439,7 @@ func make_gamble_pile() -> Control:
 			"Highest card: +%d points, +%d chips and all your HP back.\n" % [Trouble.WIN_POINTS, Trouble.WIN_CHIPS] +
 			"Otherwise your whole army runs away. Once every %d poker games." % Trouble.COOLDOWN)
 	colour_button(trouble_button, Color("#5e35b1"))
+	trouble_button.visible = TROUBLE_ENABLED
 	return trouble_button
 
 
@@ -1606,7 +1609,7 @@ func update_buttons() -> void:
 	var shopping := phase == "buy" and not busy
 	for st in stance_buttons:
 		stance_buttons[st].disabled = not shopping
-	trouble_button.disabled = not shopping or trouble_wait > 0 or overlay.visible
+	trouble_button.disabled = not TROUBLE_ENABLED or not shopping or trouble_wait > 0 \n			or overlay.visible
 	trouble_button.text = "Look for Trouble!" if trouble_wait == 0 else \
 			"Look for Trouble\n(ready in %d hands)" % trouble_wait
 	update_unit_row()
