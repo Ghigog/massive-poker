@@ -32,8 +32,8 @@ Exact numbers live in the code (see Files). This section is about mechanics.
 - **Look for Trouble** (`trouble.py`): pick 1 of 3 face-down cards of different ranks; if it's the highest (1 in 3): +150 points, +200 chips, full HP. Otherwise your whole army runs away. Once every 4 poker games, during deployment or buying.
 
 ## Units
-- **Pietr:** Gnome (cheap melee), Elven Archer (ranged, back, x2 vs Kondor), Phoenix (melee, front or back, rebirth, x2 vs Skelly), Turtle (tank, shell blocks one wheel hit). Unlockable: Mini Battle Frog (cheap), Piranha Plant (medium), Giant Mechanical Bear (expensive tank).
-- **Goblin King:** Inebriated Goblin (cheap melee, may miss), Mr Skelly (ranged, back, wheel hits the whole front row), Bulbous Kondor (tank: throws Goblins at the hero, powers up the wheel into the back row, bites the priciest unit), Harpy (support, insults *every* Gnome/Archer: 2x damage taken for a while, then pecks one). Unlockable: Swarm of Bees (cheap), Helicopter (medium, back), Headless Horseman (expensive).
+- **Pietr:** Gnome (cheap melee), Elven Archer (ranged, back, x2 vs Kondor), Phoenix (melee, front or back, rebirth, x2 vs Skelly), Turtle (tank, shell blocks one wheel hit). Unlockable: Mini Battle Frog (cheap, cures its side's poison every `CURE_EVERY` = 3 turns, hero included, and still attacks), Piranha Plant (medium), Giant Mechanical Bear (expensive tank).
+- **Goblin King:** Inebriated Goblin (cheap melee, may miss), Mr Skelly (ranged, back, wheel hits the whole front row), Bulbous Kondor (tank: throws Goblins at the hero, powers up the wheel into the back row, bites the priciest unit), Harpy (support, insults *every* Gnome/Archer: 2x damage taken for a while, then pecks one). Unlockable: Swarm of Bees (cheap, poison: every hit adds 1 poison to the unit or hero hit; a unit takes it at the start of each of its turns, a hero at the end of each fight; it stacks until cured; hero poison resets at a new boss), Helicopter (medium, back), Headless Horseman (expensive).
 
 ## Files
 - `prototype/rules.py`: cards, hand scoring, showdown ranking, player HP, starting pool.

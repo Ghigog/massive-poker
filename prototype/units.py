@@ -46,6 +46,11 @@ WEAKENED_MULTIPLIER = 2  # an insulted (weakened) unit takes double damage...
 WEAKENED_FIGHTS = 2      # ...for the rest of this fight and the next 2
 LOOT_CHIPS = 25         # chips a unit drops when your units kill it (chance: "loot")
 INSULT_TARGETS = ("Gnome", "Elven Archer")  # who the Harpy's insults hurt
+# Poison (the Bees): every hit adds 1 poison to the target, unit or hero. A poisoned unit
+# takes its poison as damage at the start of each of its turns; a poisoned hero at the end
+# of each fight. Poison stays until cured: the Frog cures its whole side (hero included)
+# every CURE_EVERY turns of its own, and still attacks.
+CURE_EVERY = 3
 
 # Stances: each side picks one before a fight (the AI boss always fights "normal").
 #   "charge": units with a plain attack ignore the enemy army and hit the enemy hero
@@ -75,6 +80,8 @@ BANDS = {"front": ["cheap melee", "melee", "tank", "support", "ranged"],
 #            "support" - doesn't attack normally, makes the other units better
 #            "shell"   - the first wheel hit does nothing, but cracks the shell
 #            "insult"  - weakens every Gnome and Archer, then hits one (else the nearest troop)
+#            "poison"  - every hit poisons the target, unit or hero (see CURE_EVERY)
+#            "cure"    - every CURE_EVERY turns, clears the poison of its side and hero
 #   from_boss: the first boss where the unit joins the AI boss's deck (default 1)
 #   bite, bite_cooldown: a heavy attack on its own, slower timer (the Kondor)
 #   prefers: the unit it attacks first, for double damage
@@ -98,7 +105,7 @@ PIETR_UNITS = [
     # Unlockable cards: plain stats for now (tricks later). Tuned with python sim.py cards:
     # each is about as good as 2 more of the starting card of the same price (boss 2-3).
     {"name": "Mini Battle Frog", "role": "melee", "key": "frog", "cost": 30, "attack": 4, "hp": 12, "cooldown": 1,
-     "rows": ["front"], "loot": 5, "tier": 1, "unlock": 150},
+     "rows": ["front"], "ability": "cure", "loot": 5, "tier": 1, "unlock": 150},
     {"name": "Piranha Plant", "role": "melee", "key": "piranha", "cost": 60, "attack": 8, "hp": 30, "cooldown": 2,
      "rows": ["front"], "loot": 10, "tier": 2, "unlock": 300},  # in the back row it was too weak (sim)
     {"name": "Giant Mechanical Bear", "role": "tank", "key": "bear", "cost": 130, "attack": 17, "hp": 70,
@@ -119,7 +126,7 @@ GOBLIN_UNITS = [
     # Unlockable cards: plain stats for now. Tuned with python sim.py cards. Cheap cards
     # that are too weak make your draws worse (3/9 Bees did), so they hit a bit harder.
     {"name": "Swarm of Bees", "role": "melee", "key": "bees", "cost": 25, "attack": 4, "hp": 9, "cooldown": 1,
-     "rows": ["front"], "loot": 5, "tier": 1, "unlock": 150},
+     "rows": ["front"], "ability": "poison", "loot": 5, "tier": 1, "unlock": 150},
     {"name": "Helicopter", "role": "ranged", "key": "helicopter", "cost": 70, "attack": 10, "hp": 20, "cooldown": 2,
      "rows": ["back"], "loot": 10, "tier": 2, "unlock": 300},
     {"name": "Headless Horseman", "role": "melee", "key": "horseman", "cost": 130, "attack": 18, "hp": 56,
@@ -164,6 +171,8 @@ class Unit:
         self.role = unit_type.get("role", "melee")
         self.acted = False    # had its turn in this fight (others prefer to hit those)
         self.stance = "normal"  # its side's stance in this fight (see STANCES)
+        self.poison = 0       # damage it takes at the start of each of its turns (Bees)
+        self.turns = 0        # turns it has had (the Frog cures every CURE_EVERY)
 
 
 def available(unit_type, boss_level):
@@ -254,28 +263,65 @@ def charges(unit):
     return unit.stance == "charge" and unit.ability not in ("wheel", "insult", "support")
 
 
-def fight_round(army, enemy_army, hp, boss_hp, log, you_first=True):
+def new_poison():
+    """The heroes' poison: {"you": stacks, "enemy": stacks}. Lasts across fights."""
+    return {"you": 0, "enemy": 0}
+
+
+def fight_round(army, enemy_army, hp, boss_hp, log, you_first=True, poison=None):
     """A whole fight in alternating turns (used by the sim; the GUI plays the turns
-    one by one). Stops as soon as a hero drops. Returns (your hp, boss hp, loot)."""
+    one by one). Stops as soon as a hero drops. poison: the heroes' poison (new_poison),
+    kept between fights. Returns (your hp, boss hp, loot)."""
+    poison = poison if poison is not None else new_poison()
     loot = 0
     for unit in turn_order(army, enemy_army, you_first):
         if hp <= 0 or boss_hp <= 0:
             break
         if unit in army:
-            boss_hp, dropped = unit_turn(unit, army, enemy_army, boss_hp, "the Goblin King", log)
+            boss_hp, dropped = unit_turn(unit, army, enemy_army, boss_hp, "the Goblin King", log,
+                                         poison, "you")
             loot += dropped
         elif unit in enemy_army:
-            hp, _ = unit_turn(unit, enemy_army, army, hp, "you", log)
+            hp, _ = unit_turn(unit, enemy_army, army, hp, "you", log, poison, "enemy")
         # else: it died (or got thrown) before its turn
+    if hp > 0 and boss_hp > 0:
+        hp, boss_hp = poison_heroes(poison, hp, boss_hp, "the Goblin King", log)
     end_of_fight(army, enemy_army)
     return hp, boss_hp, loot
 
 
-def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log):
-    """One unit's turn: charge up, and attack if charged.
+def poison_heroes(poison, hp, boss_hp, boss_name, log):
+    """End of a fight: poisoned heroes take their poison. Returns (your hp, boss hp)."""
+    if poison["you"]:
+        hp -= poison["you"]
+        log.append(f"Poison burns you for {poison['you']} damage!")
+    if poison["enemy"]:
+        boss_hp -= poison["enemy"]
+        log.append(f"Poison burns {boss_name} for {poison['enemy']} damage!")
+    return hp, boss_hp
+
+
+def other_side(side):
+    return "enemy" if side == "you" else "you"
+
+
+def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log, poison=None, side="you"):
+    """One unit's turn: poison hurts, the Frog may cure, then charge up and attack if
+    charged. hero_hp/hero_name: the enemy hero. poison: the heroes' poison (new_poison);
+    side: whose unit this is ("you" or "enemy").
     Returns (hero hp, loot dropped by defenders that died)."""
     loot = 0
     unit.acted = True
+    unit.turns += 1
+    if unit.poison:
+        unit.hp -= unit.poison
+        log.append(f"Poison burns {unit.name} for {unit.poison} damage.")
+        if unit.hp <= 0:
+            log.append(f"{unit.name} has fallen!")
+            attackers.remove(unit)
+            return hero_hp, 0
+    if unit.ability == "cure" and unit.turns % CURE_EVERY == 0:
+        cure(unit, attackers, poison, side, log)
     if unit.bite:
         hero_hp, loot = kondor_bite(unit, defenders, hero_hp, hero_name, log)
     unit.charge += 1
@@ -294,7 +340,7 @@ def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log):
         if target is not None:
             loot += hit(unit, target, unit.attack, defenders, log)
     elif charges(unit):
-        hero_hp = hit_hero(unit, attackers, hero_hp, hero_name, log)
+        hero_hp = hit_hero(unit, attackers, hero_hp, hero_name, log, poison, side)
         if unit in attackers:  # survived the hero's retaliation
             opportunity_attack(unit, attackers, defenders, log)
     else:
@@ -302,7 +348,7 @@ def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log):
         if target is not None:
             loot += hit(unit, target, unit.attack, defenders, log)
         elif unit.row == "front":  # back-row units never hit the hero
-            hero_hp = hit_hero(unit, attackers, hero_hp, hero_name, log)
+            hero_hp = hit_hero(unit, attackers, hero_hp, hero_name, log, poison, side)
     return hero_hp, loot
 
 
@@ -343,12 +389,30 @@ def is_drunk_miss(unit, log):
     return True
 
 
-def hit_hero(unit, army, hero_hp, hero_name, log):
+def cure(frog, army, poison, side, log):
+    """The Frog clears the poison of its whole side, its hero included."""
+    poisoned = [u for u in army if u.poison]
+    hero_poisoned = poison is not None and poison[side] > 0
+    if not poisoned and not hero_poisoned:
+        return
+    for u in poisoned:
+        u.poison = 0
+    if hero_poisoned:
+        poison[side] = 0
+    log.append(f"{frog.name} croaks a healing song: the poison is cured!")
+
+
+def hit_hero(unit, army, hero_hp, hero_name, log, poison=None, side="you"):
+    """side: whose unit is hitting; the other hero gets poisoned by Bees."""
     if is_drunk_miss(unit, log):
         return hero_hp
     damage = shielded(unit.attack, SHIELD_DEALT) if unit.stance == "shield" else unit.attack
     hero_hp -= damage
     log.append(f"{unit.name} hits {hero_name} for {damage} damage!")
+    if unit.ability == "poison" and poison is not None:
+        poison[other_side(side)] += 1
+        who = "You are" if hero_name == "you" else f"{title(hero_name)} is"
+        log.append(f"{who} poisoned! ({poison[other_side(side)]} per fight)")
     unit.hp -= HERO_RETALIATION
     log.append(f"{hero_name} fights back for {HERO_RETALIATION} damage!")
     if unit.hp <= 0:
@@ -438,6 +502,9 @@ def hit(unit, target, damage, defenders, log):
     target.hp -= damage
     log.append(f"{unit.name} hits {target.name} for {damage} damage.{effective}")
     if target.hp > 0:
+        if unit.ability == "poison":
+            target.poison += 1
+            log.append(f"{target.name} is poisoned! ({target.poison} per turn)")
         return 0
 
     if target.ability == "rebirth":
