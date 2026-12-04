@@ -85,6 +85,7 @@ var auto_fight := false     # Auto: the AI picks your attacks for the rest of th
 var busy := false      # true while cards animate: the buttons wait
 var artefacts := []    # your unused Artefacts
 var pending_artefact = null  # an artefact waiting for you to click a troop
+var reinforce_card = null    # field full: a troop card waiting for you to click a troop (C1)
 var shop_kind := ""    # which shop is open: "hero", "dwarf" or "cards"
 var hero_key := "pietr"         # the hero you play (Units.HEROES)
 var boss_key := "goblin_king"   # the other one: the boss
@@ -833,6 +834,7 @@ func start_deployment() -> void:
 	phase = "deploy"
 	selected = []
 	pending_artefact = null
+	reinforce_card = null
 	refresh()
 	await clear_cards()
 	hand = null
@@ -868,6 +870,7 @@ func start_poker_game() -> void:
 	selected = []
 	enemy_bet = {}
 	pending_artefact = null
+	reinforce_card = null
 	phase = "dealing"
 	refresh()
 	await clear_cards()
@@ -1095,8 +1098,14 @@ func confirm_hand() -> void:
 
 
 func buy(unit_type: Dictionary) -> void:
-	# Click: one unit. Shift+click: as many as your mana allow.
+	# Click: one unit. Shift+click: as many as your mana allow (and the field has room).
+	# Field full (C1): the card reinforces one of your troops instead: click it next.
 	var all := Input.is_key_pressed(KEY_SHIFT)
+	if Units.field_full(army):
+		reinforce_card = null if reinforce_card == unit_type else unit_type  # click again: cancel
+		pending_artefact = null
+		refresh()
+		return
 	if unit_type["rows"].size() > 1:
 		ask_row(unit_type, all)  # e.g. the Phoenix: front or back?
 	else:
@@ -1135,18 +1144,40 @@ func buy_in_row(unit_type: Dictionary, row: String, all := false) -> void:
 	mana = Units.buy_unit(unit, army, mana, log, "You", row)  # says so if you can't afford it
 	if mana < before:
 		bought = 1
-	while all and bought > 0 and mana >= unit["cost"]:
+	while all and bought > 0 and mana >= unit["cost"] and not Units.field_full(army):
 		mana = Units.buy_unit(unit, army, mana, log, "You", row)
 		bought += 1
 	if bought > 1:  # one log line instead of one per unit
 		log = ["You recruit %d %s." % [bought, unit_type["name"]]]
 	if mana < before:
-		if phase != "deploy" and not unit_type["name"] in picked:  # the first one uses a card
-			picked.append(unit_type["name"])
-			your_deck.take(unit_type, log)
+		use_card(unit_type, log)
 		# Each unit has its own sound (recruit_gnome...), with a plain one as a fallback
 		var sound: String = "recruit_" + unit_type.get("base_key", unit_type["key"])
 		sfx.play(sound if sfx.streams.has(sound) else "recruit")
+	write_log(log)
+	refresh()
+
+
+func use_card(unit_type: Dictionary, log: Array) -> void:
+	# The first troop of a type bought (or reinforced with) after a poker game uses a card
+	if phase != "deploy" and not unit_type["name"] in picked:
+		picked.append(unit_type["name"])
+		your_deck.take(unit_type, log)
+
+
+func reinforce_troop(unit: Unit) -> void:
+	# Field full: the chosen card heals the troop to full, or fortifies it if it's unhurt.
+	var card: Dictionary = reinforce_card
+	if not can_pick(card) or mana < card["cost"]:
+		reinforce_card = null
+		refresh()
+		return
+	var log := []
+	mana = Units.reinforce(unit, card, mana, log, "You")
+	use_card(card, log)
+	sfx.play("artefact")
+	if mana < card["cost"] or not can_pick(card):
+		reinforce_card = null  # can't play it again
 	write_log(log)
 	refresh()
 
@@ -1172,6 +1203,7 @@ func choose_artefact(artefact: Artefact) -> void:
 		pending_artefact = null
 	else:
 		pending_artefact = artefact
+		reinforce_card = null
 		write_log(["%s: %s Click the troop (or the artefact again to cancel)." % [artefact.name,
 				artefact.description]])
 	refresh()
@@ -1183,6 +1215,9 @@ func click_unit(unit: Unit) -> void:
 			choose_group(unit)
 		elif unit in enemy_army:
 			choose_target(unit)
+		return
+	if reinforce_card != null and unit in army and unit.ability != "wall" and phase in ["deploy", "buy"]:
+		reinforce_troop(unit)
 		return
 	if pending_artefact == null or not unit in army or not phase in ["deploy", "buy"]:
 		return
@@ -1218,6 +1253,8 @@ func update_artefacts() -> void:
 	var targets := []
 	if pending_artefact != null:
 		targets = army.filter(func(unit): return pending_artefact.can_target(unit))
+	elif reinforce_card != null:  # the troops a card can heal or fortify
+		targets = army.filter(func(unit): return unit.ability != "wall")
 	field.targets = targets
 
 
@@ -1248,7 +1285,7 @@ func try_fight() -> void:
 
 func affordable_troops() -> Array:
 	# The troops in the buy row you could still summon now
-	if not phase in ["deploy", "buy"]:
+	if not phase in ["deploy", "buy"] or Units.field_full(army):
 		return []
 	return troop_offer().filter(func(t): return can_pick(t) and mana >= t["cost"])
 
@@ -1273,6 +1310,7 @@ func fight() -> void:
 
 	phase = "fighting"
 	pending_artefact = null
+	reinforce_card = null
 	picked = []
 	auto_fight = false
 	field.new_units = []  # the boss's new troops stop glowing
@@ -1722,6 +1760,9 @@ func update_hand_label() -> void:
 	var text := ""
 	if pending_artefact != null:
 		text = "%s: click one of your back-row troops" % pending_artefact.name
+	elif reinforce_card != null:
+		text = "Field full: click a troop to heal or fortify it (+%d%% HP) with %s. Card again: cancel" % [
+				Units.FORTIFY, reinforce_card["name"]]
 	elif phase == "deploy":
 		text = "Spend your starting mana on troops from your deck, then Deal hand"
 	elif phase == "build":
@@ -1768,7 +1809,8 @@ func update_buttons() -> void:
 		bet_buttons[option].text = text
 		bet_buttons[option].disabled = not can_raise
 	# The custom amount: any total from the minimum raise up to all-in
-	raise_box.modulate.a = 1.0 if can_raise else 0.0  # keeps its place, so nothing jumps
+	raise_box.visible = phase == "betting"  # takes no room outside the betting
+	raise_box.modulate.a = 1.0 if can_raise else 0.0  # keeps its place while betting
 	raise_slider.editable = can_raise
 	raise_button.disabled = not can_raise
 	if can_raise:
@@ -1855,7 +1897,8 @@ func update_unit_row() -> void:
 	# (pick up to 3). Rebuilt only when what it shows changes (refresh runs on every turn).
 	var shopping := phase in ["deploy", "buy"] and not busy
 	var offer := troop_offer()
-	var key := "%s|%s|%s|%d|%s" % [phase, shopping, picked, mana, offer.map(func(t): return t["name"])]
+	var key := "%s|%s|%s|%d|%s|%s" % [phase, shopping, picked, mana, offer.map(func(t): return t["name"]),
+			Units.field_full(army)]
 	if your_deck != null:
 		key += "|%d|%d" % [your_deck.draw_pile.size(), your_deck.discard_pile.size()]
 	if key == unit_row_key:
@@ -1875,6 +1918,8 @@ func update_unit_row() -> void:
 	elif not one_type:
 		info = "Pick %d more\ntroop type%s\n%d cards in deck" % [TroopDeck.PICKS - picked.size(),
 				"" if TroopDeck.PICKS - picked.size() == 1 else "s", your_deck.draw_pile.size()]
+	if Units.field_full(army):  # C1: cards now heal or fortify
+		info = "Field full (%d)\nclick a card, then\na troop to heal it" % Units.MAX_TROOPS
 	var piles := make_label(unit_row, 12, false, info)
 	piles.custom_minimum_size.x = 104
 	# Compact buttons: every troop in the row must fit in the window's width (with variants

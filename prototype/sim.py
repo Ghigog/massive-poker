@@ -31,8 +31,9 @@ TUNE_RUNS = 200  # fights per setting in tune mode
 # -> (mana left, the troop types picked: at most deck.PICKS, each uses one card)
 
 def smart(hero, mana, choices, army, enemy, level):
-    """The same logic as the AI boss: the troop it wants most, else the priciest."""
-    return units.ai_buy(hero, mana, choices, army, enemy, [], level, deck.PICKS)
+    """The same logic as the AI boss (the troop it wants most, else the priciest), but
+    like a player it spends all its spare mana fortifying once the field is full."""
+    return units.ai_buy(hero, mana, choices, army, enemy, [], level, deck.PICKS, fortifies=99)
 
 
 def priciest(hero, mana, choices, army, enemy, level):
@@ -44,14 +45,21 @@ def cheapest(hero, mana, choices, army, enemy, level):
 
 
 def buy_in_order(mana, choices, army):
-    """Pick the first deck.PICKS types and buy them round and round while mana last."""
+    """Pick the first deck.PICKS types and buy them round and round while mana last and
+    the field has room (then heal hurt troops with them, no fortifying)."""
     types, picked = choices[:deck.PICKS], []
-    while any(mana >= card["cost"] for card in types):
+    while any(mana >= card["cost"] for card in types) and not units.field_full(army):
         for card in types:
-            if mana >= card["cost"]:
+            if mana >= card["cost"] and not units.field_full(army):
                 mana = units.buy_unit(card, army, mana, [], "You")
                 if card not in picked:
                     picked.append(card)
+    while units.field_full(army):
+        mana, card = units.ai_reinforce(mana, types, army, [], "You", fortify=False)
+        if card is None:
+            break
+        if card not in picked:
+            picked.append(card)
     return mana, picked
 
 

@@ -27,6 +27,12 @@ const INSULT_TARGETS := ["Gnome", "Elven Archer"]  # who the Harpy's insults hur
 # each of its turns; a poisoned hero at the end of each fight. After POISON_TURNS ticks
 # without a new sting it wears off. The Frog cures its whole side (hero included) every
 # CURE_EVERY turns of its own, and still attacks.
+# The troop cap: at most MAX_TROOPS units per side on the field (the Protective Wall doesn't
+# count). Playing a troop card when your field is full reinforces one of your troops
+# instead: it heals to full, or if it's unhurt it gains FORTIFY % max HP. Dead troops are
+# gone; to field another you need another card.
+const MAX_TROOPS := 4
+const FORTIFY := 25
 const POISON_TURNS := 3
 const CURE_EVERY := 3
 
@@ -136,10 +142,22 @@ const ROW_HELP := {
 }
 
 
+static func troop_count(army: Array) -> int:
+	# Troops on the field, for the cap (a Protective Wall doesn't count).
+	return army.filter(func(u): return u.ability != "wall").size()
+
+
+static func field_full(army: Array) -> bool:
+	return troop_count(army) >= MAX_TROOPS
+
+
 static func buy_unit(unit_type: Dictionary, army: Array, mana: int, log: Array,
 		owner: String, row := "") -> int:
 	if mana < unit_type["cost"]:
 		log.append("Not enough mana.")
+		return mana
+	if field_full(army):
+		log.append("The field is full (%d troops): reinforce a troop instead." % MAX_TROOPS)
 		return mana
 	var unit := Unit.new(unit_type, row)
 	army.append(unit)
@@ -150,6 +168,46 @@ static func buy_unit(unit_type: Dictionary, army: Array, mana: int, log: Array,
 static func available(unit_type: Dictionary, boss_level: int) -> bool:
 	# Some units only turn up from a later boss on (the Turtle and the Harpy).
 	return boss_level >= unit_type.get("from_boss", 1)
+
+
+static func reinforce(unit: Unit, card: Dictionary, mana: int, log: Array, owner: String) -> int:
+	# Play a troop card on one of your troops (the field is full): it heals to full, or if
+	# it's unhurt it gains FORTIFY % max HP. Costs the card's price. Returns mana left.
+	if mana < card["cost"]:
+		log.append("Not enough mana.")
+		return mana
+	if unit.hp < unit.max_hp:
+		log.append("%s heals %s to full HP (%d)." % [owner, unit.name, unit.max_hp])
+		unit.hp = unit.max_hp
+	else:
+		var gain: int = max(1, unit.max_hp * FORTIFY / 100)
+		unit.max_hp += gain
+		unit.hp += gain
+		unit.fortified += 1
+		log.append("%s fortifies %s: +%d max HP (%d)." % [owner, unit.name, gain, unit.max_hp])
+	return mana - card["cost"]
+
+
+static func ai_reinforce(mana: int, cards: Array, army: Array, log: Array, owner: String,
+		fortify := true) -> Array:
+	# The AI reinforces one troop with its cheapest affordable card: the most hurt one, or
+	# (if nobody is hurt and fortify is allowed) its priciest. Returns [mana, card or null].
+	var affordable := cards.filter(func(c): return c["cost"] <= mana)
+	affordable.sort_custom(func(a, b): return a["cost"] < b["cost"])
+	var troops := army.filter(func(u): return u.ability != "wall")
+	if affordable.is_empty() or troops.is_empty():
+		return [mana, null]
+	var hurt := troops.filter(func(u): return u.hp < u.max_hp)
+	var unit: Unit
+	if not hurt.is_empty():
+		hurt.sort_custom(func(a, b): return float(a.hp) / a.max_hp < float(b.hp) / b.max_hp)
+		unit = hurt[0]
+	elif fortify:
+		troops.sort_custom(func(a, b): return a.cost > b.cost)
+		unit = troops[0]
+	else:
+		return [mana, null]
+	return [reinforce(unit, affordable[0], mana, log, owner), affordable[0]]
 
 
 static func row_of(army: Array, row: String) -> Array:
@@ -655,9 +713,9 @@ static func ai_deploy(hero_key: String, mana: int, army: Array, opponent: Array,
 	var hero: Dictionary = HEROES[hero_key]
 	var owner := title(hero["name"])
 	for unit_type in hero["opening"]:
-		if unit_type in card_types and mana >= unit_type["cost"]:
+		if unit_type in card_types and mana >= unit_type["cost"] and not field_full(army):
 			mana = buy_unit(unit_type, army, mana, log, owner)
-	while true:
+	while not field_full(army):
 		var affordable := card_types.filter(func(t): return t["cost"] <= mana)
 		if affordable.is_empty():
 			return mana
@@ -673,17 +731,30 @@ static func ai_deploy(hero_key: String, mana: int, army: Array, opponent: Array,
 
 
 static func ai_buy(hero_key: String, mana: int, choices: Array, army: Array, opponent: Array,
-		log: Array, boss_level := 1, picks := 3) -> Array:
+		log: Array, boss_level := 1, picks := 3, fortifies := 1) -> Array:
 	# The AI picks up to `picks` troop types from `choices` (the different units left in its
 	# deck) and buys as many of them as it likes: the troop it wants most, otherwise the
 	# priciest it can afford. It saves up if a wanted troop is nearly affordable.
+	# When the field is full it heals its hurt troops and fortifies at most `fortifies`
+	# times (the boss: once per poker game, so it doesn't sink all its mana into one troop).
 	# Returns [mana left, the types it picked: each uses one card].
 	var owner := title(HEROES[hero_key]["name"])
 	var picked := []
+	var fortified := 0
 	while true:
 		var allowed := picked.duplicate()
 		if picked.size() < picks:
 			allowed += choices.filter(func(c): return not c in picked)
+		if field_full(army):  # the cap: reinforce instead (heal the hurt, fortify once)
+			var healing := army.any(func(u): return u.ability != "wall" and u.hp < u.max_hp)
+			var result := ai_reinforce(mana, allowed, army, log, owner, fortified < fortifies)
+			if result[1] == null:
+				break
+			mana = result[0]
+			fortified += 0 if healing else 1
+			if not result[1] in picked:
+				picked.append(result[1])
+			continue
 		var wanted := wish(hero_key, army, opponent, boss_level)
 		var affordable := allowed.filter(func(card): return card["cost"] <= mana)
 		if wanted in allowed and not wanted in affordable and mana >= wanted["cost"] / 2:

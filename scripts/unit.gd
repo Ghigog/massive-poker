@@ -25,6 +25,7 @@ var acted := false        # had its turn in this fight (others prefer to hit tho
 var taunt := false        # enemies must attack it first (tanks, the Protective Wall)
 var poison := 0           # damage it takes at the start of each of its turns (Bees)
 var poison_turns := 0     # ticks left before the poison wears off
+var fortified := 0        # times a card fortified it (+Units.FORTIFY % max HP each)
 var turns := 0            # turns it has had (the Frog cures every Units.CURE_EVERY)
 
 
