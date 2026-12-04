@@ -29,7 +29,6 @@ Unlockable cards (plain stats for now, see deck.py):
   Giant Mechanical Bear (expensive)    Headless Horseman (expensive)
 """
 import random
-from itertools import zip_longest
 
 # ---------- Settings (placeholder numbers, tune later) ----------
 
@@ -53,17 +52,12 @@ INSULT_TARGETS = ("Gnome", "Elven Archer")  # who the Harpy's insults hurt
 CURE_EVERY = 3
 
 # Stances: each side picks one before a fight (the AI boss always fights "normal").
-#   "charge": units with a plain attack ignore the enemy army and hit the enemy hero
-#             (even from the back row), but each such hit lets the front enemy unit hit
-#             the charging unit back for free (an attack of opportunity)
 #   "shield": a defensive barrier: your units take SHIELD_TAKEN % of the damage, but
 #             deal only SHIELD_DEALT %
-STANCES = ["normal", "charge", "shield"]
+STANCES = ["normal", "shield"]
 SHIELD_TAKEN = 75
 SHIELD_DEALT = 50
 
-# Turn order in every fight: units bought since the last fight first, then by role.
-ROLE_ORDER = ["support", "melee", "ranged", "tank"]
 # Where units stand in a row, from the middle of the field outwards ("cheap melee": melee
 # units costing less than CHEAP_MELEE, the super frontliners). Units nearer the middle
 # are also hit first.
@@ -167,7 +161,6 @@ class Unit:
         self.bite_charge = 0  # has to work up an appetite first
         self.shell = self.ability == "shell"  # the Turtle's shell, until the wheel cracks it
         self.weakened = 0     # fights left of taking double damage (Harpy insults)
-        self.fresh = True     # placed since the last fight: acts first in the next one
         self.role = unit_type.get("role", "melee")
         self.acted = False    # had its turn in this fight (others prefer to hit those)
         self.stance = "normal"  # its side's stance in this fight (see STANCES)
@@ -212,30 +205,13 @@ def has_kondor(army):
 
 
 # ---------- Fighting ----------
+# A fight is a series of group attacks, the sides taking turns: pick one of your troop
+# types, then its target, and every ready unit of that type attacks it, one after another.
+# Units that weren't needed (the target already fell) stay ready for a later turn. Troop
+# types with an area or automatic attack (the wheel, the Kondor, the Harpy) need no
+# target. The fight ends when every unit has acted. The AI picks with ai_choice.
 
-def turn_order(army, enemy_army, you_first=True):
-    """Units take turns: your 1st, their 1st, your 2nd, their 2nd... (or theirs first).
-    On each side: units placed since the last fight first, then by role (ROLE_ORDER:
-    support, melee, ranged, tank). When one side runs out, the other side's remaining
-    units go one after another. Also starts the fight: nobody has acted yet."""
-    for unit in army + enemy_army:
-        unit.acted = False
-    return planned_order(army, enemy_army, you_first)
-
-
-def planned_order(army, enemy_army, you_first=True):
-    """The turn order a fight would have now (the game shows it before the fight)."""
-    army, enemy_army = side_order(army), side_order(enemy_army)
-    first, second = (army, enemy_army) if you_first else (enemy_army, army)
-    order = []
-    for a, b in zip_longest(first, second):
-        order += [unit for unit in (a, b) if unit is not None]
-    return order
-
-
-def side_order(army):
-    """One side's turn order: new units first, then by role (stable: buy order otherwise)."""
-    return sorted(army, key=lambda u: (not u.fresh, ROLE_ORDER.index(u.role)))
+HERO = "hero"  # a target: the enemy hero
 
 
 def set_stance(army, stance):
@@ -245,11 +221,9 @@ def set_stance(army, stance):
 
 
 def end_of_fight(*armies):
-    """After every fight: nobody is new any more, insults wear off a little, and stances
-    go back to normal."""
+    """After every fight: insults wear off a little, and stances go back to normal."""
     for army in armies:
         for unit in army:
-            unit.fresh = False
             unit.weakened = max(0, unit.weakened - 1)
             unit.stance = "normal"
 
@@ -258,32 +232,129 @@ def shielded(damage, percent):
     return max(1, damage * percent // 100)
 
 
-def charges(unit):
-    """A unit with a plain attack in a charging side goes straight for the hero."""
-    return unit.stance == "charge" and unit.ability not in ("wheel", "insult", "support")
-
-
 def new_poison():
     """The heroes' poison: {"you": stacks, "enemy": stacks}. Lasts across fights."""
     return {"you": 0, "enemy": 0}
 
 
-def fight_round(army, enemy_army, hp, boss_hp, log, you_first=True, poison=None):
-    """A whole fight in alternating turns (used by the sim; the GUI plays the turns
-    one by one). Stops as soon as a hero drops. poison: the heroes' poison (new_poison),
-    kept between fights. Returns (your hp, boss hp, loot)."""
-    poison = poison if poison is not None else new_poison()
+def begin_fight(army, enemy_army, poison, log):
+    """Start of a fight: nobody has acted yet. Units still charging up (cooldown) just
+    charge: their turn is used up, they can't be picked this fight."""
+    for side, units in (("you", army), ("enemy", enemy_army)):
+        for unit in list(units):
+            unit.acted = False
+            if not unit.bite and unit.charge + 1 < unit.cooldown:
+                unit_turn(unit, units, [], 0, "", log, poison, side)
+
+
+def ready_groups(army):
+    """The troop types that can still act this fight: {name: [ready units]}, in buy order."""
+    groups = {}
+    for unit in army:
+        if not unit.acted:
+            groups.setdefault(unit.name, []).append(unit)
+    return groups
+
+
+def needs_target(unit):
+    """Area and automatic attacks (wheel, Kondor, Harpy) need no target."""
+    return unit.ability not in ("wheel", "support", "insult")
+
+
+def targets(unit, defenders):
+    """Who a unit may attack: its favourite (any row), else the row it reaches, else
+    the other row. Front units hit the enemy hero (HERO) once the enemy army is gone;
+    back units never do. Bees sting any unit in any row."""
+    if unit.ability == "poison":
+        return list(defenders) or [HERO]
+    first, second = ("back", "front") if unit.row == "back" else ("front", "back")
+    reachable = row_of(defenders, first) or row_of(defenders, second)
+    favourites = [d for d in defenders if d.name == unit.prefers and d not in reachable]
+    if reachable or favourites:
+        return favourites + reachable
+    return [HERO] if unit.row == "front" else []
+
+
+def group_attack(units, target, attackers, defenders, hero_hp, hero_name, log, poison, side):
+    """Every unit of a group attacks target (a unit, HERO or None for no-target groups),
+    one after another. Stops once the target has fallen: the rest stay ready.
+    Returns (enemy hero hp, loot)."""
     loot = 0
-    for unit in turn_order(army, enemy_army, you_first):
-        if hp <= 0 or boss_hp <= 0:
+    for unit in units:
+        if unit not in attackers:
+            continue  # died on the way (poison)
+        if target not in (None, HERO) and target not in defenders:
             break
-        if unit in army:
-            boss_hp, dropped = unit_turn(unit, army, enemy_army, boss_hp, "the Goblin King", log,
-                                         poison, "you")
-            loot += dropped
-        elif unit in enemy_army:
-            hp, _ = unit_turn(unit, enemy_army, army, hp, "you", log, poison, "enemy")
-        # else: it died (or got thrown) before its turn
+        hero_hp, dropped = unit_turn(unit, attackers, defenders, hero_hp, hero_name, log,
+                                     poison, side, target)
+        loot += dropped
+        if hero_hp <= 0:
+            break
+    return hero_hp, loot
+
+
+def ai_choice(attackers, defenders):
+    """The AI's group attack: area attacks first (the wheel), then the support troops,
+    then the hardest-hitting group. Returns (units, target) or None if nobody can act."""
+    groups = ready_groups(attackers)
+    if not groups:
+        return None
+    rank = {"wheel": 0, "insult": 1, "support": 2}
+
+    def priority(name):
+        units = groups[name]
+        return rank.get(units[0].ability, 3), -sum(u.attack for u in units)
+
+    units = groups[min(groups, key=priority)]
+    if not needs_target(units[0]):
+        return units, None
+    return units, ai_target(units, attackers, defenders)
+
+
+def ai_target(units, attackers, defenders):
+    """Bees: a unit the rest of their side can't reach (so the poison has time to work),
+    the toughest unpoisoned one. Others: their favourite, else the priciest unit the group
+    can kill, else the weakest one in reach (focus fire)."""
+    options = targets(units[0], defenders)
+    if not options or options == [HERO]:
+        return options[0] if options else None
+    if units[0].ability == "poison":
+        others = [u for u in attackers if u.ability != "poison" and needs_target(u)]
+        reached = [t for u in others for t in targets(u, defenders)]
+        lonely = [t for t in options if t not in reached] or options
+        return max(lonely, key=lambda t: (t.poison == 0, t.hp))
+    favourites = [t for t in options if t.name == units[0].prefers]
+    if favourites:
+        return favourites[0]
+    damage = sum(u.attack for u in units)
+    killable = [t for t in options if t.hp <= damage]
+    if killable:
+        return max(killable, key=lambda t: t.cost)
+    return min(options, key=lambda t: t.hp)
+
+
+def fight_round(army, enemy_army, hp, boss_hp, log, you_first=True, poison=None):
+    """A whole fight, both sides picked by ai_choice (used by the sim; the game lets you
+    pick your side's attacks). Stops as soon as a hero drops. poison: the heroes' poison
+    (new_poison), kept between fights. Returns (your hp, boss hp, loot)."""
+    poison = poison if poison is not None else new_poison()
+    begin_fight(army, enemy_army, poison, log)
+    loot = 0
+    side = "you" if you_first else "enemy"
+    while hp > 0 and boss_hp > 0:
+        if side == "you":
+            choice = ai_choice(army, enemy_army)
+            if choice:
+                boss_hp, dropped = group_attack(*choice, army, enemy_army, boss_hp,
+                                                "the Goblin King", log, poison, "you")
+                loot += dropped
+        else:
+            choice = ai_choice(enemy_army, army)
+            if choice:
+                hp, _ = group_attack(*choice, enemy_army, army, hp, "you", log, poison, "enemy")
+        if not ready_groups(army) and not ready_groups(enemy_army):
+            break
+        side = other_side(side)
     if hp > 0 and boss_hp > 0:
         hp, boss_hp = poison_heroes(poison, hp, boss_hp, "the Goblin King", log)
     end_of_fight(army, enemy_army)
@@ -305,10 +376,12 @@ def other_side(side):
     return "enemy" if side == "you" else "you"
 
 
-def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log, poison=None, side="you"):
+def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log, poison=None, side="you",
+              target=None):
     """One unit's turn: poison hurts, the Frog may cure, then charge up and attack if
     charged. hero_hp/hero_name: the enemy hero. poison: the heroes' poison (new_poison);
-    side: whose unit this is ("you" or "enemy").
+    side: whose unit this is ("you" or "enemy"). target: the unit (or HERO) it attacks;
+    None: it picks one itself.
     Returns (hero hp, loot dropped by defenders that died)."""
     loot = 0
     unit.acted = True
@@ -339,27 +412,15 @@ def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log, poison=None, 
         target = insult(unit, defenders, log) or pick_target(unit, defenders)
         if target is not None:
             loot += hit(unit, target, unit.attack, defenders, log)
-    elif charges(unit):
-        hero_hp = hit_hero(unit, attackers, hero_hp, hero_name, log, poison, side)
-        if unit in attackers:  # survived the hero's retaliation
-            opportunity_attack(unit, attackers, defenders, log)
     else:
-        target = pick_target(unit, defenders)
-        if target is not None:
-            loot += hit(unit, target, unit.attack, defenders, log)
-        elif unit.row == "front":  # back-row units never hit the hero
+        if target is None:
+            options = targets(unit, defenders)
+            target = options[0] if options else None
+        if target == HERO:
             hero_hp = hit_hero(unit, attackers, hero_hp, hero_name, log, poison, side)
+        elif target is not None:
+            loot += hit(unit, target, unit.attack, defenders, log)
     return hero_hp, loot
-
-
-def opportunity_attack(unit, attackers, defenders, log):
-    """A charging unit runs past the enemy army: the front enemy unit that can fight
-    gets a free hit on it."""
-    fighters = [d for d in formation(defenders, "front") + formation(defenders, "back")
-                if d.attack > 0]
-    if fighters:
-        log.append(f"{fighters[0].name} gets an attack of opportunity!")
-        hit(fighters[0], unit, fighters[0].attack, attackers, log)
 
 
 def pick_target(unit, defenders):

@@ -19,7 +19,6 @@ var bite_cooldown: int
 var bite_charge := 0      # has to work up an appetite first
 var shell: bool           # the Turtle's shell, until the wheel cracks it
 var weakened := 0         # fights left of taking double damage (Harpy insults)
-var fresh := true         # placed since the last fight: acts first in the next one
 var role: String          # "support", "melee", "ranged" or "tank" (turn order, formation)
 var acted := false        # had its turn in this fight (others prefer to hit those)
 var stance := "normal"    # its side's stance in this fight (Units.STANCES)
