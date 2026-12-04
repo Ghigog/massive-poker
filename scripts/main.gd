@@ -957,6 +957,11 @@ func show_winner() -> void:
 		var how := "%s folds!" % Units.title(boss_name()) if hand.folded else \
 				"with %s" % hand_name("you")
 		show_banner("You win the pot!\n%s" % how, Color("#66ff66"))
+	elif hand.winner == "enemy" and hand.folded == null:  # (your fold has its FOLD stamp)
+		show_banner("%s wins the pot\nwith %s" % [Units.title(boss_name()), hand_name("enemy")],
+				Color("#ff5050"))
+	elif hand.winner == "tie":
+		show_banner("Split pot!\nBoth have %s" % hand_name("you"), Color("#ffd54f"))
 
 
 func hand_name(who: String) -> String:
@@ -1595,7 +1600,7 @@ func update_card_flags() -> void:
 	# Selection, glow and clicking follow the game (the cards themselves don't move here).
 	best_cards = Rules.best_scoring_hand(shown_cards()) if not shown_cards().is_empty() else []
 	var winning_cards := []  # after a showdown: the winner's best 5 cards, outlined in its colour
-	if hand and hand.betting_done and hand.folded == null and hand.winner in ["you"]:
+	if hand and hand.betting_done and hand.folded == null and hand.winner in ["you", "enemy"]:
 		winning_cards = Rules.best_hand(hand.hole[hand.winner] + hand.board)
 	var can_pick := phase == "build" and not busy
 	for view in all_views():
