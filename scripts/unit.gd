@@ -26,6 +26,8 @@ var taunt := false        # enemies must attack it first (tanks, the Protective 
 var poison := 0           # damage it takes at the start of each of its turns (Bees)
 var poison_turns := 0     # ticks left before the poison wears off
 var fortified := 0        # times a card fortified it (+Units.FORTIFY % max HP each)
+var stunned := false      # Storm: sits out the next fight
+var berserk := false      # Jungle Juice: melee deals Units.JUICE_BONUS % more next fight
 var turns := 0            # turns it has had (the Frog cures every Units.CURE_EVERY)
 
 

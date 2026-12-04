@@ -52,7 +52,7 @@ static func describe(unit_name: String) -> String:
 		"Helicopter": "Whirrs over the back row and shoots it up. Where did the goblins even get this?",
 		"Headless Horseman": "Charges in with a joust, head tucked under his arm. A heavy front-line hitter.",
 	}
-	texts["Protective Wall"] = "Raised before a fight for %d mana. Doesn't attack. Crumbles after the fight." % Units.WALL_COST
+	texts["Protective Wall"] = "Raised by the Protective Wall card (%d mana). Doesn't attack. Crumbles after the fight." % Effects.WALL["cost"]
 	var text := ""
 	var variant := UnitArt.variant_of(unit_name)
 	if texts.has(unit_name):
