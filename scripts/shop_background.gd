@@ -1,7 +1,8 @@
 extends Control
 ## A crude backdrop for the shops (Godot only): the inside of a cosy shop. Wooden walls,
-## shelves of potions and swords, hanging lanterns and a big counter. Covers the battlefield
-## while a shop is open.
+## shelves of potions and swords, hanging lanterns, a big counter and the shopkeeper, a
+## stout dwarf behind the counter with something to say on every visit. Covers the
+## battlefield while a shop is open.
 
 const WALL := Color("#6d4c2f")
 const PLANK_LINE := Color("#5a3d25")
@@ -10,12 +11,21 @@ const COUNTER := Color("#7b4a26")
 const COUNTER_TOP := Color("#a0693a")
 const FLOOR := Color("#4e3420")
 const POTIONS := [Color("#e53935"), Color("#43a047"), Color("#1e88e5"), Color("#fdd835"), Color("#8e24aa")]
+const GREETINGS := ["Welcome, welcome! Chips only.", "No refunds. No exceptions.",
+	"Mind the potions. Some bite.", "Ah, a hero! Prices just went up.",
+	"Back again? Survived, did you?", "Everything's on sale. Nothing's cheap."]
+
+var greeting := ""  # what the shopkeeper says this visit
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP  # nothing under it can be clicked
 	resized.connect(queue_redraw)
+	visibility_changed.connect(func():  # a new line each time the shop opens
+		if visible:
+			greeting = GREETINGS.pick_random()
+			queue_redraw())
 
 
 func _draw() -> void:
@@ -46,6 +56,8 @@ func _draw() -> void:
 		draw_circle(top + Vector2(0, 85), 34, Color(1, 0.8, 0.3, 0.12))  # glow
 		draw_rect(Rect2(top + Vector2(-10, 70), Vector2(20, 28)), Color("#ffca28"))
 		draw_rect(Rect2(top + Vector2(-10, 70), Vector2(20, 28)), Color("#5d4037"), false, 2)
+	# The shopkeeper stands behind the counter (drawn first, so the counter hides his legs)
+	draw_shopkeeper(Vector2(w * 0.2, h * 0.68))
 	# The counter, with a pile of gold and a sign
 	var counter := Rect2(w * 0.12, h * 0.68, w * 0.76, h * 0.16)
 	draw_rect(counter, COUNTER)
@@ -57,6 +69,48 @@ func _draw() -> void:
 	draw_rect(sign, Color("#ffca28"), false, 2)
 	var font := ThemeDB.fallback_font
 	draw_string(font, sign.position + Vector2(0, 28), "SHOP", HORIZONTAL_ALIGNMENT_CENTER, sign.size.x, 24, Color("#ffca28"))
+
+
+func draw_shopkeeper(base: Vector2) -> void:
+	# A stout dwarf: green apron, huge ginger beard, red nose, little red fez. `base` is the
+	# middle of the counter top in front of him. His hands rest on the counter.
+	var skin := Color("#ffcc80")
+	var beard := Color("#e65100")
+	draw_rect(Rect2(base + Vector2(-62, -120), Vector2(124, 130)), Color("#6d4c41"))   # coat
+	draw_rect(Rect2(base + Vector2(-40, -112), Vector2(80, 122)), Color("#2e7d32"))   # apron
+	draw_circle(base + Vector2(0, -165), 42, skin)                                     # head
+	draw_colored_polygon(PackedVector2Array([base + Vector2(-42, -165), base + Vector2(42, -165),
+			base + Vector2(30, -95), base + Vector2(0, -62), base + Vector2(-30, -95)]), beard)
+	draw_colored_polygon(PackedVector2Array([base + Vector2(-22, -142), base + Vector2(0, -150),
+			base + Vector2(22, -142), base + Vector2(0, -132)]), beard.darkened(0.2))  # moustache
+	draw_circle(base + Vector2(-14, -175), 5, Color.WHITE)                              # eyes
+	draw_circle(base + Vector2(14, -175), 5, Color.WHITE)
+	draw_circle(base + Vector2(-13, -174), 2.5, Color.BLACK)
+	draw_circle(base + Vector2(15, -174), 2.5, Color.BLACK)
+	draw_line(base + Vector2(-22, -186), base + Vector2(-7, -183), beard.darkened(0.3), 4)  # brows
+	draw_line(base + Vector2(7, -183), base + Vector2(22, -186), beard.darkened(0.3), 4)
+	draw_circle(base + Vector2(0, -158), 9, Color("#ef5350"))                          # nose
+	draw_colored_polygon(PackedVector2Array([base + Vector2(-20, -203), base + Vector2(20, -203),
+			base + Vector2(15, -228), base + Vector2(-15, -228)]), Color("#c62828"))   # fez
+	draw_line(base + Vector2(0, -228), base + Vector2(14, -214), Color("#ffca28"), 3)  # tassel
+	for side in [-1, 1]:                                                               # hands
+		draw_circle(base + Vector2(side * 58, -8), 15, skin)
+	# Speech bubble, up between the shelves
+	if greeting == "":
+		return
+	var font := ThemeDB.fallback_font
+	var text_width := font.get_string_size(greeting, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	var bubble := Rect2(base + Vector2(-140, -420), Vector2(text_width + 32, 46))
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("#fff8e1")
+	box.set_corner_radius_all(14)
+	box.set_border_width_all(2)
+	box.border_color = Color("#3e2723")
+	draw_colored_polygon(PackedVector2Array([bubble.position + Vector2(120, 44),
+			bubble.position + Vector2(150, 44), base + Vector2(-4, -236)]), Color("#3e2723", 0.85))  # tail
+	draw_style_box(box, bubble)
+	draw_string(font, bubble.position + Vector2(16, 30), greeting, HORIZONTAL_ALIGNMENT_LEFT, -1, 18,
+			Color("#3e2723"))
 
 
 func draw_potion(base: Vector2, colour: Color) -> void:
