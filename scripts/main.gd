@@ -7,9 +7,9 @@ extends Control
 ## carries over between runs), then start a run. A run starts with picking your hero
 ## ("choose"): Pietr or the Goblin King. The other one is the boss. 6 bosses make a biome,
 ## the 6th is the final boss; after it the next, harder biome begins. Then the world map ("map"): pick a waypoint to reach the next boss.
-## Each boss starts with deployment: both sides get the starting pool, the boss buys its
-## opening army, and the first poker game is dealt right away (you spend your pool in its
-## "buy" phase).
+## Each boss starts with "deploy": both sides get the starting pool, the boss buys its army
+## and you buy troops from your whole deck, then Deal hand (only shown during deployment)
+## deals the first poker game. Unspent mana carries over.
 ## Then each poker game goes through phases:
 ##   "dealing" -> "betting" -> "build" (pick your scoring cards) -> "buy" (units) -> "fighting"
 ## plus "shop" between bosses and "over" at the end.
@@ -121,6 +121,7 @@ var fold_button: Button
 var call_button: Button
 var bet_buttons := {}   # bet option -> Button
 var confirm_button: Button
+var deal_button: Button  # deployment only: deals the first hand of a boss
 var raise_box: HBoxContainer   # the custom bet: a slider and its "Raise to N" button
 var raise_slider: HSlider
 var raise_button: Button
@@ -302,6 +303,8 @@ func build_layout() -> void:
 		bet_buttons[option] = button
 	confirm_button = make_button(actions, "Confirm hand", confirm_hand)
 	colour_button(confirm_button, GO_COLOUR)
+	deal_button = make_button(actions, "Deal hand", start_poker_game)
+	colour_button(deal_button, GO_COLOUR)
 	fight_button = make_button(actions, "Fight!", try_fight)
 	colour_button(fight_button, FIGHT_COLOUR)
 	auto_button = make_button(actions, "Auto", fight_automatically)
@@ -834,10 +837,10 @@ func on_waypoint_chosen(waypoint: Dictionary) -> void:
 
 func start_deployment() -> void:
 	# Before the first hand of each boss: a pool of mana for both sides. The boss buys its
-	# army now; you spend yours after the first poker game, which is dealt right away.
+	# army now, you buy yours from your whole deck, then Deal hand starts the first game.
 	poison = Units.new_poison()  # a new boss: the heroes' poison is gone
 	busy = true
-	phase = "dealing"
+	phase = "deploy"
 	selected = []
 	pending_artefact = null
 	refresh()
@@ -861,9 +864,10 @@ func start_deployment() -> void:
 			log, boss_level)
 	discover(your_deck.card_types().map(func(t): return t["name"]))
 	show_summons(enemy_before)
-	log.append("You get +%d mana to recruit troops after the first poker game." % pool)
+	log.append("You get +%d mana to recruit troops from your deck, then Deal hand." % pool)
 	write_log(log)
-	start_poker_game()
+	busy = false
+	refresh()
 
 
 func start_poker_game() -> void:
@@ -1110,8 +1114,9 @@ func buy(unit_type: Dictionary) -> void:
 
 
 func can_pick(unit_type: Dictionary) -> bool:
-	# After a poker game: up to 3 troop types from your draw pile, as many of each as you like.
-	if unit_type["name"] in picked:
+	# After a poker game: up to 3 troop types from your draw pile, as many of each as you
+	# like. Deployment: anything in your deck.
+	if phase == "deploy" or unit_type["name"] in picked:
 		return true
 	return your_deck.count(unit_type) > 0 and picked.size() < TroopDeck.PICKS
 
@@ -1146,7 +1151,7 @@ func buy_in_row(unit_type: Dictionary, row: String, all := false) -> void:
 	if bought > 1:  # one log line instead of one per unit
 		log = ["You recruit %d %s." % [bought, unit_type["name"]]]
 	if mana < before:
-		if not unit_type["name"] in picked:  # the first one uses a card
+		if phase != "deploy" and not unit_type["name"] in picked:  # the first one uses a card
 			picked.append(unit_type["name"])
 			your_deck.take(unit_type, log)
 		# Each unit has its own sound (recruit_gnome...), with a plain one as a fallback
@@ -1189,7 +1194,7 @@ func click_unit(unit: Unit) -> void:
 		elif unit in enemy_army:
 			choose_target(unit)
 		return
-	if pending_artefact == null or not unit in army or phase != "buy":
+	if pending_artefact == null or not unit in army or not phase in ["deploy", "buy"]:
 		return
 	var log := []
 	if pending_artefact.play(unit, army, log):
@@ -1210,7 +1215,7 @@ func update_artefacts() -> void:
 	if artefacts.is_empty():
 		make_label(artefact_row, 13, false, "none")
 	for artefact in artefacts:
-		var usable: bool = phase == "buy" and not busy
+		var usable: bool = phase in ["deploy", "buy"] and not busy
 		if artefact.target == "table":  # the Lens: during the betting, when it's charged
 			usable = phase == "betting" and not busy and artefact.ready() and not hand.revealed
 		var status: String = "ready in %d hands" % artefact.charge if artefact.charge else artefact.target
@@ -1244,16 +1249,19 @@ func try_fight() -> void:
 
 func affordable_troops() -> Array:
 	# The troops in the buy row you could still summon now
-	if phase != "buy":
+	if not phase in ["deploy", "buy"]:
 		return []
 	return troop_offer().filter(func(t): return can_pick(t) and mana >= t["cost"])
 
 
 func troop_offer() -> Array:
-	# The troops the buy row shows: the different units left in your draw pile, plus the
-	# ones you picked this poker game (their card is used).
+	# The troops the buy row shows: during deployment every troop in your deck; after a
+	# poker game the different units left in your draw pile, plus the ones you picked this
+	# poker game (their card is used).
 	if your_deck == null:
 		return []
+	if phase == "deploy":
+		return your_deck.card_types()
 	return TroopDeck.unique(your_deck.choices() + your_deck.card_types().filter(
 			func(t): return t["name"] in picked))
 
@@ -1552,6 +1560,7 @@ func refresh() -> void:
 	shop_background.visible = phase == "shop"
 	overlay.color.a = 0.2 if menu_background.visible or shop_background.visible else 0.6  # let the scene show
 	var phase_text: String = {"menu": "Main menu", "choose": "Choose your hero", "map": "World map",
+		"deploy": "Deploy your troops, then Deal hand",
 		"dealing": "Dealing...", "betting": hand.street_name().capitalize() if hand else "",
 		"build": "Build your hand", "buy": "Buy troops, then Fight!",
 		"fighting": fight_hint(),
@@ -1713,6 +1722,8 @@ func update_hand_label() -> void:
 	var text := ""
 	if pending_artefact != null:
 		text = "%s: click one of your back-row troops" % pending_artefact.name
+	elif phase == "deploy":
+		text = "Spend your starting mana on troops from your deck, then Deal hand"
 	elif phase == "build":
 		if selected.is_empty():
 			text = "Click 1 to 5 cards to build your hand"
@@ -1770,10 +1781,12 @@ func update_buttons() -> void:
 	fold_button.disabled = not your_turn
 	call_button.disabled = not your_turn
 	confirm_button.disabled = busy or not (phase == "build" and not selected.is_empty())
+	deal_button.visible = phase == "deploy"  # gone once the boss fight is under way
+	deal_button.disabled = busy
 	fight_button.disabled = busy or phase != "buy"
 	auto_button.disabled = not (phase == "fighting" and choosing)
 	new_game_button.disabled = busy
-	var shopping := phase == "buy" and not busy
+	var shopping := phase in ["deploy", "buy"] and not busy
 	for st in stance_buttons:
 		stance_buttons[st].disabled = not shopping
 	trouble_button.disabled = not TROUBLE_ENABLED or not shopping or trouble_wait > 0 \
@@ -1840,7 +1853,7 @@ func pick_trouble(pick: int) -> void:
 func update_unit_row() -> void:
 	# The troops you can buy after a poker game: the different units left in your draw pile
 	# (pick up to 3). Rebuilt only when what it shows changes (refresh runs on every turn).
-	var shopping := phase == "buy" and not busy
+	var shopping := phase in ["deploy", "buy"] and not busy
 	var offer := troop_offer()
 	var key := "%s|%s|%s|%d|%s" % [phase, shopping, picked, mana, offer.map(func(t): return t["name"])]
 	if your_deck != null:
@@ -1857,7 +1870,9 @@ func update_unit_row() -> void:
 	# the deck you simply buy as many as you like.
 	var one_type: bool = your_deck.card_types().size() == 1
 	var info := "Your troops\nbuy as many\nas you like"
-	if not one_type:
+	if not one_type and phase == "deploy":
+		info = "Troop deck\n%d cards" % (your_deck.draw_pile.size() + your_deck.discard_pile.size())
+	elif not one_type:
 		info = "Pick %d more\ntroop type%s\n%d cards in deck" % [TroopDeck.PICKS - picked.size(),
 				"" if TroopDeck.PICKS - picked.size() == 1 else "s", your_deck.draw_pile.size()]
 	var piles := make_label(unit_row, 12, false, info)
@@ -1882,7 +1897,7 @@ Shift+click: buy as many as your mana allow."
 		picture.draw.connect(func(): UnitArt.draw(picture, unit_type["name"], Vector2(23, 25), 36))
 		face.add_child(picture)
 		var status := "%d mana" % unit_type["cost"]
-		if not one_type:
+		if not one_type and phase != "deploy":
 			status += " · x%d" % your_deck.count(unit_type)  # cards of it left in the deck
 		if unit_type["name"] in picked:
 			status = "%d mana · picked" % unit_type["cost"]  # buy as many as you like
