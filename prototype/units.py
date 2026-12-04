@@ -13,18 +13,19 @@ There are two heroes (HEROES at the bottom). You play one, the other is the boss
 Pietr's army:                      The Goblin King's army:
   Gnome: cheap front line            Inebriated Goblin: cheap, sometimes too drunk to hit
   Elven Archer x2 vs the Kondor      Mr Skelly: rolls a wheel over your whole front row
-  Phoenix      x2 vs Mr Skelly       Harpy (boss 2+): insults a Gnome or Archer and pecks
-  Turtle (boss 2+): a tank whose       it: it takes double damage for a while
+  Phoenix      x2 vs Mr Skelly       Harpy: insults a Gnome or Archer and pecks
+  Turtle: a tank whose                it: it takes double damage for a while
     shell blocks the wheel once      Bulbous Kondor: a support, but while it lives
                                        - it throws a Goblin straight at your face
                                        - Mr Skelly's wheel rolls down its back, over your
                                          front row and into your back row, for big damage
                                        - every 4 rounds it bites your priciest unit
                                          (any row), or you if you have no units
-Unlockable cards (plain stats for now, see deck.py):
+More troops (plain stats for now):
   Mini Battle Frog (cheap)             Swarm of Bees (cheap)
   Piranha Plant (medium)              Helicopter (medium, back row)
   Giant Mechanical Bear (expensive)    Headless Horseman (expensive)
+Every troop also has a variant (other colours, slightly different stats).
 """
 import random
 
@@ -83,34 +84,31 @@ BANDS = {"front": ["cheap melee", "melee", "tank", "support", "ranged"],
 #            "insult"  - weakens every Gnome and Archer, then hits one (else the nearest troop)
 #            "poison"  - every hit poisons the target, unit or hero (see CURE_EVERY)
 #            "cure"    - every CURE_EVERY turns, clears the poison of its side and hero
-#   from_boss: the first boss where the unit joins the AI boss's deck (default 1)
 #   bite, bite_cooldown: a heavy attack on its own, slower timer (the Kondor)
 #   prefers: the unit it attacks first, for double damage
 #   loot: % chance to drop LOOT_CHIPS chips when killed by the player's units
-#   tier: 1-3, by price: which unlock shops can offer the card (see deck.offer)
-#   unlock: chip cost to unlock the card after a boss (see deck.py), by tier: 150/300/450
+
 # role: "support", "melee", "ranged" or "tank": sets the turn order and where the unit
 #       stands in its row (see formation)
-# Pietr's troops. Boss 1 is Gnomes vs Goblins. You unlock every other troop with chips
-# after a boss (see deck.py); the AI boss gets them on a schedule instead (from_boss, and
-# the last three for free as levels go up).
+# Pietr's troops. Every troop (and its variant) is a card in the hero's collection; both
+# sides build a deck of 20 cards from it (deck.py).
 PIETR_UNITS = [
     {"name": "Gnome", "role": "melee", "key": "gnome", "cost": 25, "attack": 18, "hp": 14, "cooldown": 1,
      "rows": ["front"], "loot": 5},
     {"name": "Elven Archer", "role": "ranged", "key": "archer", "cost": 70, "attack": 54, "hp": 18, "cooldown": 2,
-     "rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 2},
+     "rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10},
     {"name": "Phoenix", "role": "melee", "key": "phoenix", "cost": 100, "attack": 132, "hp": 35, "cooldown": 3,
-     "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15, "tier": 3, "unlock": 450, "from_boss": 3},
+     "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15},
     {"name": "Turtle", "role": "tank", "key": "turtle", "cost": 50, "attack": 18, "hp": 40, "cooldown": 1,
-     "rows": ["front"], "ability": "shell", "from_boss": 4, "loot": 10, "tier": 2, "unlock": 300, "taunt": True},
+     "rows": ["front"], "ability": "shell", "loot": 10, "taunt": True},
     # Unlockable cards: plain stats for now (tricks later). Tuned with python sim.py cards:
     # each is about as good as 2 more of the starting card of the same price (boss 2-3).
     {"name": "Mini Battle Frog", "role": "melee", "key": "frog", "cost": 30, "attack": 24, "hp": 12, "cooldown": 1,
-     "rows": ["front"], "ability": "cure", "loot": 5, "tier": 1, "unlock": 150},
+     "rows": ["front"], "ability": "cure", "loot": 5},
     {"name": "Piranha Plant", "role": "melee", "key": "piranha", "cost": 60, "attack": 48, "hp": 30, "cooldown": 2,
-     "rows": ["front"], "loot": 10, "tier": 2, "unlock": 300},  # in the back row it was too weak (sim)
+     "rows": ["front"], "loot": 10},  # in the back row it was too weak (sim)
     {"name": "Giant Mechanical Bear", "role": "tank", "key": "bear", "cost": 130, "attack": 102, "hp": 70,
-     "cooldown": 2, "rows": ["front"], "loot": 15, "tier": 3, "unlock": 450, "taunt": True},
+     "cooldown": 2, "rows": ["front"], "loot": 15, "taunt": True},
 ]
 GNOME, ARCHER, PHOENIX, TURTLE, FROG, PIRANHA, BEAR = PIETR_UNITS
 
@@ -119,19 +117,19 @@ GOBLIN_UNITS = [
     {"name": "Inebriated Goblin", "role": "melee", "key": "goblin", "cost": 20, "attack": 24, "hp": 8, "cooldown": 1,
      "rows": ["front"], "ability": "drunk", "loot": 5},
     {"name": "Mr Skelly", "role": "ranged", "key": "skelly", "cost": 60, "attack": 18, "hp": 14, "cooldown": 3,
-     "rows": ["back"], "ability": "wheel", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 2},
+     "rows": ["back"], "ability": "wheel", "loot": 10},
     {"name": "Bulbous Kondor", "role": "tank", "key": "kondor", "cost": 100, "attack": 0, "hp": 50, "cooldown": 2,
-     "rows": ["front"], "ability": "support", "bite": 108, "bite_cooldown": 4, "loot": 15, "tier": 3, "unlock": 450, "from_boss": 3, "taunt": True},
+     "rows": ["front"], "ability": "support", "bite": 108, "bite_cooldown": 4, "loot": 15, "taunt": True},
     {"name": "Harpy", "role": "support", "key": "harpy", "cost": 40, "attack": 18, "hp": 10, "cooldown": 2,
-     "rows": ["back"], "ability": "insult", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 4},
+     "rows": ["back"], "ability": "insult", "loot": 10},
     # Unlockable cards: plain stats for now. Tuned with python sim.py cards. Cheap cards
     # that are too weak make your draws worse (3/9 Bees did), so they hit a bit harder.
     {"name": "Swarm of Bees", "role": "melee", "key": "bees", "cost": 25, "attack": 24, "hp": 9, "cooldown": 1,
-     "rows": ["front"], "ability": "poison", "loot": 5, "tier": 1, "unlock": 150},
+     "rows": ["front"], "ability": "poison", "loot": 5},
     {"name": "Helicopter", "role": "ranged", "key": "helicopter", "cost": 70, "attack": 60, "hp": 20, "cooldown": 2,
-     "rows": ["back"], "loot": 10, "tier": 2, "unlock": 300},
+     "rows": ["back"], "loot": 10},
     {"name": "Headless Horseman", "role": "melee", "key": "horseman", "cost": 130, "attack": 108, "hp": 56,
-     "cooldown": 2, "rows": ["front"], "loot": 15, "tier": 3, "unlock": 450},
+     "cooldown": 2, "rows": ["front"], "loot": 15},
 ]
 GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN = GOBLIN_UNITS
 
@@ -142,32 +140,30 @@ GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN = GOBLIN_UNITS
 # troop is named (favourite targets, Harpy insults, the AI's wishes: see `family`) and
 # shares the base troop's shop upgrades and sounds (base_key).
 #   hue: how far the drawing's colours are turned round the colour wheel (0-1)
-#   from_boss: when the AI boss gets it, one boss after the base troop
-def variant(base, name, key, hue, from_boss, **stats):
+def variant(base, name, key, hue, **stats):
     card = dict(base)
-    card.update(name=name, key=key, base=base["name"], base_key=base["key"], hue=hue,
-                from_boss=from_boss, tier=base.get("tier", 1), unlock=base.get("unlock", 150))
+    card.update(name=name, key=key, base=base["name"], base_key=base["key"], hue=hue)
     card.update(stats)
     return card
 
 
 PIETR_VARIANTS = [
-    variant(GNOME, "Gnome Brawler", "gnome_brawler", 0.35, 2, attack=24, hp=11),
-    variant(ARCHER, "Elven Longbow", "longbow", 0.55, 3, attack=66, hp=15),
-    variant(PHOENIX, "Frost Phoenix", "frost_phoenix", 0.55, 4, attack=108, hp=42),
-    variant(TURTLE, "Snapping Turtle", "snapping_turtle", 0.75, 5, attack=30, hp=34),
-    variant(FROG, "Mini Battle Toad", "toad", 0.6, 3, attack=18, hp=15),
-    variant(PIRANHA, "Venus Flytrap", "flytrap", 0.4, 4, attack=60, hp=25),
-    variant(BEAR, "Giant Mechanical Panda", "panda", 0.5, 5, attack=84, hp=80),
+    variant(GNOME, "Gnome Brawler", "gnome_brawler", 0.35, attack=24, hp=11),
+    variant(ARCHER, "Elven Longbow", "longbow", 0.55, attack=66, hp=15),
+    variant(PHOENIX, "Frost Phoenix", "frost_phoenix", 0.55, attack=108, hp=42),
+    variant(TURTLE, "Snapping Turtle", "snapping_turtle", 0.75, attack=30, hp=34),
+    variant(FROG, "Mini Battle Toad", "toad", 0.6, attack=18, hp=15),
+    variant(PIRANHA, "Venus Flytrap", "flytrap", 0.4, attack=60, hp=25),
+    variant(BEAR, "Giant Mechanical Panda", "panda", 0.5, attack=84, hp=80),
 ]
 GOBLIN_VARIANTS = [
-    variant(GOBLIN, "Hungover Goblin", "hungover_goblin", 0.6, 2, attack=18, hp=10),
-    variant(SKELLY, "Mrs Skelly", "mrs_skelly", 0.8, 3, attack=24, hp=12),
-    variant(KONDOR, "Bald Kondor", "bald_kondor", 0.5, 4, hp=42, bite=132),
-    variant(HARPY, "Shrieking Harpy", "shrieking_harpy", 0.4, 5, attack=12, hp=13),
-    variant(BEES, "Swarm of Wasps", "wasps", 0.9, 3, attack=30, hp=7),
-    variant(HELICOPTER, "Gyrocopter", "gyrocopter", 0.5, 4, attack=48, hp=25),
-    variant(HORSEMAN, "Headless Horsewoman", "horsewoman", 0.75, 5, attack=126, hp=48),
+    variant(GOBLIN, "Hungover Goblin", "hungover_goblin", 0.6, attack=18, hp=10),
+    variant(SKELLY, "Mrs Skelly", "mrs_skelly", 0.8, attack=24, hp=12),
+    variant(KONDOR, "Bald Kondor", "bald_kondor", 0.5, hp=42, bite=132),
+    variant(HARPY, "Shrieking Harpy", "shrieking_harpy", 0.4, attack=12, hp=13),
+    variant(BEES, "Swarm of Wasps", "wasps", 0.9, attack=30, hp=7),
+    variant(HELICOPTER, "Gyrocopter", "gyrocopter", 0.5, attack=48, hp=25),
+    variant(HORSEMAN, "Headless Horsewoman", "horsewoman", 0.75, attack=126, hp=48),
 ]
 PIETR_UNITS += PIETR_VARIANTS
 GOBLIN_UNITS += GOBLIN_VARIANTS
@@ -222,9 +218,7 @@ class Unit:
         self.turns = 0        # turns it has had (the Frog cures every CURE_EVERY)
 
 
-def available(unit_type, boss_level):
-    """Some units only turn up from a later boss on (the Turtle and the Harpy)."""
-    return boss_level >= unit_type.get("from_boss", 1)
+
 
 
 def troop_count(army):
@@ -732,7 +726,7 @@ def pietr_wish(army, opponent, boss_level=1):
     if count(opponent, "Mr Skelly") >= 2 and not count(army, "Phoenix"):
         return PHOENIX
     others = len(army) - count(army, "Turtle")
-    if available(TURTLE, boss_level) and count(army, "Turtle") < (others + 2) // 3:
+    if count(army, "Turtle") < (others + 2) // 3:
         return TURTLE
     return GNOME
 
@@ -748,7 +742,7 @@ def goblin_wish(army, opponent, boss_level=1):
     if names.count("Mr Skelly") < max(1, len(opponent) // 3):
         return SKELLY
     # From boss 2: a Harpy for every 3 Gnomes and Archers you have
-    if available(HARPY, boss_level) and names.count("Harpy") < insultable // 3:
+    if names.count("Harpy") < insultable // 3:
         return HARPY
     return GOBLIN
 

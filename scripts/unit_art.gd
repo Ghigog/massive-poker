@@ -141,6 +141,52 @@ static func wall(ci: CanvasItem, c: Vector2, k: float) -> void:
 					Color("#9e9e9e") if (row + i) % 2 else Color("#bdbdbd"))
 
 
+# ---------- Effect cards ----------
+
+static func draw_effect(ci: CanvasItem, key: String, c: Vector2, size: float) -> void:
+	# A small picture for each effect card (Effects.EFFECT_CARDS), in the 46 x 46 box.
+	var k := size / 46.0
+	match key:
+		"hail":  # a grey cloud and hailstones
+			ring(ci, c, k, -6, -8, 9, Color("#90a4ae"))
+			ring(ci, c, k, 6, -8, 10, Color("#90a4ae"))
+			for p in [[-10, 8], [-2, 14], [6, 6], [12, 14]]:
+				ring(ci, c, k, p[0], p[1], 3, Color("#e3f2fd"))
+		"storm":  # a dark cloud and a lightning bolt
+			ring(ci, c, k, -6, -8, 9, Color("#455a64"))
+			ring(ci, c, k, 6, -8, 10, Color("#455a64"))
+			shape(ci, c, k, [[0, 0], [-6, 12], [0, 10], [-4, 22], [8, 6], [2, 8], [6, 0]], Color("#ffeb3b"))
+		"gale":  # gusts of wind
+			for y in [-10, 0, 10]:
+				line(ci, c, k, [-16, y], [12, y], Color("#b3e5fc"), 3)
+				ring(ci, c, k, 12, y - 3, 3, Color("#b3e5fc"))
+		"earthquake":  # cracked ground
+			shape(ci, c, k, [[-18, 4], [18, 4], [18, 18], [-18, 18]], Color("#795548"))
+			line(ci, c, k, [-2, 4], [4, 10], Color("#212121"), 2)
+			line(ci, c, k, [4, 10], [-3, 18], Color("#212121"), 2)
+			shape(ci, c, k, [[-14, -6], [-4, -6], [-9, -16]], Color("#8d6e63"))
+			shape(ci, c, k, [[4, -2], [16, -2], [10, -14]], Color("#8d6e63"))
+		"firestorm":  # a big flame
+			shape(ci, c, k, [[-12, 18], [12, 18], [14, 2], [6, -6], [4, -20], [-4, -8], [-10, -14], [-14, 2]], Color("#ff5722"))
+			shape(ci, c, k, [[-6, 18], [6, 18], [7, 6], [1, -4], [-6, 6]], Color("#ffca28"))
+		"potion":  # a red bottle
+			ring(ci, c, k, 0, 6, 12, Color("#e53935"))
+			shape(ci, c, k, [[-4, -14], [4, -14], [4, -4], [-4, -4]], Color("#cfd8dc"))
+			shape(ci, c, k, [[-5, -19], [5, -19], [5, -14], [-5, -14]], Color("#8d6e63"))
+		"juice":  # a green cup with a straw
+			shape(ci, c, k, [[-10, -8], [10, -8], [7, 18], [-7, 18]], Color("#7cb342"))
+			line(ci, c, k, [4, -8], [10, -20], Color("#ff4081"), 2.5)
+			ring(ci, c, k, -2, 2, 3, Color("#c5e1a5"))
+		"wall":
+			wall(ci, c, k)
+		"chips_to_mana":  # a coin turning into a crystal
+			ring(ci, c, k, -8, 4, 9, Color("#ffca28"))
+			shape(ci, c, k, [[10, -14], [17, -4], [10, 12], [3, -4]], Color("#64b5f6"))
+			line(ci, c, k, [-1, -8], [6, -12], Color.WHITE, 2)
+		_:
+			ring(ci, c, k, 0, 0, 14, Color.GRAY)
+
+
 # ---------- Your units ----------
 
 static func gnome(ci: CanvasItem, c: Vector2, k: float) -> void:
