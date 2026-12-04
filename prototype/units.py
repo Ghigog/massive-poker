@@ -176,11 +176,6 @@ def family(unit):
         return unit.get("base", unit["name"])
     return unit.family
 
-# Each boss fight opens with the same pool for both sides (rules.starting_pool).
-# An AI hero buys its opening army in this order, as far as the pool goes, and saves the
-# rest. You choose. (3 Gnomes, 2 Archers and a Phoenix, or 3 Goblins, 2 Skellies, a Kondor.)
-OPENING_ARMY = [GOBLIN, GOBLIN, GOBLIN, SKELLY, SKELLY, KONDOR]
-PIETR_OPENING = [GNOME, GNOME, GNOME, ARCHER, ARCHER, PHOENIX]
 
 # What each row means for a unit that can choose (shown in the placement popup)
 ROW_HELP = {
@@ -750,10 +745,8 @@ def goblin_wish(army, opponent, boss_level=1):
 # The two armies are balanced against each other (sim: about the same win rate whichever
 # hero you play). The boss's handicap is rules.BOSS_MANA_RATE.
 HEROES = {
-    "pietr": {"name": "Pietr", "units": PIETR_UNITS, "opening": PIETR_OPENING,
-              "wish": pietr_wish},
-    "goblin_king": {"name": "the Goblin King", "units": GOBLIN_UNITS, "opening": OPENING_ARMY,
-                    "wish": goblin_wish},
+    "pietr": {"name": "Pietr", "units": PIETR_UNITS, "wish": pietr_wish},
+    "goblin_king": {"name": "the Goblin King", "units": GOBLIN_UNITS, "wish": goblin_wish},
 }
 OTHER_HERO = {"pietr": "goblin_king", "goblin_king": "pietr"}
 
@@ -765,54 +758,36 @@ def title(name):
 
 # ---------- AI shopping ----------
 
-def ai_deploy(hero, mana, army, opponent, card_types, log, boss_level=1):
-    """An AI hero's deployment, before any cards are dealt: its opening army (the units
-    it has at this boss), then what it wants most from its deck until the mana run out.
-    card_types: the different units in its deck."""
+def ai_play(hero, mana, deck, army, opponent, log, boss_level=1, fortifies=1):
+    """An AI side plays troop cards from its hand (deck.hand; deck.py) before a fight: the
+    troop it wants most, otherwise the priciest it can afford. It saves up if a wanted
+    troop is in its hand and nearly affordable. With a full field it heals its hurt troops
+    and fortifies at most `fortifies` times (the boss: once per poker game, so it doesn't
+    sink all its mana into one troop). Effect cards: not yet (D5/D6).
+    Returns (mana left, the cards it played)."""
     owner = title(hero["name"])
-    for unit_type in hero["opening"]:
-        if unit_type in card_types and mana >= unit_type["cost"] and not field_full(army):
-            mana = buy_unit(unit_type, army, mana, log, owner)
-    while not field_full(army):
-        affordable = [t for t in card_types if t["cost"] <= mana]
-        if not affordable:
-            return mana
-        wish = hero["wish"](army, opponent, boss_level)
-        card = wish if wish in affordable else max(affordable, key=lambda t: t["cost"])
-        mana = buy_unit(card, army, mana, log, owner)
-    return mana
-
-
-def ai_buy(hero, mana, choices, army, opponent, log, boss_level=1, picks=3, fortifies=1):
-    """The AI picks up to `picks` troop types from `choices` (the different units left in
-    its deck) and buys as many of them as it likes: the troop it wants most, otherwise the
-    priciest it can afford. It saves up if a wanted troop is nearly affordable.
-    When the field is full it heals its hurt troops and fortifies at most `fortifies`
-    times (the boss: once per poker game, so it doesn't sink all its mana into one troop).
-    Returns (mana left, the types it picked: each uses one card)."""
-    picked = []
+    played = []
     fortified = 0
     while True:
-        allowed = picked if len(picked) >= picks else picked + [c for c in choices if c not in picked]
+        troops = [c for c in deck.hand if c.get("kind") != "effect"]
         if field_full(army):  # the cap: reinforce instead (heal the hurt, fortify once)
             healing = any(u.hp < u.max_hp for u in army if u.ability != "wall")
-            mana, card = ai_reinforce(mana, allowed, army, log, title(hero["name"]),
-                                      fortified < fortifies)
+            mana, card = ai_reinforce(mana, troops, army, log, owner, fortified < fortifies)
             if card is None:
                 break
             fortified += 0 if healing else 1
-            if card not in picked:
-                picked.append(card)
-            continue
-        wish = hero["wish"](army, opponent, boss_level)
-        affordable = [card for card in allowed if card["cost"] <= mana]
-        if wish in allowed and wish not in affordable and mana >= wish["cost"] // 2:
-            log.append(f"{title(hero['name'])} is saving up for a {wish['name']}...")
-            break
-        if not affordable:
-            break
-        card = wish if wish in affordable else max(affordable, key=lambda c: c["cost"])
-        mana = buy_unit(card, army, mana, log, title(hero["name"]))
-        if card not in picked:
-            picked.append(card)
-    return mana, picked
+        else:
+            wish = hero["wish"](army, opponent, boss_level)
+            affordable = [c for c in troops if c["cost"] <= mana]
+            wished = [c for c in troops if family(c) == wish["name"]]
+            if wished and not any(c in affordable for c in wished) and mana >= wished[0]["cost"] // 2:
+                log.append(f"{owner} is saving up for a {wished[0]['name']}...")
+                break
+            if not affordable:
+                break
+            wanted = [c for c in affordable if family(c) == wish["name"]]
+            card = wanted[0] if wanted else max(affordable, key=lambda c: c["cost"])
+            mana = buy_unit(card, army, mana, log, owner)
+        deck.play(card)
+        played.append(card)
+    return mana, played

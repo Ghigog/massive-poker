@@ -7,9 +7,8 @@ Run from the prototype folder:
 
 Simplified on purpose: no betting or chips, both sides play their best-scoring hand
 every poker game (the boss gets rules.BOSS_MANA_RATE of its score). Both sides use
-deck.default_deck (20 cards; effect cards aren't played yet), deploy the hero's opening
-army (units.HEROES), then pick up to deck.PICKS different troops from their deck after
-every poker game, with a buying strategy.
+deck.default_deck (20 cards; effect cards aren't played yet) and play troop cards from a
+hand of deck.HAND_SIZE, refilled every poker game (units.ai_play).
 """
 import random
 import statistics
@@ -25,44 +24,17 @@ RUNS = 500       # fights per line in the report
 TUNE_RUNS = 200  # fights per setting in tune mode
 
 
-# ---------- Buying strategies ----------
-# (hero, mana, choices: the different units left in your deck, armies, level)
-# -> (mana left, the troop types picked: at most deck.PICKS, each uses one card)
+# ---------- Playing strategies ----------
+# (hero, mana, your deck (deck.Deck: play from its hand), armies, level)
+# -> (mana left, the cards played)
 
-def smart(hero, mana, choices, army, enemy, level):
+def smart(hero, mana, hand_deck, army, enemy, level):
     """The same logic as the AI boss (the troop it wants most, else the priciest), but
     like a player it spends all its spare mana fortifying once the field is full."""
-    return units.ai_buy(hero, mana, choices, army, enemy, [], level, deck.PICKS, fortifies=99)
+    return units.ai_play(hero, mana, hand_deck, army, enemy, [], level, fortifies=99)
 
 
-def priciest(hero, mana, choices, army, enemy, level):
-    return buy_in_order(mana, sorted(choices, key=lambda c: -c["cost"]), army)
-
-
-def cheapest(hero, mana, choices, army, enemy, level):
-    return buy_in_order(mana, sorted(choices, key=lambda c: c["cost"]), army)
-
-
-def buy_in_order(mana, choices, army):
-    """Pick the first deck.PICKS types and buy them round and round while mana last and
-    the field has room (then heal hurt troops with them, no fortifying)."""
-    types, picked = choices[:deck.PICKS], []
-    while any(mana >= card["cost"] for card in types) and not units.field_full(army):
-        for card in types:
-            if mana >= card["cost"] and not units.field_full(army):
-                mana = units.buy_unit(card, army, mana, [], "You")
-                if card not in picked:
-                    picked.append(card)
-    while units.field_full(army):
-        mana, card = units.ai_reinforce(mana, types, army, [], "You", fortify=False)
-        if card is None:
-            break
-        if card not in picked:
-            picked.append(card)
-    return mana, picked
-
-
-STRATEGIES = {"smart": smart, "priciest": priciest, "cheapest": cheapest}
+STRATEGIES = {"smart": smart}
 
 
 # ---------- One fight ----------
@@ -82,11 +54,12 @@ def play(hero_key, strategy, level):
     boss_deck = deck.Deck(deck.default_deck(boss_key))
     hp, boss_hp = rules.PLAYER_HP, shop.boss_hp(level)
     army, enemy = [], []
-    # Deployment: both sides spend the starting pool before any cards are dealt
-    boss_mana = units.ai_deploy(boss, shop.enemy_starting_mana(level) + rules.starting_pool(level),
-                                  enemy, army, boss_deck.card_types(), [], level)
-    mana = units.ai_deploy(hero, rules.starting_pool(level), army, enemy,
-                             your_deck.card_types(), [], level)
+    # Deployment: both sides draw a hand and spend the starting pool on it
+    your_deck.refill()
+    boss_deck.refill()
+    boss_mana, _ = units.ai_play(boss, shop.enemy_starting_mana(level) + rules.starting_pool(level),
+                                 boss_deck, enemy, army, [], level)
+    mana, _ = strategy(hero, rules.starting_pool(level), your_deck, army, enemy, level)
     buys = []
     poison = units.new_poison()  # the heroes' poison, kept between fights
     result = "timeout"
@@ -94,16 +67,13 @@ def play(hero_key, strategy, level):
         cards = rules.make_deck()
         random.shuffle(cards)
         yours, theirs, board = cards[0:2], cards[2:4], cards[4:9]
+        your_deck.refill()  # every poker game: back to a hand of HAND_SIZE
+        boss_deck.refill()
         boss_mana += best_score(theirs + board) * rules.BOSS_MANA_RATE // 100
-        boss_mana, bought = units.ai_buy(boss, boss_mana, boss_deck.choices(), enemy, army,
-                                           [], level, deck.PICKS)
-        for card in bought:
-            boss_deck.take(card, [])
+        boss_mana, _ = units.ai_play(boss, boss_mana, boss_deck, enemy, army, [], level)
         mana += best_score(yours + board) + rules.MANA_PER_HAND
-        mana, bought = strategy(hero, mana, your_deck.choices(), army, enemy, level)
-        for card in bought:
-            your_deck.take(card, [])
-        buys.append(bool(bought))
+        mana, played = strategy(hero, mana, your_deck, army, enemy, level)
+        buys.append(bool(played))
         # The side that strikes first alternates every fight (you start)
         hp, boss_hp, _ = units.fight_round(army, enemy, hp, boss_hp, [],
                                            you_first=game % 2 == 1, poison=poison)
@@ -132,7 +102,7 @@ def idle_share(results):
 def report(level):
     print(f"--- Boss {level}: boss HP {shop.boss_hp(level)}, your HP {rules.PLAYER_HP}, "
           f"pool {rules.starting_pool(level)}, +{rules.MANA_PER_HAND}/hand, "
-          f"pick {deck.PICKS} troops")
+          f"hand of {deck.HAND_SIZE}")
     for hero_key in units.HEROES:
         print(f"  You: {units.HEROES[hero_key]['name']}")
         for name, strategy in STRATEGIES.items():
