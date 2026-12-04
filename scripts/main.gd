@@ -735,6 +735,7 @@ func choose_hero(key: String) -> void:
 	enemy_name_label.text = boss_label()
 	setup_log_styles()
 	world_map.boss_name = boss_label()
+	world_map.hero_key = key
 	world_map.reset()
 	write_log(["You play %s. Beware, %s!" % [Units.HEROES[key]["name"], boss_name()]])
 	show_map()

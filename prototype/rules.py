@@ -15,7 +15,7 @@ POOL_GROWTH = 100           # AND the boss, and how many more each later boss (s
                             # Sim: boss 1 ~91-96% wins, boss 3 ~72-84% (no unlocks or upgrades)
 BOSS_POINT_RATE = 50        # % of its hand score the AI boss gets: the player's edge. The armies
                             # are even, so this decides the difficulty (sim: 50 -> ~93% wins at boss 1)
-POINTS_PER_HAND = 5         # guaranteed points every poker game, even after a fold (sim: python sim.py tune)
+POINTS_PER_HAND = 15        # guaranteed points every poker game, even after a fold (sim: python sim.py tune)
 
 # Each hand type gives: (base points, multiplier).
 # Points = (base + value of the scoring cards) x multiplier.
