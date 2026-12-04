@@ -5,7 +5,7 @@ extends RefCounted
 
 # ---------- Settings (placeholder numbers, tune later) ----------
 
-const PLAYER_HP := 80   # your hero's HP (boss HP is in shop.gd)
+const PLAYER_HP := 200   # your hero's HP (boss HP is in shop.gd)
 const FOLD_CONSOLATION := 10  # mana for the player who did NOT fold
 const STARTING_POOL := 200    # mana to deploy troops before the first hand of boss 1, for you
 const POOL_GROWTH := 100      # AND the boss, and how many more each later boss (see starting_pool)

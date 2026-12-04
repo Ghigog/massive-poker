@@ -63,20 +63,20 @@ const BANDS := {"front": ["cheap melee", "melee", "tank", "support", "ranged"],
 # "insult": weakens every Gnome and Archer, then hits one, else hits the nearest troop,
 # "poison": every hit poisons the target, "cure": every CURE_EVERY turns, clears the
 # poison of its side and hero)
-const GNOME := {"name": "Gnome", "role": "melee", "key": "gnome", "cost": 25, "attack": 3, "hp": 14, "cooldown": 1,
+const GNOME := {"name": "Gnome", "role": "melee", "key": "gnome", "cost": 25, "attack": 18, "hp": 14, "cooldown": 1,
 	"rows": ["front"], "loot": 5}
-const ARCHER := {"name": "Elven Archer", "role": "ranged", "key": "archer", "cost": 70, "attack": 9, "hp": 18, "cooldown": 2,
+const ARCHER := {"name": "Elven Archer", "role": "ranged", "key": "archer", "cost": 70, "attack": 54, "hp": 18, "cooldown": 2,
 	"rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 2}
-const PHOENIX := {"name": "Phoenix", "role": "melee", "key": "phoenix", "cost": 100, "attack": 22, "hp": 35, "cooldown": 3,
+const PHOENIX := {"name": "Phoenix", "role": "melee", "key": "phoenix", "cost": 100, "attack": 132, "hp": 35, "cooldown": 3,
 	"rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15, "tier": 3, "unlock": 450, "from_boss": 3}
-const TURTLE := {"name": "Turtle", "role": "tank", "key": "turtle", "cost": 50, "attack": 3, "hp": 40, "cooldown": 1,
+const TURTLE := {"name": "Turtle", "role": "tank", "key": "turtle", "cost": 50, "attack": 18, "hp": 40, "cooldown": 1,
 	"rows": ["front"], "ability": "shell", "from_boss": 4, "loot": 10, "tier": 2, "unlock": 300, "taunt": true}
 # Unlockable cards: plain stats for now (tricks later). Tuned with python sim.py cards
-const FROG := {"name": "Mini Battle Frog", "role": "melee", "key": "frog", "cost": 30, "attack": 4, "hp": 12, "cooldown": 1,
+const FROG := {"name": "Mini Battle Frog", "role": "melee", "key": "frog", "cost": 30, "attack": 24, "hp": 12, "cooldown": 1,
 	"rows": ["front"], "ability": "cure", "loot": 5, "tier": 1, "unlock": 150}
-const PIRANHA := {"name": "Piranha Plant", "role": "melee", "key": "piranha", "cost": 60, "attack": 8, "hp": 30, "cooldown": 2,
+const PIRANHA := {"name": "Piranha Plant", "role": "melee", "key": "piranha", "cost": 60, "attack": 48, "hp": 30, "cooldown": 2,
 	"rows": ["front"], "loot": 10, "tier": 2, "unlock": 300}  # in the back row it was too weak (sim)
-const BEAR := {"name": "Giant Mechanical Bear", "role": "tank", "key": "bear", "cost": 130, "attack": 17, "hp": 70,
+const BEAR := {"name": "Giant Mechanical Bear", "role": "tank", "key": "bear", "cost": 130, "attack": 102, "hp": 70,
 	"cooldown": 2, "rows": ["front"], "loot": 15, "tier": 3, "unlock": 450, "taunt": true}
 # Variants: every troop has a second card, the same troop in another colour with slightly
 # different stats (same ability, rows, cooldown, favourite target and price): 7 troops + 7
@@ -85,37 +85,37 @@ const BEAR := {"name": "Giant Mechanical Bear", "role": "tank", "key": "bear", "
 # shop upgrades and sounds (base_key). hue: how far its drawing's colours turn round the
 # colour wheel (UnitArt). from_boss: the AI boss gets it one boss after the base troop.
 # Generated from prototype/units.py (PIETR_VARIANTS, GOBLIN_VARIANTS): keep them the same.
-const GNOME_BRAWLER := {"name": "Gnome Brawler", "role": "melee", "key": "gnome_brawler", "cost": 25, "attack": 4, "hp": 11, "cooldown": 1, "rows": ["front"], "loot": 5, "base": "Gnome", "base_key": "gnome", "hue": 0.35, "from_boss": 2, "tier": 1, "unlock": 150}
-const LONGBOW := {"name": "Elven Longbow", "role": "ranged", "key": "longbow", "cost": 70, "attack": 11, "hp": 15, "cooldown": 2, "rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 3, "base": "Elven Archer", "base_key": "archer", "hue": 0.55}
-const FROST_PHOENIX := {"name": "Frost Phoenix", "role": "melee", "key": "frost_phoenix", "cost": 100, "attack": 18, "hp": 42, "cooldown": 3, "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15, "tier": 3, "unlock": 450, "from_boss": 4, "base": "Phoenix", "base_key": "phoenix", "hue": 0.55}
-const SNAPPING_TURTLE := {"name": "Snapping Turtle", "role": "tank", "key": "snapping_turtle", "cost": 50, "attack": 5, "hp": 34, "cooldown": 1, "rows": ["front"], "ability": "shell", "from_boss": 5, "loot": 10, "tier": 2, "unlock": 300, "base": "Turtle", "base_key": "turtle", "hue": 0.75, "taunt": true}
-const TOAD := {"name": "Mini Battle Toad", "role": "melee", "key": "toad", "cost": 30, "attack": 3, "hp": 15, "cooldown": 1, "rows": ["front"], "ability": "cure", "loot": 5, "tier": 1, "unlock": 150, "base": "Mini Battle Frog", "base_key": "frog", "hue": 0.6, "from_boss": 3}
-const FLYTRAP := {"name": "Venus Flytrap", "role": "melee", "key": "flytrap", "cost": 60, "attack": 10, "hp": 25, "cooldown": 2, "rows": ["front"], "loot": 10, "tier": 2, "unlock": 300, "base": "Piranha Plant", "base_key": "piranha", "hue": 0.4, "from_boss": 4}
-const PANDA := {"name": "Giant Mechanical Panda", "role": "tank", "key": "panda", "cost": 130, "attack": 14, "hp": 80, "cooldown": 2, "rows": ["front"], "loot": 15, "tier": 3, "unlock": 450, "base": "Giant Mechanical Bear", "base_key": "bear", "hue": 0.5, "from_boss": 5, "taunt": true}
+const GNOME_BRAWLER := {"name": "Gnome Brawler", "role": "melee", "key": "gnome_brawler", "cost": 25, "attack": 24, "hp": 11, "cooldown": 1, "rows": ["front"], "loot": 5, "base": "Gnome", "base_key": "gnome", "hue": 0.35, "from_boss": 2, "tier": 1, "unlock": 150}
+const LONGBOW := {"name": "Elven Longbow", "role": "ranged", "key": "longbow", "cost": 70, "attack": 66, "hp": 15, "cooldown": 2, "rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 3, "base": "Elven Archer", "base_key": "archer", "hue": 0.55}
+const FROST_PHOENIX := {"name": "Frost Phoenix", "role": "melee", "key": "frost_phoenix", "cost": 100, "attack": 108, "hp": 42, "cooldown": 3, "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15, "tier": 3, "unlock": 450, "from_boss": 4, "base": "Phoenix", "base_key": "phoenix", "hue": 0.55}
+const SNAPPING_TURTLE := {"name": "Snapping Turtle", "role": "tank", "key": "snapping_turtle", "cost": 50, "attack": 30, "hp": 34, "cooldown": 1, "rows": ["front"], "ability": "shell", "from_boss": 5, "loot": 10, "tier": 2, "unlock": 300, "base": "Turtle", "base_key": "turtle", "hue": 0.75, "taunt": true}
+const TOAD := {"name": "Mini Battle Toad", "role": "melee", "key": "toad", "cost": 30, "attack": 18, "hp": 15, "cooldown": 1, "rows": ["front"], "ability": "cure", "loot": 5, "tier": 1, "unlock": 150, "base": "Mini Battle Frog", "base_key": "frog", "hue": 0.6, "from_boss": 3}
+const FLYTRAP := {"name": "Venus Flytrap", "role": "melee", "key": "flytrap", "cost": 60, "attack": 60, "hp": 25, "cooldown": 2, "rows": ["front"], "loot": 10, "tier": 2, "unlock": 300, "base": "Piranha Plant", "base_key": "piranha", "hue": 0.4, "from_boss": 4}
+const PANDA := {"name": "Giant Mechanical Panda", "role": "tank", "key": "panda", "cost": 130, "attack": 84, "hp": 80, "cooldown": 2, "rows": ["front"], "loot": 15, "tier": 3, "unlock": 450, "base": "Giant Mechanical Bear", "base_key": "bear", "hue": 0.5, "from_boss": 5, "taunt": true}
 const PIETR_UNITS := [GNOME, ARCHER, PHOENIX, TURTLE, FROG, PIRANHA, BEAR,
 	GNOME_BRAWLER, LONGBOW, FROST_PHOENIX, SNAPPING_TURTLE, TOAD, FLYTRAP, PANDA]
 
-const GOBLIN := {"name": "Inebriated Goblin", "role": "melee", "key": "goblin", "cost": 20, "attack": 4, "hp": 8, "cooldown": 1,
+const GOBLIN := {"name": "Inebriated Goblin", "role": "melee", "key": "goblin", "cost": 20, "attack": 24, "hp": 8, "cooldown": 1,
 	"rows": ["front"], "ability": "drunk", "loot": 5}
-const SKELLY := {"name": "Mr Skelly", "role": "ranged", "key": "skelly", "cost": 60, "attack": 3, "hp": 14, "cooldown": 3,
+const SKELLY := {"name": "Mr Skelly", "role": "ranged", "key": "skelly", "cost": 60, "attack": 18, "hp": 14, "cooldown": 3,
 	"rows": ["back"], "ability": "wheel", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 2}
 const KONDOR := {"name": "Bulbous Kondor", "role": "tank", "key": "kondor", "cost": 100, "attack": 0, "hp": 50, "cooldown": 2,
-	"rows": ["front"], "ability": "support", "bite": 18, "bite_cooldown": 4, "loot": 15, "tier": 3, "unlock": 450, "from_boss": 3, "taunt": true}
-const HARPY := {"name": "Harpy", "role": "support", "key": "harpy", "cost": 40, "attack": 3, "hp": 10, "cooldown": 2,
+	"rows": ["front"], "ability": "support", "bite": 108, "bite_cooldown": 4, "loot": 15, "tier": 3, "unlock": 450, "from_boss": 3, "taunt": true}
+const HARPY := {"name": "Harpy", "role": "support", "key": "harpy", "cost": 40, "attack": 18, "hp": 10, "cooldown": 2,
 	"rows": ["back"], "ability": "insult", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 4}
-const BEES := {"name": "Swarm of Bees", "role": "melee", "key": "bees", "cost": 25, "attack": 4, "hp": 9, "cooldown": 1,
+const BEES := {"name": "Swarm of Bees", "role": "melee", "key": "bees", "cost": 25, "attack": 24, "hp": 9, "cooldown": 1,
 	"rows": ["front"], "ability": "poison", "loot": 5, "tier": 1, "unlock": 150}
-const HELICOPTER := {"name": "Helicopter", "role": "ranged", "key": "helicopter", "cost": 70, "attack": 10, "hp": 20,
+const HELICOPTER := {"name": "Helicopter", "role": "ranged", "key": "helicopter", "cost": 70, "attack": 60, "hp": 20,
 	"cooldown": 2, "rows": ["back"], "loot": 10, "tier": 2, "unlock": 300}
-const HORSEMAN := {"name": "Headless Horseman", "role": "melee", "key": "horseman", "cost": 130, "attack": 18, "hp": 56,
+const HORSEMAN := {"name": "Headless Horseman", "role": "melee", "key": "horseman", "cost": 130, "attack": 108, "hp": 56,
 	"cooldown": 2, "rows": ["front"], "loot": 15, "tier": 3, "unlock": 450}
-const HUNGOVER_GOBLIN := {"name": "Hungover Goblin", "role": "melee", "key": "hungover_goblin", "cost": 20, "attack": 3, "hp": 10, "cooldown": 1, "rows": ["front"], "ability": "drunk", "loot": 5, "base": "Inebriated Goblin", "base_key": "goblin", "hue": 0.6, "from_boss": 2, "tier": 1, "unlock": 150}
-const MRS_SKELLY := {"name": "Mrs Skelly", "role": "ranged", "key": "mrs_skelly", "cost": 60, "attack": 4, "hp": 12, "cooldown": 3, "rows": ["back"], "ability": "wheel", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 3, "base": "Mr Skelly", "base_key": "skelly", "hue": 0.8}
-const BALD_KONDOR := {"name": "Bald Kondor", "role": "tank", "key": "bald_kondor", "cost": 100, "attack": 0, "hp": 42, "cooldown": 2, "rows": ["front"], "ability": "support", "bite": 22, "bite_cooldown": 4, "loot": 15, "tier": 3, "unlock": 450, "from_boss": 4, "base": "Bulbous Kondor", "base_key": "kondor", "hue": 0.5, "taunt": true}
-const SHRIEKING_HARPY := {"name": "Shrieking Harpy", "role": "support", "key": "shrieking_harpy", "cost": 40, "attack": 2, "hp": 13, "cooldown": 2, "rows": ["back"], "ability": "insult", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 5, "base": "Harpy", "base_key": "harpy", "hue": 0.4}
-const WASPS := {"name": "Swarm of Wasps", "role": "melee", "key": "wasps", "cost": 25, "attack": 5, "hp": 7, "cooldown": 1, "rows": ["front"], "ability": "poison", "loot": 5, "tier": 1, "unlock": 150, "base": "Swarm of Bees", "base_key": "bees", "hue": 0.9, "from_boss": 3}
-const GYROCOPTER := {"name": "Gyrocopter", "role": "ranged", "key": "gyrocopter", "cost": 70, "attack": 8, "hp": 25, "cooldown": 2, "rows": ["back"], "loot": 10, "tier": 2, "unlock": 300, "base": "Helicopter", "base_key": "helicopter", "hue": 0.5, "from_boss": 4}
-const HORSEWOMAN := {"name": "Headless Horsewoman", "role": "melee", "key": "horsewoman", "cost": 130, "attack": 21, "hp": 48, "cooldown": 2, "rows": ["front"], "loot": 15, "tier": 3, "unlock": 450, "base": "Headless Horseman", "base_key": "horseman", "hue": 0.75, "from_boss": 5}
+const HUNGOVER_GOBLIN := {"name": "Hungover Goblin", "role": "melee", "key": "hungover_goblin", "cost": 20, "attack": 18, "hp": 10, "cooldown": 1, "rows": ["front"], "ability": "drunk", "loot": 5, "base": "Inebriated Goblin", "base_key": "goblin", "hue": 0.6, "from_boss": 2, "tier": 1, "unlock": 150}
+const MRS_SKELLY := {"name": "Mrs Skelly", "role": "ranged", "key": "mrs_skelly", "cost": 60, "attack": 24, "hp": 12, "cooldown": 3, "rows": ["back"], "ability": "wheel", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 3, "base": "Mr Skelly", "base_key": "skelly", "hue": 0.8}
+const BALD_KONDOR := {"name": "Bald Kondor", "role": "tank", "key": "bald_kondor", "cost": 100, "attack": 0, "hp": 42, "cooldown": 2, "rows": ["front"], "ability": "support", "bite": 132, "bite_cooldown": 4, "loot": 15, "tier": 3, "unlock": 450, "from_boss": 4, "base": "Bulbous Kondor", "base_key": "kondor", "hue": 0.5, "taunt": true}
+const SHRIEKING_HARPY := {"name": "Shrieking Harpy", "role": "support", "key": "shrieking_harpy", "cost": 40, "attack": 12, "hp": 13, "cooldown": 2, "rows": ["back"], "ability": "insult", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 5, "base": "Harpy", "base_key": "harpy", "hue": 0.4}
+const WASPS := {"name": "Swarm of Wasps", "role": "melee", "key": "wasps", "cost": 25, "attack": 30, "hp": 7, "cooldown": 1, "rows": ["front"], "ability": "poison", "loot": 5, "tier": 1, "unlock": 150, "base": "Swarm of Bees", "base_key": "bees", "hue": 0.9, "from_boss": 3}
+const GYROCOPTER := {"name": "Gyrocopter", "role": "ranged", "key": "gyrocopter", "cost": 70, "attack": 48, "hp": 25, "cooldown": 2, "rows": ["back"], "loot": 10, "tier": 2, "unlock": 300, "base": "Helicopter", "base_key": "helicopter", "hue": 0.5, "from_boss": 4}
+const HORSEWOMAN := {"name": "Headless Horsewoman", "role": "melee", "key": "horsewoman", "cost": 130, "attack": 126, "hp": 48, "cooldown": 2, "rows": ["front"], "loot": 15, "tier": 3, "unlock": 450, "base": "Headless Horseman", "base_key": "horseman", "hue": 0.75, "from_boss": 5}
 const GOBLIN_UNITS := [GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN,
 	HUNGOVER_GOBLIN, MRS_SKELLY, BALD_KONDOR, SHRIEKING_HARPY, WASPS, GYROCOPTER, HORSEWOMAN]
 
