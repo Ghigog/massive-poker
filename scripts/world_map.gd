@@ -405,7 +405,7 @@ func draw_hero(pos: Vector2) -> void:
 func draw_walking_king(p: Vector2, bob: float) -> void:
 	# A small purple grump with a gold crown, waddling side to side as he walks.
 	var tilt := bob * 0.06
-	draw_set_transform(p + Vector2(0, 8), tilt, Vector2(1, 1.15))
+	draw_set_transform(Vector2(-view_x, 0) + p + Vector2(0, 8), tilt, Vector2(1, 1.15))  # the map scrolls
 	draw_circle(Vector2.ZERO, 13, Color("#7b1fa2"))
 	draw_arc(Vector2.ZERO, 13, 0, TAU, 24, Color.BLACK, 1.5)
 	for eye_x in [-5, 5]:
@@ -415,7 +415,7 @@ func draw_walking_king(p: Vector2, bob: float) -> void:
 	var crown := PackedVector2Array([Vector2(-8, -10), Vector2(-8, -19), Vector2(-4, -14),
 			Vector2(0, -21), Vector2(4, -14), Vector2(8, -19), Vector2(8, -10)])
 	draw_colored_polygon(crown, Color.GOLD)
-	draw_set_transform(Vector2.ZERO)
+	draw_set_transform(Vector2(-view_x, 0))  # back to map coordinates
 
 
 func label(center: Vector2, text: String, font_size: int, colour: Color) -> void:
