@@ -39,6 +39,7 @@ const BET_COLOURS := {"min": Color("#9e9d24"), "half pot": Color("#ef6c00"),
 	"pot": Color("#d84315"), "all-in": Color("#b71c1c")}
 const GO_COLOUR := Color("#1565c0")        # confirm hand, deal cards
 const FIGHT_COLOUR := Color("#6a1b9a")
+const BET_PILES := {"min": "small", "half pot": "medium", "pot": "large", "all-in": "large"}
 const FIGHT_SPEEDS := [1, 2, 5]
 const MAX_LOG_LINES := 400
 # Look for Trouble (trouble.gd) is being redesigned as a risky move: hidden until then.
@@ -111,6 +112,8 @@ var enemy_views := []   # CardView nodes: the enemy's 2 cards
 var board_views := []   # the 5 table cards
 var player_views := []  # your 2 cards
 var deck: Control       # the pile the cards fly out of
+var enemy_pile: ChipPile  # the boss's bet this round: a small, medium or large pile of chips
+var enemy_bet := {}       # {"street", "size", "amount"} of the boss's last bet or raise
 var field: BattleField
 var artefact_row: HBoxContainer
 var hand_label: Label
@@ -211,6 +214,11 @@ func build_layout() -> void:
 	enemy_row.add_child(enemy_gap)
 	for i in 2:
 		enemy_views.append(make_slot(enemy_row))
+	var pile_spot := Control.new()  # takes no room, so the row stays lined up with yours
+	enemy_row.add_child(pile_spot)
+	enemy_pile = ChipPile.new()  # the boss's bet this betting round
+	enemy_pile.position = Vector2(4, 0)
+	pile_spot.add_child(enemy_pile)
 
 	# The table: the deck and 5 shared cards on green felt
 	var table := PanelContainer.new()
@@ -844,6 +852,7 @@ func start_poker_game() -> void:
 	trouble_wait = max(0, trouble_wait - 1)
 	dealer = PokerGame.OTHER[dealer]
 	selected = []
+	enemy_bet = {}
 	pending_artefact = null
 	phase = "dealing"
 	refresh()
@@ -885,7 +894,11 @@ func enemy_turns() -> void:
 			await wait(timed(ENEMY_THINK))
 			var choice := hand.enemy_choice()
 			var to_call := hand.to_call("enemy")
+			var before: int = chips["enemy"]
 			hand.act("enemy", choice[0], log, choice[1])
+			if choice[0] == "raise":  # the pile shows how big the bet was meant to be
+				enemy_bet = {"street": hand.street, "size": BET_PILES[choice[1]],
+						"amount": before - chips["enemy"]}
 			play_bet_sound("enemy", choice[0], to_call)
 			if choice[0] == "fold":
 				show_fold_stamp(enemy_views)
@@ -1495,6 +1508,9 @@ func refresh() -> void:
 	badges["you chips"].set_value(chips["you"])
 	badges["you points"].set_value(points)
 	badges["pot"].set_value(hand.pot if hand else 0)
+	var betting_now: bool = hand != null and not hand.betting_done and not enemy_bet.is_empty() \
+			and enemy_bet["street"] == hand.street
+	enemy_pile.show_bet(enemy_bet["size"] if betting_now else "", enemy_bet.get("amount", 0))
 
 	update_card_flags()
 	update_hand_label()

@@ -24,6 +24,7 @@ Lives in the root Godot project: `scenes/main.tscn` (main scene) and `scripts/`.
 | scripts/compendium.gd | (new) | the unit book (top-left button): drawings, stats, abilities |
 | scripts/unit_art.gd | (new) | crude unit drawings used on the field, buy buttons and compendium |
 | scripts/stat_badge.gd | (new) | coloured chips / points / pot counters |
+| scripts/chip_pile.gd | (new) | the boss's bet this round as a small / medium / large pile of chips |
 | scripts/world_map.gd | (new) | top-down map with waypoints between bosses (Godot only) |
 | scripts/tools/make_unit_sounds.gd | (new) | makes recruit_<unit key>.wav for all 14 units (run headless with --script) |
 
