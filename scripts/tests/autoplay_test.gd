@@ -36,22 +36,14 @@ func _process(_delta):
 		"map":
 			if main.world_map.state == "choosing":
 				main.world_map.travel(main.world_map.choices().pick_random())
-		"deploy":
-			if main.game_number == 0 and main.boss_level == 1:  # the pause menu stops time
+		"betting":
+			if main.game_number == 1 and main.boss_level == 1 and main.hand.to_act == "you" \
+					and main.hand.street == 0:  # the pause menu stops time
 				var scale := Engine.time_scale
 				main.show_pause_menu()
 				assert(Engine.time_scale == 0 and main.overlay.visible, "pause menu should pause")
 				main.close_popup()
 				assert(Engine.time_scale == scale, "resume should restore the speed")
-			var types: Array = main.your_deck.card_types()
-			if randf() < 0.5:  # Shift+click: as many as the points allow
-				main.buy_in_row(types[0], types[0]["rows"][0], true)
-				assert(main.points < types[0]["cost"], "buy max should spend the points")
-			while main.points >= types[0]["cost"]:  # spend the whole pool
-				var t: Dictionary = types.filter(func(x): return x["cost"] <= main.points).pick_random()
-				main.buy_in_row(t, t["rows"][0])
-			main.start_poker_game()
-		"betting":
 			if main.hand.to_act == "you":
 				var lens: Array = main.artefacts.filter(func(a): return a.target == "table" and a.ready())
 				if not lens.is_empty() and main.hand.board.is_empty():
@@ -79,6 +71,11 @@ func _process(_delta):
 
 
 				return false
+			var first: Array = main.your_deck.choices()
+			if main.game_number == 1 and randf() < 0.5 and not first.is_empty():
+				# Shift+click: as many as the points allow (the starting pool is spent here)
+				main.buy_in_row(first[0], first[0]["rows"][0], true)
+				assert(main.points < first[0]["cost"], "buy max should spend the points")
 			main.stance = Units.STANCES.pick_random()
 			stances_used[main.stance] = stances_used.get(main.stance, 0) + 1
 			for t in main.your_deck.choices():
@@ -91,6 +88,10 @@ func _process(_delta):
 							main.buy_in_row(t, t["rows"][0])
 							assert(main.army.size() == before + 2, "couldn't buy a picked type twice")
 			assert(main.picked.size() <= TroopDeck.PICKS, "picked more than 3 troops")
+			for name in main.picked:  # spend the rest (the starting pool) on the picked troops
+				var t: Dictionary = TroopDeck.unit_type(main.hero_key, name)
+				while main.points >= t["cost"]:
+					main.buy_in_row(t, t["rows"][0])
 			var backs := Units.row_of(main.army, "back")
 			var marches: Array = main.artefacts.filter(func(a): return a.target == "back troop")
 			if not marches.is_empty() and not backs.is_empty():
