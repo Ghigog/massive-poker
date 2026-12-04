@@ -173,14 +173,14 @@ def available(unit_type, boss_level):
     return boss_level >= unit_type.get("from_boss", 1)
 
 
-def buy_unit(unit_type, army, points, log, owner, row=None):
-    if points < unit_type["cost"]:
-        log.append("Not enough points.")
-        return points
+def buy_unit(unit_type, army, mana, log, owner, row=None):
+    if mana < unit_type["cost"]:
+        log.append("Not enough mana.")
+        return mana
     unit = Unit(unit_type, row)
     army.append(unit)
     log.append(f"{owner} recruits a {unit.name} ({unit.row} row)!")
-    return points - unit_type["cost"]
+    return mana - unit_type["cost"]
 
 
 def row_of(army, row):
@@ -642,7 +642,7 @@ def goblin_wish(army, opponent, boss_level=1):
 
 
 # The two armies are balanced against each other (sim: about the same win rate whichever
-# hero you play). The boss's handicap is rules.BOSS_POINT_RATE.
+# hero you play). The boss's handicap is rules.BOSS_MANA_RATE.
 HEROES = {
     "pietr": {"name": "Pietr", "units": PIETR_UNITS, "opening": PIETR_OPENING,
               "wish": pietr_wish},
@@ -659,40 +659,40 @@ def title(name):
 
 # ---------- AI shopping ----------
 
-def ai_deploy(hero, points, army, opponent, card_types, log, boss_level=1):
+def ai_deploy(hero, mana, army, opponent, card_types, log, boss_level=1):
     """An AI hero's deployment, before any cards are dealt: its opening army (the units
-    it has at this boss), then what it wants most from its deck until the points run out.
+    it has at this boss), then what it wants most from its deck until the mana run out.
     card_types: the different units in its deck."""
     owner = title(hero["name"])
     for unit_type in hero["opening"]:
-        if unit_type in card_types and points >= unit_type["cost"]:
-            points = buy_unit(unit_type, army, points, log, owner)
+        if unit_type in card_types and mana >= unit_type["cost"]:
+            mana = buy_unit(unit_type, army, mana, log, owner)
     while True:
-        affordable = [t for t in card_types if t["cost"] <= points]
+        affordable = [t for t in card_types if t["cost"] <= mana]
         if not affordable:
-            return points
+            return mana
         wish = hero["wish"](army, opponent, boss_level)
         card = wish if wish in affordable else max(affordable, key=lambda t: t["cost"])
-        points = buy_unit(card, army, points, log, owner)
+        mana = buy_unit(card, army, mana, log, owner)
 
 
-def ai_buy(hero, points, choices, army, opponent, log, boss_level=1, picks=3):
+def ai_buy(hero, mana, choices, army, opponent, log, boss_level=1, picks=3):
     """The AI picks up to `picks` troop types from `choices` (the different units left in
     its deck) and buys as many of them as it likes: the troop it wants most, otherwise the
     priciest it can afford. It saves up if a wanted troop is nearly affordable.
-    Returns (points left, the types it picked: each uses one card)."""
+    Returns (mana left, the types it picked: each uses one card)."""
     picked = []
     while True:
         allowed = picked if len(picked) >= picks else picked + [c for c in choices if c not in picked]
         wish = hero["wish"](army, opponent, boss_level)
-        affordable = [card for card in allowed if card["cost"] <= points]
-        if wish in allowed and wish not in affordable and points >= wish["cost"] // 2:
+        affordable = [card for card in allowed if card["cost"] <= mana]
+        if wish in allowed and wish not in affordable and mana >= wish["cost"] // 2:
             log.append(f"{title(hero['name'])} is saving up for a {wish['name']}...")
             break
         if not affordable:
             break
         card = wish if wish in affordable else max(affordable, key=lambda c: c["cost"])
-        points = buy_unit(card, army, points, log, title(hero["name"]))
+        mana = buy_unit(card, army, mana, log, title(hero["name"]))
         if card not in picked:
             picked.append(card)
-    return points, picked
+    return mana, picked

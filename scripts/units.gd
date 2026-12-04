@@ -88,7 +88,7 @@ const HORSEMAN := {"name": "Headless Horseman", "role": "melee", "key": "horsema
 	"cooldown": 2, "rows": ["front"], "loot": 15, "tier": 3, "unlock": 450}
 const GOBLIN_UNITS := [GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN]
 
-# Each boss fight opens with a pool of points (Rules.starting_pool). An AI hero buys its
+# Each boss fight opens with a pool of mana (Rules.starting_pool). An AI hero buys its
 # opening army in this order (the units it has at this boss), then fills up from its deck.
 # You choose. (3 Gnomes, 2 Archers and a Phoenix, or 3 Goblins, 2 Skellies, a Kondor.)
 const OPENING_ARMY := [GOBLIN, GOBLIN, GOBLIN, SKELLY, SKELLY, KONDOR]
@@ -97,7 +97,7 @@ const PIETR_OPENING := [GNOME, GNOME, GNOME, ARCHER, ARCHER, PHOENIX]
 # You pick a hero at the start of a run; the other one is the boss.
 # name: how the logs call the hero. The two armies are balanced against each other
 # (sim: about the same win rate whichever hero you play). The boss's handicap is
-# Rules.BOSS_POINT_RATE.
+# Rules.BOSS_MANA_RATE.
 const HEROES := {
 	"pietr": {"name": "Pietr", "units": PIETR_UNITS, "opening": PIETR_OPENING},
 	"goblin_king": {"name": "the Goblin King", "units": GOBLIN_UNITS, "opening": OPENING_ARMY},
@@ -111,15 +111,15 @@ const ROW_HELP := {
 }
 
 
-static func buy_unit(unit_type: Dictionary, army: Array, points: int, log: Array,
+static func buy_unit(unit_type: Dictionary, army: Array, mana: int, log: Array,
 		owner: String, row := "") -> int:
-	if points < unit_type["cost"]:
-		log.append("Not enough points.")
-		return points
+	if mana < unit_type["cost"]:
+		log.append("Not enough mana.")
+		return mana
 	var unit := Unit.new(unit_type, row)
 	army.append(unit)
 	log.append("%s recruits a %s (%s row)!" % [owner, unit.name, unit.row])
-	return points - unit_type["cost"]
+	return mana - unit_type["cost"]
 
 
 static func available(unit_type: Dictionary, boss_level: int) -> bool:
@@ -604,20 +604,20 @@ static func goblin_wish(army: Array, opponent: Array, boss_level := 1) -> Dictio
 
 # ---------- AI shopping ----------
 
-static func ai_deploy(hero_key: String, points: int, army: Array, opponent: Array,
+static func ai_deploy(hero_key: String, mana: int, army: Array, opponent: Array,
 		card_types: Array, log: Array, boss_level := 1) -> int:
 	# An AI hero's deployment, before any cards are dealt: its opening army (the units it
-	# has at this boss), then what it wants most from its deck until the points run out.
+	# has at this boss), then what it wants most from its deck until the mana run out.
 	# card_types: the different units in its deck.
 	var hero: Dictionary = HEROES[hero_key]
 	var owner := title(hero["name"])
 	for unit_type in hero["opening"]:
-		if unit_type in card_types and points >= unit_type["cost"]:
-			points = buy_unit(unit_type, army, points, log, owner)
+		if unit_type in card_types and mana >= unit_type["cost"]:
+			mana = buy_unit(unit_type, army, mana, log, owner)
 	while true:
-		var affordable := card_types.filter(func(t): return t["cost"] <= points)
+		var affordable := card_types.filter(func(t): return t["cost"] <= mana)
 		if affordable.is_empty():
-			return points
+			return mana
 		var wanted := wish(hero_key, army, opponent, boss_level)
 		var card: Dictionary = affordable[0]
 		for other in affordable:
@@ -625,16 +625,16 @@ static func ai_deploy(hero_key: String, points: int, army: Array, opponent: Arra
 				card = other
 		if wanted in affordable:
 			card = wanted
-		points = buy_unit(card, army, points, log, owner)
-	return points
+		mana = buy_unit(card, army, mana, log, owner)
+	return mana
 
 
-static func ai_buy(hero_key: String, points: int, choices: Array, army: Array, opponent: Array,
+static func ai_buy(hero_key: String, mana: int, choices: Array, army: Array, opponent: Array,
 		log: Array, boss_level := 1, picks := 3) -> Array:
 	# The AI picks up to `picks` troop types from `choices` (the different units left in its
 	# deck) and buys as many of them as it likes: the troop it wants most, otherwise the
 	# priciest it can afford. It saves up if a wanted troop is nearly affordable.
-	# Returns [points left, the types it picked: each uses one card].
+	# Returns [mana left, the types it picked: each uses one card].
 	var owner := title(HEROES[hero_key]["name"])
 	var picked := []
 	while true:
@@ -642,8 +642,8 @@ static func ai_buy(hero_key: String, points: int, choices: Array, army: Array, o
 		if picked.size() < picks:
 			allowed += choices.filter(func(c): return not c in picked)
 		var wanted := wish(hero_key, army, opponent, boss_level)
-		var affordable := allowed.filter(func(card): return card["cost"] <= points)
-		if wanted in allowed and not wanted in affordable and points >= wanted["cost"] / 2:
+		var affordable := allowed.filter(func(card): return card["cost"] <= mana)
+		if wanted in allowed and not wanted in affordable and mana >= wanted["cost"] / 2:
 			log.append("%s is saving up for a %s..." % [owner, wanted["name"]])
 			break
 		if affordable.is_empty():
@@ -654,7 +654,7 @@ static func ai_buy(hero_key: String, points: int, choices: Array, army: Array, o
 				card = other
 		if wanted in affordable:
 			card = wanted
-		points = buy_unit(card, army, points, log, owner)
+		mana = buy_unit(card, army, mana, log, owner)
 		if not card in picked:
 			picked.append(card)
-	return [points, picked]
+	return [mana, picked]

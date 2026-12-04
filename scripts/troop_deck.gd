@@ -3,7 +3,7 @@ extends RefCounted
 ## Your personal deck of troop cards (not the poker deck). Port of prototype/deck.py.
 ##
 ## Every card is a troop type. After each poker game you choose up to PICKS different units
-## from your draw pile and buy as many of them as your points allow. Each type you pick uses
+## from your draw pile and buy as many of them as your mana allow. Each type you pick uses
 ## one card: it goes to the discard pile (the troops stay on the field). So the deck decides
 ## which troops you can get: once your Phoenix cards are used, no Phoenix until the
 ## reshuffle. When the draw pile runs out, the discard pile is shuffled back in.

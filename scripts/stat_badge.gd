@@ -1,12 +1,12 @@
 class_name StatBadge
 extends Control
-## A number you should keep an eye on: chips, points, essence or the pot.
+## A number you should keep an eye on: chips, mana, essence or the pot.
 ## Each kind has its own colour and little icon. When the number changes, the badge
 ## pops and the difference floats up from it (green when it grows, red when it shrinks).
 
-const COLOURS := {"chips": Color("#ffca28"), "points": Color("#7ee787"),
+const COLOURS := {"chips": Color("#ffca28"), "mana": Color("#64b5f6"),
 	"essence": Color("#18ffff"), "pot": Color("#ffb300")}
-const CAPTIONS := {"chips": "CHIPS", "points": "POINTS", "essence": "ESSENCE", "pot": "POT"}
+const CAPTIONS := {"chips": "CHIPS", "mana": "MANA", "essence": "ESSENCE", "pot": "POT"}
 
 var kind: String
 var value := 0
@@ -73,13 +73,7 @@ func draw_icon(c: Vector2, colour: Color) -> void:
 				var y := c.y + 7 - i * 5
 				draw_colored_polygon(UnitArt.ellipse(Vector2(c.x, y + 2), 10, 4), colour.darkened(0.45))
 				draw_colored_polygon(UnitArt.ellipse(Vector2(c.x, y), 10, 4), colour)
-		"points":  # a star
-			var star := PackedVector2Array()
-			for i in 10:
-				var radius := 11.0 if i % 2 == 0 else 4.5
-				star.append(c + Vector2.from_angle(-PI / 2 + PI * i / 5) * radius)
-			draw_colored_polygon(star, colour)
-		"essence":  # a crystal
+		"mana", "essence":  # a crystal
 			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -12), c + Vector2(8, -2),
 					c + Vector2(0, 12), c + Vector2(-8, -2)]), colour)
 			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -12), c + Vector2(8, -2),
