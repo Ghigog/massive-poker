@@ -3,11 +3,11 @@ extends RefCounted
 ## Look for Trouble: the high-risk, high-reward gamble pile. Port of prototype/trouble.py.
 ##
 ## Three cards of different ranks are dealt face down and you pick one. If it's the highest
-## of the three (a 1 in 3 chance), you win big: points, all your HP back and chips. If not,
+## of the three (a 1 in 3 chance), you win big: mana, all your HP back and chips. If not,
 ## your whole army runs away. Usable once every COOLDOWN poker games, while you deploy or buy.
 
 const COOLDOWN := 4         # poker games between two uses
-const WIN_POINTS := 150     # what a win gives: points...
+const WIN_MANA := 150     # what a win gives: mana...
 const WIN_CHIPS := 200      # ...chips, and all your HP back
 
 
@@ -29,12 +29,12 @@ static func is_win(cards: Array, pick: int) -> bool:
 
 
 static func resolve(cards: Array, pick: int, army: Array, log: Array) -> bool:
-	# Turns the cards over. A win returns true (the caller adds WIN_POINTS, WIN_CHIPS and
+	# Turns the cards over. A win returns true (the caller adds WIN_MANA, WIN_CHIPS and
 	# heals the hero); a loss empties the army and returns false.
 	log.append("You pick %s. The cards: %s." % [Rules.card_name(cards[pick]), Rules.cards_text(cards)])
 	if is_win(cards, pick):
-		log.append("Trouble found, trouble beaten! +%d points, +%d chips and all your HP back."
-				% [WIN_POINTS, WIN_CHIPS])
+		log.append("Trouble found, trouble beaten! +%d mana, +%d chips and all your HP back."
+				% [WIN_MANA, WIN_CHIPS])
 		return true
 	log.append("Trouble found you instead... your whole army (%d troops) runs away!" % army.size())
 	army.clear()

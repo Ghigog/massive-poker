@@ -14,8 +14,8 @@ BOSS_CHIPS_GROWTH = 100 # ...and how many more each later boss brings (was 200: 
 
 # Costs are in chips (50 to 250). The hero shop opens after every boss: upgrades for you.
 HERO_ITEMS = [
-    {"name": "Combat Training", "cost": 50, "key": "point_bonus", "value": 5,
-     "description": "+5% points from scoring hands"},
+    {"name": "Combat Training", "cost": 50, "key": "mana_bonus", "value": 5,
+     "description": "+5% mana from scoring hands"},
     {"name": "Healthy Breakfast", "cost": 100, "key": "max_hp", "value": 10,
      "description": "+10 maximum HP"},
 ]
@@ -116,8 +116,8 @@ def boss_loot(level):
     return FINAL_BOSS_LOOT if is_final_boss(level) else BOSS_LOOT
 
 
-def enemy_starting_points(level):
-    """Extra points for the boss's deployment pool (on top of rules.starting_pool):
+def enemy_starting_mana(level):
+    """Extra mana for the boss's deployment pool (on top of rules.starting_pool):
     50 fewer at boss 1, catching up by 25 per boss (sim: Gnomes vs Goblins at boss 1 is a
     mirror match, and the boss needs this small handicap there)."""
     return (level - 1) * 25 - 50

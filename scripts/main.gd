@@ -63,8 +63,8 @@ var boss_level := 1
 var chips := {}
 var player_hp := 0
 var enemy_hp := 0
-var points := 0
-var enemy_points := 0
+var mana := 0
+var enemy_mana := 0
 var army := []
 var enemy_army := []
 var game_number := 0
@@ -107,7 +107,7 @@ var sfx: Sfx
 var status_label: Label
 var enemy_bar: HpBar
 var player_bar: HpBar
-var badges := {}        # "enemy chips", "enemy points", "you chips", "you points", "pot"
+var badges := {}        # "enemy chips", "enemy mana", "you chips", "you mana", "pot"
 var enemy_views := []   # CardView nodes: the enemy's 2 cards
 var board_views := []   # the 5 table cards
 var player_views := []  # your 2 cards
@@ -201,14 +201,14 @@ func build_layout() -> void:
 	balance.custom_minimum_size.x = 150
 	top.add_child(balance)
 
-	# Enemy: name, HP bar, chips and points, hidden cards
+	# Enemy: name, HP bar, chips and mana, hidden cards
 	var enemy_row := make_row(page)
 	enemy_name_label = make_label(enemy_row, 16, true, "Goblin King")
 	enemy_name_label.custom_minimum_size.x = 120
 	enemy_bar = HpBar.new()
 	enemy_row.add_child(enemy_bar)
 	add_badge(enemy_row, "enemy chips", "chips")
-	add_badge(enemy_row, "enemy points", "points")
+	add_badge(enemy_row, "enemy mana", "mana")
 	var enemy_gap := Control.new()
 	enemy_gap.custom_minimum_size.x = 140  # lines the cards up with yours
 	enemy_row.add_child(enemy_gap)
@@ -259,14 +259,14 @@ func build_layout() -> void:
 	extras.add_child(artefact_row)
 	extras.add_child(make_gamble_pile())
 
-	# You: name, HP bar, chips and points, your 2 cards
+	# You: name, HP bar, chips and mana, your 2 cards
 	var player_row := make_row(page)
 	player_name_label = make_label(player_row, 16, true, "You")
 	player_name_label.custom_minimum_size.x = 120
 	player_bar = HpBar.new()
 	player_row.add_child(player_bar)
 	add_badge(player_row, "you chips", "chips")
-	add_badge(player_row, "you points", "points")
+	add_badge(player_row, "you mana", "mana")
 	for i in 2:
 		player_views.append(make_slot(player_row))
 
@@ -444,7 +444,7 @@ func make_gamble_pile() -> Control:
 	trouble_button.focus_mode = Control.FOCUS_NONE
 	trouble_button.pressed.connect(open_trouble)
 	trouble_button.tooltip_text = ("High risk, high reward: pick 1 of 3 face-down cards.\n" +
-			"Highest card: +%d points, +%d chips and all your HP back.\n" % [Trouble.WIN_POINTS, Trouble.WIN_CHIPS] +
+			"Highest card: +%d mana, +%d chips and all your HP back.\n" % [Trouble.WIN_MANA, Trouble.WIN_CHIPS] +
 			"Otherwise your whole army runs away. Once every %d poker games." % Trouble.COOLDOWN)
 	colour_button(trouble_button, Color("#5e35b1"))
 	trouble_button.visible = TROUBLE_ENABLED
@@ -571,7 +571,7 @@ func show_card_shop() -> void:
 		make_label(popup_box, 13, false, "You've unlocked every card on offer!")
 	for card in card_offer:
 		var owned: bool = card["name"] in unlocked
-		var text := "%s (tier %d) - %s\n%d points  ·  ATK %d  ·  HP %d  ·  %s row" % [card["name"], card["tier"],
+		var text := "%s (tier %d) - %s\n%d mana  ·  ATK %d  ·  HP %d  ·  %s row" % [card["name"], card["tier"],
 				"unlocked" if owned else "%d chips" % card["unlock"], card["cost"], card["attack"],
 				card["hp"], card["rows"][0]]
 		var button := make_button(popup_box, text, func(): unlock_card(card))
@@ -716,8 +716,8 @@ func reset_run() -> void:
 	chips = {"you": PokerGame.STARTING_CHIPS, "enemy": Shop.boss_chips(boss_level)}
 	player_hp = Rules.PLAYER_HP
 	enemy_hp = Shop.boss_hp(boss_level)
-	points = 0
-	enemy_points = 0
+	mana = 0
+	enemy_mana = 0
 	army = []
 	enemy_army = []
 	game_number = 0
@@ -815,7 +815,7 @@ func on_waypoint_chosen(waypoint: Dictionary) -> void:
 
 
 func start_deployment() -> void:
-	# Before the first hand of each boss: a pool of points for both sides. The boss buys its
+	# Before the first hand of each boss: a pool of mana for both sides. The boss buys its
 	# army now; you spend yours after the first poker game, which is dealt right away.
 	poison = Units.new_poison()  # a new boss: the heroes' poison is gone
 	busy = true
@@ -826,7 +826,7 @@ func start_deployment() -> void:
 	await clear_cards()
 	hand = null
 	var pool := Rules.starting_pool(boss_level)
-	points += pool
+	mana += pool
 	artefacts += Artefact.new_artefacts()
 	sfx.play("boss_appear")
 	var log := ["--- Deployment: boss %d ---" % boss_level]
@@ -837,13 +837,13 @@ func start_deployment() -> void:
 	picked = []
 	if not boss_unlocks.is_empty():
 		log.append("%s's deck holds: %s." % [Units.title(boss_name()), ", ".join(PackedStringArray(boss_unlocks))])
-	enemy_points += pool + Shop.enemy_starting_points(boss_level)  # the same pool, give or take
+	enemy_mana += pool + Shop.enemy_starting_mana(boss_level)  # the same pool, give or take
 	var enemy_before := enemy_army.duplicate()
-	enemy_points = Units.ai_deploy(boss_key, enemy_points, enemy_army, army, boss_deck.card_types(),
+	enemy_mana = Units.ai_deploy(boss_key, enemy_mana, enemy_army, army, boss_deck.card_types(),
 			log, boss_level)
 	discover(your_deck.card_types().map(func(t): return t["name"]))
 	show_summons(enemy_before)
-	log.append("You get +%d points to recruit troops after the first poker game." % pool)
+	log.append("You get +%d mana to recruit troops after the first poker game." % pool)
 	write_log(log)
 	start_poker_game()
 
@@ -1009,16 +1009,16 @@ func play_bet_sound(who: String, action: String, to_call: int) -> void:
 
 func after_betting(log: Array) -> void:
 	hand.finish(log)
-	if Rules.POINTS_PER_HAND:
-		points += Rules.POINTS_PER_HAND
-		log.append("Your troops forage: +%d points." % Rules.POINTS_PER_HAND)
+	if Rules.MANA_PER_HAND:
+		mana += Rules.MANA_PER_HAND
+		log.append("Your troops forage: +%d mana." % Rules.MANA_PER_HAND)
 	enemy_scores_and_shops(log)
 	if hand.folded == "you":
 		Units.fold_penalty(army, log)
 	elif hand.folded == "enemy":
 		Units.fold_penalty(enemy_army, log)
-		points += Rules.FOLD_CONSOLATION
-		log.append("%s folded, so you get +%d points." % [Units.title(boss_name()), Rules.FOLD_CONSOLATION])
+		mana += Rules.FOLD_CONSOLATION
+		log.append("%s folded, so you get +%d mana." % [Units.title(boss_name()), Rules.FOLD_CONSOLATION])
 	picked = []
 
 	if hand.folded != null:
@@ -1029,24 +1029,24 @@ func after_betting(log: Array) -> void:
 
 
 func enemy_scores_and_shops(log: Array) -> void:
-	# After a fold nobody scores, but the enemy can still spend points it saved
+	# After a fold nobody scores, but the enemy can still spend mana it saved
 	if hand.folded == "you":
-		enemy_points += Rules.FOLD_CONSOLATION
-		log.append("You folded, so %s gets +%d points." % [boss_name(), Rules.FOLD_CONSOLATION])
+		enemy_mana += Rules.FOLD_CONSOLATION
+		log.append("You folded, so %s gets +%d mana." % [boss_name(), Rules.FOLD_CONSOLATION])
 	if hand.folded == null:
 		var cards := Rules.best_scoring_hand(hand.hole["enemy"] + hand.board)
 		var scored := Rules.score_hand(cards)
-		var score: int = scored[1] * Rules.BOSS_POINT_RATE / 100  # the boss's handicap
+		var score: int = scored[1] * Rules.BOSS_MANA_RATE / 100  # the boss's handicap
 		if hand.winner == "enemy":
 			var bonus := hand.final_pot / 10
 			score += bonus
-			log.append("%s won the poker hand: +%d bonus points." % [Units.title(boss_name()), bonus])
-		enemy_points += score
-		log.append("%s scores a %s: +%d points." % [Units.title(boss_name()), scored[0], score])
+			log.append("%s won the poker hand: +%d bonus mana." % [Units.title(boss_name()), bonus])
+		enemy_mana += score
+		log.append("%s scores a %s: +%d mana." % [Units.title(boss_name()), scored[0], score])
 	# The boss picks up to 3 different troops from its deck; those cards are discarded
-	var result := Units.ai_buy(boss_key, enemy_points, boss_deck.choices(), enemy_army, army, log,
+	var result := Units.ai_buy(boss_key, enemy_mana, boss_deck.choices(), enemy_army, army, log,
 			boss_level, TroopDeck.PICKS)
-	enemy_points = result[0]
+	enemy_mana = result[0]
 	for card in result[1]:
 		boss_deck.take(card, [])
 
@@ -1074,17 +1074,17 @@ func confirm_hand() -> void:
 	if hand.winner == "you":
 		var bonus := hand.final_pot / 10
 		score += bonus
-		write_log(["You won the poker hand: +%d bonus points." % bonus])
-	score = int(score * (100 + upgrades["point_bonus"]) / 100.0)
-	points += score
-	write_log(["You play a %s (%s): +%d points." % [scored[0], Rules.cards_text(selected), score]])
+		write_log(["You won the poker hand: +%d bonus mana." % bonus])
+	score = int(score * (100 + upgrades["mana_bonus"]) / 100.0)
+	mana += score
+	write_log(["You play a %s (%s): +%d mana." % [scored[0], Rules.cards_text(selected), score]])
 	sfx.play("hand_" + scored[0].replace(" ", "_"))  # better hands climb higher
 	phase = "buy"
 	refresh()
 
 
 func buy(unit_type: Dictionary) -> void:
-	# Click: one unit. Shift+click: as many as your points allow.
+	# Click: one unit. Shift+click: as many as your mana allow.
 	var all := Input.is_key_pressed(KEY_SHIFT)
 	if unit_type["rows"].size() > 1:
 		ask_row(unit_type, all)  # e.g. the Phoenix: front or back?
@@ -1101,7 +1101,7 @@ func can_pick(unit_type: Dictionary) -> bool:
 
 func ask_row(unit_type: Dictionary, all := false) -> void:
 	# Pick the row for a unit that can stand in either. Cancel skips the purchase.
-	# all: buy as many as your points allow (Shift+click), all in that row.
+	# all: buy as many as your mana allow (Shift+click), all in that row.
 	open_popup("Where should your %s%s stand?" % [unit_type["name"], "s" if all else ""])
 	for row in unit_type["rows"]:
 		var button := make_button(popup_box, Units.ROW_HELP[row], func():
@@ -1113,22 +1113,22 @@ func ask_row(unit_type: Dictionary, all := false) -> void:
 
 
 func buy_in_row(unit_type: Dictionary, row: String, all := false) -> void:
-	# all: keep buying while the points last (Shift+click)
+	# all: keep buying while the mana last (Shift+click)
 	if not can_pick(unit_type):
 		return
 	var log := []
-	var before := points
+	var before := mana
 	var bought := 0
 	var unit := upgraded(unit_type)
-	points = Units.buy_unit(unit, army, points, log, "You", row)  # says so if you can't afford it
-	if points < before:
+	mana = Units.buy_unit(unit, army, mana, log, "You", row)  # says so if you can't afford it
+	if mana < before:
 		bought = 1
-	while all and bought > 0 and points >= unit["cost"]:
-		points = Units.buy_unit(unit, army, points, log, "You", row)
+	while all and bought > 0 and mana >= unit["cost"]:
+		mana = Units.buy_unit(unit, army, mana, log, "You", row)
 		bought += 1
 	if bought > 1:  # one log line instead of one per unit
 		log = ["You recruit %d %s." % [bought, unit_type["name"]]]
-	if points < before:
+	if mana < before:
 		if not unit_type["name"] in picked:  # the first one uses a card
 			picked.append(unit_type["name"])
 			your_deck.take(unit_type, log)
@@ -1218,7 +1218,7 @@ func try_fight() -> void:
 		fight()
 		return
 	var names := PackedStringArray(affordable.map(func(t): return t["name"]))
-	open_popup("You still have %d points: enough for %s.\nFight anyway?" % [points, ", ".join(names)])
+	open_popup("You still have %d mana: enough for %s.\nFight anyway?" % [mana, ", ".join(names)])
 	make_button(popup_box, "Keep summoning", close_popup)
 	make_button(popup_box, "Fight anyway", func():
 		close_popup()
@@ -1229,7 +1229,7 @@ func affordable_troops() -> Array:
 	# The troops in the buy row you could still summon now
 	if phase != "buy":
 		return []
-	return troop_offer().filter(func(t): return can_pick(t) and points >= t["cost"])
+	return troop_offer().filter(func(t): return can_pick(t) and mana >= t["cost"])
 
 
 func troop_offer() -> Array:
@@ -1503,8 +1503,8 @@ func boss_defeated(log: Array) -> void:
 func start_next_boss() -> void:
 	army.clear()
 	enemy_army.clear()
-	points = 0
-	enemy_points = 0
+	mana = 0
+	enemy_mana = 0
 	player_hp = Rules.PLAYER_HP + upgrades["max_hp"]
 	enemy_hp = Shop.boss_hp(boss_level)
 	chips["enemy"] = Shop.boss_chips(boss_level)  # each boss brings more chips
@@ -1547,9 +1547,9 @@ func refresh() -> void:
 	enemy_bar.set_hp(enemy_hp, Shop.boss_hp(boss_level))
 	player_bar.set_hp(player_hp, Rules.PLAYER_HP + upgrades["max_hp"])
 	badges["enemy chips"].set_value(chips["enemy"])
-	badges["enemy points"].set_value(enemy_points)
+	badges["enemy mana"].set_value(enemy_mana)
 	badges["you chips"].set_value(chips["you"])
-	badges["you points"].set_value(points)
+	badges["you mana"].set_value(mana)
 	badges["pot"].set_value(hand.pot if hand else 0)
 	var betting_now: bool = hand != null and not hand.betting_done and not enemy_bet.is_empty() \
 			and enemy_bet["street"] == hand.street
@@ -1701,7 +1701,7 @@ func update_hand_label() -> void:
 			text = "Click 1 to 5 cards to build your hand"
 		else:
 			var scored := Rules.score_hand(selected)
-			text = "%s: +%d points" % [scored[0].capitalize(), scored[1]]
+			text = "%s: +%d mana" % [scored[0].capitalize(), scored[1]]
 	elif phase == "buy" and not army.is_empty():
 		text = "Next fight: %s  ·  %s: %s" % [charge_summary(army), Units.title(boss_name()),
 				charge_summary(enemy_army)]
@@ -1748,8 +1748,8 @@ func open_trouble() -> void:
 	# Three face-down cards: click one. Highest of the three wins.
 	trouble_cards = Trouble.deal()
 	open_popup("Look for Trouble: pick a card! The highest of the three wins.")
-	make_label(popup_box, 13, false, "Win: +%d points, +%d chips, all your HP back.   Lose: your whole army runs away."
-			% [Trouble.WIN_POINTS, Trouble.WIN_CHIPS])
+	make_label(popup_box, 13, false, "Win: +%d mana, +%d chips, all your HP back.   Lose: your whole army runs away."
+			% [Trouble.WIN_MANA, Trouble.WIN_CHIPS])
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 24)
@@ -1782,7 +1782,7 @@ func pick_trouble(pick: int) -> void:
 		await view.flip(true, timed(FLIP_TIME))
 	trouble_wait = Trouble.COOLDOWN
 	if won:
-		points += Trouble.WIN_POINTS
+		mana += Trouble.WIN_MANA
 		chips["you"] += Trouble.WIN_CHIPS
 		player_hp = Rules.PLAYER_HP + upgrades["max_hp"]
 		sfx.play("pot_win")
@@ -1801,7 +1801,7 @@ func update_unit_row() -> void:
 	# (pick up to 3). Rebuilt only when what it shows changes (refresh runs on every turn).
 	var shopping := phase == "buy" and not busy
 	var offer := troop_offer()
-	var key := "%s|%s|%s|%d|%s" % [phase, shopping, picked, points, offer.map(func(t): return t["name"])]
+	var key := "%s|%s|%s|%d|%s" % [phase, shopping, picked, mana, offer.map(func(t): return t["name"])]
 	if your_deck != null:
 		key += "|%d|%d" % [your_deck.draw_pile.size(), your_deck.discard_pile.size()]
 	if key == unit_row_key:
@@ -1827,7 +1827,7 @@ func update_unit_row() -> void:
 		button.custom_minimum_size = Vector2(158, 54)
 		button.tooltip_text = Compendium.unit_tooltip(upgraded(unit_type)) + "
 
-Shift+click: buy as many as your points allow."
+Shift+click: buy as many as your mana allow."
 		var face := HBoxContainer.new()
 		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		face.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1838,17 +1838,17 @@ Shift+click: buy as many as your points allow."
 		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		picture.draw.connect(func(): UnitArt.draw(picture, unit_type["name"], Vector2(23, 25), 36))
 		face.add_child(picture)
-		var status := "%d pts" % unit_type["cost"]
+		var status := "%d mana" % unit_type["cost"]
 		if not one_type:
 			status += " · x%d" % your_deck.count(unit_type)  # cards of it left in the deck
 		if unit_type["name"] in picked:
-			status = "%d pts · picked" % unit_type["cost"]  # buy as many as you like
+			status = "%d mana · picked" % unit_type["cost"]  # buy as many as you like
 		var text := make_label(face, 12, false, "%s\n%s" % [unit_type["name"], status])
 		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text.custom_minimum_size.x = 108
 		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		button.disabled = not shopping or points < unit_type["cost"] or not can_pick(unit_type)
+		button.disabled = not shopping or mana < unit_type["cost"] or not can_pick(unit_type)
 		face.modulate.a = 0.4 if button.disabled else 1.0
 		if not button.disabled:  # F8: troops you can still summon glow, so you don't forget
 			var glow := button.create_tween().set_loops()
@@ -1875,7 +1875,7 @@ func setup_log_styles() -> void:
 		["\\b(" + "|".join(unit_names) + ")\\b", "#56d364", false, ""],
 		["\\b(" + "|".join(enemy_names) + ")\\b", "#d2a8ff", false, ""],
 		["\\d+ chips|pot of \\d+|Blinds", "#e3b341", false, ""],
-		["\\+\\d+ points", "#7ee787", true, ""],
+		["\\+\\d+ mana", "#64b5f6", true, ""],
 		["\\d+ damage", "#ff7b72", true, ""],
 		["\\(rolled [^)]*\\)", "#f2cc60", false, ""],
 		["Super effective!|rises from the ashes|has fallen!|hiccups|launches the wheel!|" +

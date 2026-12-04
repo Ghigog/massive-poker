@@ -11,8 +11,8 @@ const BOSS_CHIPS_GROWTH := 100   # ...and how many more each later boss brings (
 
 # Costs are in chips (50 to 250). The hero shop opens after every boss: upgrades for you.
 const HERO_ITEMS := [
-	{"name": "Combat Training", "cost": 50, "key": "point_bonus", "value": 5,
-		"description": "+5% points from scoring hands"},
+	{"name": "Combat Training", "cost": 50, "key": "mana_bonus", "value": 5,
+		"description": "+5% mana from scoring hands"},
 	{"name": "Healthy Breakfast", "cost": 100, "key": "max_hp", "value": 10,
 		"description": "+10 maximum HP"},
 ]
@@ -115,8 +115,8 @@ static func boss_loot(level: int) -> int:
 	return FINAL_BOSS_LOOT if is_final_boss(level) else BOSS_LOOT
 
 
-static func enemy_starting_points(level: int) -> int:
-	# Extra points for the boss's deployment pool (on top of Rules.starting_pool): 50 fewer
+static func enemy_starting_mana(level: int) -> int:
+	# Extra mana for the boss's deployment pool (on top of Rules.starting_pool): 50 fewer
 	# at boss 1, catching up by 25 per boss (Gnomes vs Goblins at boss 1 is a mirror match).
 	return (level - 1) * 25 - 50
 

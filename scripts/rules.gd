@@ -6,16 +6,16 @@ extends RefCounted
 # ---------- Settings (placeholder numbers, tune later) ----------
 
 const PLAYER_HP := 50   # your hero's HP (boss HP is in shop.gd)
-const FOLD_CONSOLATION := 10  # points for the player who did NOT fold
-const STARTING_POOL := 200    # points to deploy troops before the first hand of boss 1, for you
+const FOLD_CONSOLATION := 10  # mana for the player who did NOT fold
+const STARTING_POOL := 200    # mana to deploy troops before the first hand of boss 1, for you
 const POOL_GROWTH := 100      # AND the boss, and how many more each later boss (see starting_pool)
-const BOSS_POINT_RATE := 50   # % of its hand score the AI boss gets: the player's edge (sim: ~93% wins at boss 1)
-const POINTS_PER_HAND := 15   # guaranteed points every poker game, even after a fold
+const BOSS_MANA_RATE := 50   # % of its hand score the AI boss gets: the player's edge (sim: ~93% wins at boss 1)
+const MANA_PER_HAND := 15   # guaranteed mana every poker game, even after a fold
 
-# Each hand type gives [base points, multiplier].
-# Points = (base + value of the scoring cards) x multiplier.
+# Each hand type gives [base mana, multiplier].
+# Mana = (base + value of the scoring cards) x multiplier.
 const HAND_SCORING := {
-	"high card": [0, 1],  # 1 card, value halved -> 1 to 5 points
+	"high card": [0, 1],  # 1 card, value halved -> 1 to 5 mana
 	"pair": [5, 2],
 	"two pair": [10, 2],
 	"three of a kind": [10, 3],
@@ -38,7 +38,7 @@ const RANK_NAMES := {11: "J", 12: "Q", 13: "K", 14: "A"}
 # A card is a Vector2i: x = rank (2..14, 14 is the ace), y = suit index into SUITS.
 
 static func starting_pool(boss_level: int) -> int:
-	# Points to deploy troops with before the first hand of a boss (you and the boss).
+	# Mana to deploy troops with before the first hand of a boss (you and the boss).
 	return STARTING_POOL + POOL_GROWTH * (boss_level - 1)
 
 
@@ -153,7 +153,7 @@ static func scoring_cards(hand: Array, hand_name: String) -> Array:
 
 
 static func score_hand(hand: Array) -> Array:
-	# Returns [hand name, points] for the picked cards.
+	# Returns [hand name, mana] for the picked cards.
 	var hand_name := hand_type(hand)
 	var base: int = HAND_SCORING[hand_name][0]
 	var mult: int = HAND_SCORING[hand_name][1]
@@ -224,7 +224,7 @@ static func best_hand(cards: Array) -> Array:
 # ---------- Enemy scoring ----------
 
 static func best_scoring_hand(cards: Array) -> Array:
-	# The pick of 1 to 5 cards worth the most points. The enemy uses this.
+	# The pick of 1 to 5 cards worth the most mana. The enemy uses this.
 	var best := []
 	var best_order := []
 	for n in range(1, 6):
@@ -237,7 +237,7 @@ static func best_scoring_hand(cards: Array) -> Array:
 
 
 static func pick_order(hand: Array) -> Array:
-	# Most points first. On a tie, the higher poker hand, then fewer cards.
+	# Most mana first. On a tie, the higher poker hand, then fewer cards.
 	var scored := score_hand(hand)
 	var ranks := ranks_of(scoring_cards(hand, scored[0]))
 	ranks.reverse()

@@ -78,24 +78,24 @@ func _process(_delta):
 				return false
 			var first: Array = main.your_deck.choices()
 			if main.game_number == 1 and randf() < 0.5 and not first.is_empty():
-				# Shift+click: as many as the points allow (the starting pool is spent here)
+				# Shift+click: as many as the mana allow (the starting pool is spent here)
 				main.buy_in_row(first[0], first[0]["rows"][0], true)
-				assert(main.points < first[0]["cost"], "buy max should spend the points")
+				assert(main.mana < first[0]["cost"], "buy max should spend the mana")
 			main.stance = Units.STANCES.pick_random()
 			stances_used[main.stance] = stances_used.get(main.stance, 0) + 1
 			for t in main.your_deck.choices():
-				if main.points >= t["cost"] and randf() < 0.7:
+				if main.mana >= t["cost"] and randf() < 0.7:
 					var before: int = main.army.size()
 					main.buy_in_row(t, t["rows"].pick_random())
 					if main.army.size() > before:
 						cards_bought += 1
-						if main.points >= t["cost"]:  # a picked type can be bought again
+						if main.mana >= t["cost"]:  # a picked type can be bought again
 							main.buy_in_row(t, t["rows"][0])
 							assert(main.army.size() == before + 2, "couldn't buy a picked type twice")
 			assert(main.picked.size() <= TroopDeck.PICKS, "picked more than 3 troops")
 			for name in main.picked:  # spend the rest (the starting pool) on the picked troops
 				var t: Dictionary = TroopDeck.unit_type(main.hero_key, name)
-				while main.points >= t["cost"]:
+				while main.mana >= t["cost"]:
 					main.buy_in_row(t, t["rows"][0])
 			var backs := Units.row_of(main.army, "back")
 			var marches: Array = main.artefacts.filter(func(a): return a.target == "back troop")
