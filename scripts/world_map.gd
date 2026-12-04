@@ -1,9 +1,10 @@
 class_name WorldMap
 extends Control
 ## The world map: a top-down land with waypoints joined by dirt roads.
-## You start in the village. Click a glowing waypoint and your hero walks there, then
-## the boss fight starts. After each boss (and the shop) the road forks in two, but both
-## waypoints lead to the next Goblin King level: for now the choice is only scenery.
+## You start at home (Pietr: a gnome village, the King: a goblin camp). Click a glowing
+## waypoint and your hero walks there, then the boss fight starts. After each boss (and the
+## shop) the road forks in two, but both waypoints lead to the next boss level: for now the
+## choice is only scenery. Boss camps are goblin tents (Pietr) or gnome houses (the King).
 ## From boss 2 on, the road passes a Dwarf Shop (unit upgrades) after every boss.
 ## Crude placeholder drawing (circles and triangles) until real map art arrives.
 ##
@@ -22,6 +23,10 @@ const SHOP_NAMES := ["Ironbeard's Forge", "Stonehammer Smithy", "Anvil Hall"]
 const PLACES := [["Gnome Village"], ["Goblin Camp"], ["Mushroom Swamp", "Old Forest"],
 	["Troll Bridge", "Cursed Mine"], ["Haunted Ruins", "Frozen Pass"],
 	["Dragon's Teeth", "Bog of Regret"], ["Goblin Throne", "Goblin Palace"]]
+# The same journey the other way round, when you play the Goblin King
+const KING_PLACES := [["Goblin Camp"], ["Gnome Hamlet"], ["Mushroom Swamp", "Old Forest"],
+	["Troll Bridge", "Cursed Mine"], ["Haunted Ruins", "Frozen Pass"],
+	["Dragon's Teeth", "Bog of Regret"], ["Pietr's Village", "Pietr's Tower"]]
 const GROUND := Color("#8fbf5a")
 # Later biomes: a new land each time, with its own ground colour and place names
 const BIOMES := [
@@ -120,7 +125,8 @@ func place_names(step_level: int) -> Array:
 	if land.has("places"):
 		var places: Array = land["places"]
 		return [places[min(step_level, places.size() - 1)]] if step_level == 0 else 				[places[min(step_level, places.size() - 1)], "%s Outskirts" % places[min(step_level, places.size() - 1)]]
-	return PLACES[step_level] if step_level < PLACES.size() else ["Wilds %d" % step_level, "Badlands %d" % step_level]
+	var names: Array = KING_PLACES if hero_key == "goblin_king" else PLACES
+	return names[step_level] if step_level < names.size() else ["Wilds %d" % step_level, "Badlands %d" % step_level]
 
 
 func make_decor(n: int) -> void:
@@ -268,7 +274,7 @@ func draw_waypoint(waypoint: Dictionary) -> void:
 		draw_circle(pos, radius, Color(1, 0.84, 0.2, 0.25 + 0.25 * pulse))
 		draw_arc(pos, radius, 0, TAU, 40, Color.GOLD, 3.0)
 	match waypoint["kind"]:
-		"start": draw_village(pos)
+		"start": draw_goblin_home(pos) if hero_key == "goblin_king" else draw_village(pos)
 		"shop": draw_forge(pos)
 		_: draw_camp(pos, waypoint["level"], done)
 	var title: String = waypoint["name"]
@@ -307,17 +313,48 @@ func draw_forge(pos: Vector2) -> void:
 			Color("#424242"))  # anvil
 
 
+func draw_goblin_home(pos: Vector2) -> void:
+	# Where the Goblin King starts: three little patched tents and a campfire.
+	for tent in [[-22, 6], [0, -8], [22, 6]]:
+		var base := pos + Vector2(tent[0], tent[1])
+		draw_colored_polygon(PackedVector2Array([base + Vector2(-12, 10), base + Vector2(0, -12),
+				base + Vector2(12, 10)]), Color("#6d8a3a"))
+		draw_colored_polygon(PackedVector2Array([base + Vector2(-3, 10), base + Vector2(0, 2),
+				base + Vector2(3, 10)]), Color("#212121"))
+	draw_circle(pos + Vector2(0, 18), 5, Color("#ff9800"))  # campfire
+	draw_circle(pos + Vector2(0, 16), 2.5, Color("#ffeb3b"))
+
+
 func draw_camp(pos: Vector2, level: int, done: bool) -> void:
-	# A goblin tent in the boss's colour with a crown flag; grey and crossed out once beaten.
+	# The boss's home in its colour with a crown flag: a goblin tent (Pietr's run) or a
+	# gnome house (the King's run). Grey and crossed out once beaten.
 	var colour := Color(BattleField.BOSS_COLOURS[min(Shop.boss_in_biome(max(level, 1)), BattleField.BOSS_COLOURS.size()) - 1])
 	if done:
 		colour = Color("#9e9e9e")
 	draw_circle(pos + Vector2(3, 5), 26, Color(0, 0, 0, 0.25))  # shadow
+	if hero_key == "goblin_king":
+		draw_gnome_house(pos, colour, done)
+		return
 	draw_colored_polygon(PackedVector2Array([pos + Vector2(-26, 18), pos + Vector2(0, -22),
 			pos + Vector2(26, 18)]), colour)
 	draw_colored_polygon(PackedVector2Array([pos + Vector2(-7, 18), pos + Vector2(0, 2),
 			pos + Vector2(7, 18)]), Color("#212121"))  # tent door
 	draw_line(pos + Vector2(0, -22), pos + Vector2(0, -38), Color("#5d4037"), 2)
+	draw_colored_polygon(PackedVector2Array([pos + Vector2(0, -38), pos + Vector2(14, -34),
+			pos + Vector2(0, -29)]), Color.GOLD)  # flag
+	if done:
+		draw_line(pos + Vector2(-18, -14), pos + Vector2(18, 16), Color("#c62828"), 4)
+		draw_line(pos + Vector2(18, -14), pos + Vector2(-18, 16), Color("#c62828"), 4)
+
+
+func draw_gnome_house(pos: Vector2, roof: Color, done: bool) -> void:
+	# A round-doored gnome cottage with a roof in the boss's colour and a crown flag.
+	draw_rect(Rect2(pos + Vector2(-18, -4), Vector2(36, 22)), Color("#efe6d8"))
+	draw_colored_polygon(PackedVector2Array([pos + Vector2(-24, -2), pos + Vector2(0, -24),
+			pos + Vector2(24, -2)]), roof)
+	draw_circle(pos + Vector2(0, 12), 6, Color("#5d4037"))  # round door
+	draw_rect(Rect2(pos + Vector2(-6, 12), Vector2(12, 6)), Color("#5d4037"))
+	draw_line(pos + Vector2(0, -24), pos + Vector2(0, -38), Color("#5d4037"), 2)
 	draw_colored_polygon(PackedVector2Array([pos + Vector2(0, -38), pos + Vector2(14, -34),
 			pos + Vector2(0, -29)]), Color.GOLD)  # flag
 	if done:
