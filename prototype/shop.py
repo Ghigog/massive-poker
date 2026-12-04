@@ -94,9 +94,9 @@ def is_final_boss(level):
 
 
 def boss_hp(level):
-    """Boss 1 has 200 HP (sim: ~8 poker games), +15% per boss, more for the final boss and
-    in later biomes."""
-    hp = 200 * (1.15 ** (level - 1)) * BIOME_RAMP ** (biome(level) - 1)
+    """200 HP for every boss of the first biome (the boss's growing army is the ramp; more
+    HP made fights too long), more for the final boss and in later biomes."""
+    hp = 200 * BIOME_RAMP ** (biome(level) - 1)
     if is_final_boss(level):
         hp *= FINAL_BOSS_HP
     return int(hp)
