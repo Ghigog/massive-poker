@@ -77,6 +77,7 @@ Exact numbers live in the code (see Files). This section is about mechanics.
 - No need to run sims in Godot: it follows the Python logic.
 - You can take screenshots, run the game, etc.
 - Work on a feature branch; update README.md to match what's being committed.
+- Don't add Co-Authored-By or any Claude attribution lines to commit messages or PR descriptions.
 
 ## Current status (Dec 2026)
 - Playable in Godot with hero choice, 20-card decks built once per run (branch `feature/meeting-changes`).
