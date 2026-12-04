@@ -14,6 +14,7 @@ var trouble_uses := 0
 var stances_used := {}
 var group_attacks := 0
 var auto_fights := 0
+var streets_seen := {}  # betting rounds the bot got to act in (all 4 should come up)
 
 func _initialize():
 	Engine.time_scale = 50
@@ -50,6 +51,7 @@ func _process(_delta):
 				main.close_popup()
 				assert(Engine.time_scale == scale, "resume should restore the speed")
 			if main.hand.to_act == "you":
+				streets_seen[main.hand.street] = true
 				var lens: Array = main.artefacts.filter(func(a): return a.target == "table" and a.ready())
 				if not lens.is_empty() and main.hand.board.is_empty():
 					main.choose_artefact(lens[0])
@@ -58,7 +60,17 @@ func _process(_delta):
 				if r < 0.05:
 					main.player_bet("fold")
 				elif r < 0.3 and main.hand.can_raise("you"):
-					main.player_bet("raise", PokerGame.BET_OPTIONS.pick_random())
+					if randf() < 0.3:  # a custom amount (the slider): any legal "raise to" total
+						var limits: Array = main.hand.raise_limits("you")
+						var total := randi_range(limits[0], limits[1])
+						var other_bet: int = main.hand.street_bets["enemy"]
+						var min_inc: int = main.hand.min_raise()
+						main.player_bet("raise", total)
+						if not main.hand.betting_done and main.hand.street_bets["you"] > other_bet:
+							streets_seen[main.hand.street] = true
+						assert(total - other_bet >= min_inc or total == limits[1], "raise under the minimum")
+					else:
+						main.player_bet("raise", PokerGame.BET_OPTIONS.pick_random())
 				else:
 					main.player_bet("call")
 		"build":
@@ -151,6 +163,8 @@ func _process(_delta):
 				print("artefacts used: ", artefacts_used, ", lens uses: ", lens_uses, ", dwarf shop visits: ", dwarf_visits, ", sounds loaded: ", main.sfx.streams.size())
 				print("trouble: %d uses; stances: %s; profile: %s" % [trouble_uses, stances_used, main.profile.summary()])
 				print("group attacks picked: %d, auto fights: %d" % [group_attacks, auto_fights])
+				print("betting rounds played: ", streets_seen.keys())
+				assert(streets_seen.size() == PokerGame.BETTING_ROUNDS, "all 4 betting rounds should come up")
 				print("log top: ", main.log_box.get_parsed_text().left(300))
 				Profile.delete_named("autotest_bot")
 				return true
