@@ -96,7 +96,8 @@ func _process(_delta):
 			main.fight()
 		"shop":
 			if main.shop_kind == "cards":
-				for card in TroopDeck.unlockable(main.hero_key):
+				assert(main.card_offer.size() <= TroopDeck.OFFER_SIZE, "too many cards on offer")
+				for card in main.card_offer.filter(func(t): return t["tier"] <= TroopDeck.max_tier(main.boss_level)):
 					if main.chips["you"] > card["unlock"] + 300 and not card["name"] in main.unlocked:
 						main.unlock_card(card)
 						unlocks += 1

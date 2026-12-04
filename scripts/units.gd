@@ -44,45 +44,46 @@ const BANDS := {"front": ["cheap melee", "melee", "tank", "support", "ranged"],
 
 # rows: where the unit may stand. The first one is the default.
 # key: the name used by shop upgrades (e.g. "archer_attack")
-# from_boss: the first boss where the unit joins the decks (default 1). Boss 1 is Gnomes
-#   vs Goblins, then Archers/Skellies, Phoenixes/Kondors, Turtles/Harpies.
+# from_boss: the first boss where the unit joins the AI boss's deck (default 1). Boss 1 is
+#   Gnomes vs Goblins, then Archers/Skellies, Phoenixes/Kondors, Turtles/Harpies. You
+#   unlock every troop except the first one with chips instead (troop_deck.gd).
 # role: "support", "melee", "ranged" or "tank": turn order and place in the row (formation)
 # loot: % chance to drop LOOT_CHIPS chips when killed by the player's units
-# unlock: chip cost to unlock the card after a boss (see troop_deck.gd). A winning player
-#   can afford about one after boss 1.
+# tier: 1-3, by price: which unlock shops can offer the card (TroopDeck.offer)
+# unlock: chip cost to unlock the card after a boss, by tier: 150/300/450
 # abilities: see units.py ("shell": the first wheel hit does nothing but cracks the shell,
 # "insult": weakens every Gnome and Archer, then hits one, else hits the nearest troop)
 const GNOME := {"name": "Gnome", "role": "melee", "key": "gnome", "cost": 25, "attack": 3, "hp": 14, "cooldown": 1,
 	"rows": ["front"], "loot": 5}
 const ARCHER := {"name": "Elven Archer", "role": "ranged", "key": "archer", "cost": 70, "attack": 9, "hp": 18, "cooldown": 2,
-	"rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10, "from_boss": 2}
+	"rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 2}
 const PHOENIX := {"name": "Phoenix", "role": "melee", "key": "phoenix", "cost": 100, "attack": 22, "hp": 35, "cooldown": 3,
-	"rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15, "from_boss": 3}
+	"rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15, "tier": 3, "unlock": 450, "from_boss": 3}
 const TURTLE := {"name": "Turtle", "role": "tank", "key": "turtle", "cost": 50, "attack": 3, "hp": 40, "cooldown": 1,
-	"rows": ["front"], "ability": "shell", "from_boss": 4, "loot": 10}
+	"rows": ["front"], "ability": "shell", "from_boss": 4, "loot": 10, "tier": 2, "unlock": 300}
 # Unlockable cards: plain stats for now (tricks later). Tuned with python sim.py cards
 const FROG := {"name": "Mini Battle Frog", "role": "melee", "key": "frog", "cost": 30, "attack": 4, "hp": 12, "cooldown": 1,
-	"rows": ["front"], "unlock": 350, "loot": 5}
+	"rows": ["front"], "loot": 5, "tier": 1, "unlock": 150}
 const PIRANHA := {"name": "Piranha Plant", "role": "melee", "key": "piranha", "cost": 60, "attack": 8, "hp": 30, "cooldown": 2,
-	"rows": ["front"], "unlock": 500, "loot": 10}  # in the back row it was too weak (sim)
+	"rows": ["front"], "loot": 10, "tier": 2, "unlock": 300}  # in the back row it was too weak (sim)
 const BEAR := {"name": "Giant Mechanical Bear", "role": "tank", "key": "bear", "cost": 130, "attack": 17, "hp": 70,
-	"cooldown": 2, "rows": ["front"], "unlock": 650, "loot": 15}
+	"cooldown": 2, "rows": ["front"], "loot": 15, "tier": 3, "unlock": 450}
 const PIETR_UNITS := [GNOME, ARCHER, PHOENIX, TURTLE, FROG, PIRANHA, BEAR]
 
 const GOBLIN := {"name": "Inebriated Goblin", "role": "melee", "key": "goblin", "cost": 20, "attack": 4, "hp": 8, "cooldown": 1,
 	"rows": ["front"], "ability": "drunk", "loot": 5}
 const SKELLY := {"name": "Mr Skelly", "role": "ranged", "key": "skelly", "cost": 60, "attack": 3, "hp": 14, "cooldown": 3,
-	"rows": ["back"], "ability": "wheel", "loot": 10, "from_boss": 2}
+	"rows": ["back"], "ability": "wheel", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 2}
 const KONDOR := {"name": "Bulbous Kondor", "role": "tank", "key": "kondor", "cost": 100, "attack": 0, "hp": 50, "cooldown": 2,
-	"rows": ["front"], "ability": "support", "bite": 18, "bite_cooldown": 4, "loot": 15, "from_boss": 3}
+	"rows": ["front"], "ability": "support", "bite": 18, "bite_cooldown": 4, "loot": 15, "tier": 3, "unlock": 450, "from_boss": 3}
 const HARPY := {"name": "Harpy", "role": "support", "key": "harpy", "cost": 40, "attack": 3, "hp": 10, "cooldown": 2,
-	"rows": ["back"], "ability": "insult", "loot": 10, "from_boss": 4}
+	"rows": ["back"], "ability": "insult", "loot": 10, "tier": 2, "unlock": 300, "from_boss": 4}
 const BEES := {"name": "Swarm of Bees", "role": "melee", "key": "bees", "cost": 25, "attack": 4, "hp": 9, "cooldown": 1,
-	"rows": ["front"], "unlock": 350, "loot": 5}
+	"rows": ["front"], "loot": 5, "tier": 1, "unlock": 150}
 const HELICOPTER := {"name": "Helicopter", "role": "ranged", "key": "helicopter", "cost": 70, "attack": 10, "hp": 20,
-	"cooldown": 2, "rows": ["back"], "unlock": 500, "loot": 10}
+	"cooldown": 2, "rows": ["back"], "loot": 10, "tier": 2, "unlock": 300}
 const HORSEMAN := {"name": "Headless Horseman", "role": "melee", "key": "horseman", "cost": 130, "attack": 18, "hp": 56,
-	"cooldown": 2, "rows": ["front"], "unlock": 650, "loot": 15}
+	"cooldown": 2, "rows": ["front"], "loot": 15, "tier": 3, "unlock": 450}
 const GOBLIN_UNITS := [GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN]
 
 # Each boss fight opens with a pool of points (Rules.starting_pool). An AI hero buys its

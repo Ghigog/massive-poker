@@ -6,11 +6,13 @@ one card: it goes to the discard pile (the troops stay on the field). So the dec
 which troops you can get: once your Phoenix cards are used, no Phoenix until the reshuffle.
 When the draw pile runs out, the discard pile is shuffled back in.
 
-Each boss starts with a fresh deck: your starting cards, the cards of the units that have
-turned up by this boss (from_boss in units.py: boss 1 is Gnomes vs Goblins, then Archers and
-Skellies, Phoenixes and Kondors, Turtles and Harpies), and the cards you unlocked.
-After a boss you may unlock new cards with chips (units with an "unlock" cost in units.py).
-The AI boss gets the unlockable cards on its own as the levels go up, cheapest first.
+Each boss starts with a fresh deck: your starting cards (Gnomes or Goblins) and the cards
+you unlocked this run. After a boss the unlock shop offers OFFER_SIZE cards (see offer):
+cheap tiers first, pricier tiers after later bosses. Unlocks last one run.
+
+The AI boss doesn't unlock: its deck grows on a schedule. The units that turn up by this
+boss (from_boss in units.py: Archers and Skellies at boss 2, Phoenixes and Kondors at 3,
+Turtles and Harpies at 4), plus one of its BOSS_EXTRAS per level after the first.
 
 No print() or input(): messages go into a `log` list.
 """
@@ -21,6 +23,7 @@ import units
 PICKS = 3              # troop types (cards) you may pick after every poker game
 LEVEL_COPIES = 2       # copies of a unit that turns up at a later boss (from_boss)
 UNLOCK_COPIES = 2      # copies added to your deck when you unlock a card
+OFFER_SIZE = 3         # cards the unlock shop shows after a boss
 
 # Starting decks, by unit name: how many copies
 STARTING_DECK = {
@@ -75,22 +78,51 @@ def unlockable(hero_key):
                   key=lambda t: t["cost"])
 
 
-def deck_cards(hero_key, boss_level, unlocked):
-    """The cards a deck starts a boss with. unlocked: names of the unlocked cards."""
+def deck_cards(hero_key, unlocked):
+    """Your deck at the start of a boss: starting cards + unlocked cards (names)."""
     cards = []
     for name, copies in STARTING_DECK[hero_key].items():
         cards += [unit_type(hero_key, name)] * copies
     for t in units.HEROES[hero_key]["units"]:
-        if t.get("from_boss", 1) > 1 and units.available(t, boss_level):
-            cards += [t] * LEVEL_COPIES
         if t["name"] in unlocked:
             cards += [t] * UNLOCK_COPIES
     return cards
 
 
+def boss_deck_cards(hero_key, boss_level):
+    """The AI boss's deck: starting cards, the units that have turned up by this boss
+    (from_boss) and its free extras (boss_unlocks)."""
+    cards = deck_cards(hero_key, boss_unlocks(hero_key, boss_level))
+    for t in units.HEROES[hero_key]["units"]:
+        if t.get("from_boss", 1) > 1 and units.available(t, boss_level):
+            cards += [t] * LEVEL_COPIES
+    return cards
+
+
+def boss_extras(hero_key):
+    """The unlockable cards without a from_boss (Frog, Piranha, Bear...), cheapest first."""
+    return [t for t in unlockable(hero_key) if "from_boss" not in t]
+
+
 def boss_unlocks(hero_key, boss_level):
-    """The AI boss gets one unlockable card per level after the first, cheapest first."""
-    return [t["name"] for t in unlockable(hero_key)[:boss_level - 1]]
+    """The AI boss gets one of its extras per level after the first, cheapest first."""
+    return [t["name"] for t in boss_extras(hero_key)[:boss_level - 1]]
+
+
+def max_tier(boss_beaten):
+    """The priciest tier the unlock shop offers after this boss: 2 up to boss 2, then 3."""
+    return 2 if boss_beaten <= 2 else 3
+
+
+def offer(hero_key, boss_beaten, unlocked):
+    """The cards the unlock shop shows after a boss: up to OFFER_SIZE cards you haven't
+    unlocked, up to max_tier. Tier-1 cards always come first, the rest are random."""
+    cards = [t for t in unlockable(hero_key)
+             if t["name"] not in unlocked and t["tier"] <= max_tier(boss_beaten)]
+    first = [t for t in cards if t["tier"] == 1]
+    others = [t for t in cards if t["tier"] > 1]
+    random.shuffle(others)
+    return (first + others)[:OFFER_SIZE]
 
 
 def unlock(card, chips, unlocked, log):
