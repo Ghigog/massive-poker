@@ -1187,22 +1187,114 @@ func next_attack(token: int) -> void:
 
 
 func play_group(units: Array, target: Variant, token: int) -> void:
-	# Every unit of the group attacks the target in turn, until it falls (the rest stay
-	# ready for a later turn). Then it's the other side's turn.
+	# Every unit of the group attacks the target, until it falls (the rest stay ready for a
+	# later turn), all at once: one combined smash with one damage number per victim and
+	# one log line. Then it's the other side's turn.
 	choosing = false
 	chosen_group = []
 	var defenders := enemy_army if fight_side == "you" else army
+	# Remember where everyone stood and how healthy they were, to show the damage after
+	var spots := field.compute_spots()
+	var old_hp := {}
+	for other in army + enemy_army:
+		old_hp[other] = other.hp
+	var old_player_hp := player_hp
+	var old_enemy_hp := enemy_hp
+	var log := []
+	var acted := []
 	for unit in units:
-		if token != fight_token:
-			return
 		if target is Unit and not target in defenders:
 			break  # it has fallen: the others weren't needed
-		if take_turn(unit, target):
-			await get_tree().create_timer(TURN_DELAY / speed).timeout
+		if not unit in army and not unit in enemy_army:
+			continue  # died on the way (poison)
+		run_turn(unit, target, log)
+		acted.append(unit)
 		if enemy_hp <= 0 or player_hp <= 0:
 			break
+	field.marked = null
+	refresh()
+	if not log.is_empty():
+		log = combine_log(log, acted.size() > 1)
+		write_log(log)
+		play_turn_sounds(log)
+		field.marked = spots[acted[0]] if not acted.is_empty() and spots.has(acted[0]) else null
+		for other in old_hp:
+			if other.hp < old_hp[other] and spots.has(other):
+				field.float_damage(spots[other], old_hp[other] - other.hp, speed)
+		if player_hp < old_player_hp:
+			field.float_damage(BattleField.PLAYER_HERO_SPOT, old_player_hp - player_hp, speed)
+		if enemy_hp < old_enemy_hp:
+			field.float_damage(BattleField.ENEMY_HERO_SPOT, old_enemy_hp - enemy_hp, speed)
+		await get_tree().create_timer(TURN_DELAY / speed).timeout
+	if token != fight_token:
+		return
 	fight_side = Units.other_side(fight_side)
 	next_attack(token)
+
+
+func run_turn(unit: Unit, target: Variant, log: Array) -> void:
+	# One unit's turn (target: what it attacks, see Units.unit_turn), without showing it.
+	if unit in army:
+		var result := Units.unit_turn(unit, army, enemy_army, enemy_hp, boss_name(), log, poison, "you", target)
+		enemy_hp = result[0]
+		chips["you"] += result[1]  # chips dropped by enemy units yours killed
+	else:
+		player_hp = Units.unit_turn(unit, enemy_army, army, player_hp, "you", log, poison, "enemy", target)[0]
+
+
+func combine_log(lines: Array, many: bool) -> Array:
+	# A group attack's log in a few lines: "Gnomes smash Swarm of Bees: 4 hits, 12 damage!"
+	# instead of one line per hit. many: several units attacked (else one unit hit several
+	# targets of the same kind, like the wheel). Repeated lines get a count, and only the latest poison
+	# count of each target is kept.
+	var hit := RegEx.create_from_string("^(.+?) hits (.+?) for (\\d+) damage[.!](.*)$")
+	var poisoned := RegEx.create_from_string("^(.+?) (?:is|are) poisoned! \\(")
+	var out := []    # [kind, key, text]
+	var where := {}  # key -> index in out
+	var hits := {}   # key -> [attacker, target, count, damage, extra]
+	var repeats := {}
+	for line in lines:
+		var m := hit.search(line)
+		var key: String = line
+		if m:
+			key = "hit|%s|%s" % [m.get_string(1), m.get_string(2)]
+			if not hits.has(key):
+				hits[key] = [m.get_string(1), m.get_string(2), 0, 0, m.get_string(4).strip_edges()]
+			hits[key][2] += 1
+			hits[key][3] += int(m.get_string(3))
+		else:
+			var p := poisoned.search(line)
+			if p:
+				key = "poison|" + p.get_string(1)
+		if where.has(key):
+			repeats[key] = repeats.get(key, 1) + 1
+			if key.begins_with("poison|"):
+				out[where[key]] = line  # the latest count
+			continue
+		where[key] = out.size()
+		out.append(line)
+	for key in where:
+		if hits.has(key):
+			var h: Array = hits[key]
+			if h[2] == 1:
+				continue  # a single hit keeps its own line
+			var who: String = plural(h[0]) if many else h[0]
+			var whom: String = h[1] if many else plural(h[1])
+			var text := "%s smash %s: %d hits, %d damage!" % [who, whom, h[2], h[3]]
+			if h[4] != "":
+				text += " " + h[4]
+			out[where[key]] = text
+		elif repeats.get(key, 1) > 1 and not key.begins_with("poison|"):
+			out[where[key]] = "%s (x%d)" % [out[where[key]], repeats[key]]
+	return out
+
+
+func plural(unit_name: String) -> String:
+	# Units.title-style plural for log lines: Gnome -> Gnomes, Swarm of Bees -> Swarms of Bees.
+	if " of " in unit_name:
+		var parts := unit_name.split(" of ", true, 1)
+		return parts[0] + "s of " + parts[1]
+	return unit_name + "s"
 
 
 func fight_automatically() -> void:
@@ -1242,46 +1334,6 @@ func attack_targets() -> Array:
 	if not choosing or chosen_group.is_empty():
 		return []
 	return Units.targets(chosen_group[0], enemy_army)
-
-
-func take_turn(unit: Unit, target: Variant = null) -> bool:
-	# One unit's turn (target: what it attacks, see Units.unit_turn). Returns true if
-	# something happened worth watching.
-	var mine := unit in army
-	if not mine and not unit in enemy_army:
-		return false  # died (or got thrown) before its turn
-
-	# Remember where everyone stood and how healthy they were, to show the damage after
-	var spots := field.compute_spots()
-	var old_hp := {}
-	for other in army + enemy_army:
-		old_hp[other] = other.hp
-	var old_player_hp := player_hp
-	var old_enemy_hp := enemy_hp
-
-	var log := []
-	if mine:
-		var result := Units.unit_turn(unit, army, enemy_army, enemy_hp, boss_name(), log, poison, "you", target)
-		enemy_hp = result[0]
-		chips["you"] += result[1]  # chips dropped by enemy units yours killed
-	else:
-		player_hp = Units.unit_turn(unit, enemy_army, army, player_hp, "you", log, poison, "enemy", target)[0]
-	field.marked = null
-	refresh()
-	if log.is_empty():
-		return false
-
-	write_log(log)
-	play_turn_sounds(log)
-	field.marked = spots[unit]
-	for other in old_hp:
-		if other.hp < old_hp[other]:
-			field.float_damage(spots[other], old_hp[other] - other.hp, speed)
-	if player_hp < old_player_hp:
-		field.float_damage(BattleField.PLAYER_HERO_SPOT, old_player_hp - player_hp, speed)
-	if enemy_hp < old_enemy_hp:
-		field.float_damage(BattleField.ENEMY_HERO_SPOT, old_enemy_hp - enemy_hp, speed)
-	return true
 
 
 func play_turn_sounds(log: Array) -> void:
