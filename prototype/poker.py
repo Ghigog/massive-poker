@@ -1,11 +1,20 @@
-"""One game of heads-up, fixed-limit Texas Hold'em.
+"""One game of heads-up No-Limit Texas Hold'em, with the standard rules.
 
 No tkinter here either: the window asks this class what is allowed,
 tells it what the player did, and reads the results.
 
-A poker game has 2 betting rounds ("streets"), to keep it quick:
-  pre-flop (2 cards each, empty table) -> flop (3 table cards)
-  then the turn and river are dealt together and it goes straight to the showdown.
+The rules (as in casino and tournament No-Limit Hold'em, heads-up):
+  - Blinds: the dealer (the button) posts the small blind, the other player the big blind.
+  - 4 betting rounds ("streets"): pre-flop (2 cards each), flop (3 table cards),
+    turn (1 more), river (1 more), then the showdown.
+  - Pre-flop the dealer acts first (and the big blind gets its "option" to raise when the
+    small blind just calls); after the flop the big blind acts first.
+  - Actions: fold, check (nothing to call), call, bet (first chips in on a street) or
+    raise. A bet is at least the big blind. A raise adds at least as much as the last
+    bet or raise on this street (the minimum raise). No limit on the number of raises.
+    All-in for less is always allowed.
+  - A bet the other player can't fully call is given back (the uncalled part).
+  - Best 5-card hand out of 7 wins; a tie splits the pot.
 """
 import random
 
@@ -15,13 +24,10 @@ import rules
 # Bets come in sizes (see BET_OPTIONS), so one all-in can now decide a lot of chips.
 STARTING_CHIPS = 800
 SMALL_BLIND = 5
-BIG_BLIND = 10
-SMALL_BET = 10            # minimum bet pre-flop
-BIG_BET = 20              # minimum bet on the flop
-BETTING_ROUNDS = 2        # pre-flop and flop; then the last 2 table cards come at once
-MAX_BETS_PER_STREET = 2   # a bet and one raise (the big blind counts as the first bet)
+BIG_BLIND = 10            # also the smallest bet
+BETTING_ROUNDS = 4        # pre-flop, flop, turn, river
 
-# The bet buttons. A raise is always at least the minimum bet.
+# The bet buttons (sizes of a bet or raise), plus any amount you pick (raise_to)
 BET_OPTIONS = ["min", "half pot", "pot", "all-in"]
 
 # ---------- Enemy AI settings ----------
@@ -34,6 +40,8 @@ EQUITY = [0.3, 0.55, 0.75, 0.9]
 # A hurt boss hates folding when it's rich in chips (every fold feeds your troops), and
 # guards its chips when it's poor. Up to this much is added to (or taken from) its EQUITY.
 STUBBORN = 0.3
+ENEMY_RAISES = 2          # the boss re-raises at most this often per street (not a rule:
+                          # with No-Limit it would otherwise go all-in with any strong hand)
 
 STREETS = ["pre-flop", "flop", "turn", "river"]
 NEW_TABLE_CARDS = {"flop": 3, "turn": 1, "river": 1}
@@ -60,8 +68,8 @@ class PokerGame:
         # Blinds: forced bets so there is something to play for
         self.put(dealer, SMALL_BLIND)
         self.put(OTHER[dealer], BIG_BLIND)
-        self.bets_made = 1
-        self.to_act = dealer    # pre-flop, the small blind acts first
+        self.last_raise = BIG_BLIND  # the big blind counts as the first bet
+        self.to_act = dealer    # pre-flop, the dealer (small blind) acts first
         log.append(f"Blinds: {who_name(dealer)} {SMALL_BLIND}, "
                    f"{who_name(OTHER[dealer])} {BIG_BLIND}.")
 
@@ -84,8 +92,10 @@ class PokerGame:
         """The table cards still to come, in the order they'll be dealt (the Lens of Truth)."""
         return [self.deck[-1 - i] for i in range(5 - len(self.board))]
 
-    def bet_size(self):
-        return SMALL_BET if self.street == 0 else BIG_BET
+    def min_raise(self):
+        """The least a bet or raise must add on top of the call: the last bet or raise
+        on this street, and never less than the big blind."""
+        return max(self.last_raise, BIG_BLIND)
 
     def to_call(self, who):
         return self.street_bets[OTHER[who]] - self.street_bets[who]
@@ -94,33 +104,47 @@ class PokerGame:
         return self.to_call(who) == 0
 
     def can_raise(self, who):
-        return (self.bets_made < MAX_BETS_PER_STREET
-                and self.chips[who] > self.to_call(who)
-                and self.chips[OTHER[who]] > 0)
+        """You can bet or raise if you have chips beyond the call and the other player
+        still has chips to answer with."""
+        return self.chips[who] > self.to_call(who) and self.chips[OTHER[who]] > 0
 
     def all_in(self):
         return self.chips["you"] == 0 or self.chips["enemy"] == 0
 
     def raise_amount(self, who, option):
-        """Chips added on top of the call for one of the BET_OPTIONS."""
+        """Chips added on top of the call: for one of the BET_OPTIONS, or for a "raise to"
+        total (an int: your bet on this street after the raise)."""
         call = self.to_call(who)
         pot_after_call = self.pot + call
-        sizes = {"min": self.bet_size(), "half pot": pot_after_call // 2,
-                 "pot": pot_after_call, "all-in": self.chips[who]}
-        amount = max(sizes[option], self.bet_size())
-        # Never more than you have, or more than the other player could match
+        if isinstance(option, int):
+            amount = option - self.street_bets[OTHER[who]]
+        else:
+            amount = {"min": self.min_raise(), "half pot": pot_after_call // 2,
+                      "pot": pot_after_call, "all-in": self.chips[who]}[option]
+        amount = max(amount, self.min_raise())
+        # Never more than you have (that's all-in), or more than the other player could match
         return min(amount, self.chips[who] - call, self.chips[OTHER[who]])
+
+    def raise_to(self, who, option):
+        """Your total bet on this street after a bet or raise (what the buttons show)."""
+        return self.street_bets[OTHER[who]] + self.raise_amount(who, option)
+
+    def raise_limits(self, who):
+        """The smallest and largest "raise to" totals you may pick (the custom amount)."""
+        return self.raise_to(who, "min"), self.raise_to(who, "all-in")
 
     # ---------- Betting ----------
 
     def start_street(self):
         self.street_bets = {"you": 0, "enemy": 0}
-        self.bets_made = 0
+        self.last_raise = 0        # no bet yet: the smallest bet is the big blind
+        self.raises = {"you": 0, "enemy": 0}
         self.acted = set()
         self.to_act = OTHER[self.dealer]  # after the flop, the big blind acts first
 
     def act(self, who, action, log, option="min"):
-        """action is "fold", "check", "call" or "raise" (option: one of BET_OPTIONS)."""
+        """action is "fold", "check", "call" or "raise" (option: one of BET_OPTIONS, or an
+        int: the total to raise to)."""
         name = who_name(who)
         if action == "fold":
             self.folded = who
@@ -135,12 +159,18 @@ class PokerGame:
             else:
                 log.append(f"{name} call{'s' if who == 'enemy' else ''} {amount}.")
         elif action == "raise":
-            word = "bet" if self.to_call(who) == 0 else "raise"
+            first_bet = max(self.street_bets.values()) == 0  # nothing in yet: a bet
             amount = self.raise_amount(who, option)
+            if amount >= self.min_raise():  # a full raise sets the next minimum raise
+                self.last_raise = amount
             self.put(who, self.to_call(who) + amount)
-            self.bets_made += 1
+            self.raises[who] += 1
             all_in = " (all-in!)" if self.chips[who] == 0 else ""
-            log.append(f"{name} {word}{'s' if who == 'enemy' else ''} {amount}.{all_in}")
+            s = "s" if who == "enemy" else ""
+            if first_bet:
+                log.append(f"{name} bet{s} {self.street_bets[who]}.{all_in}")
+            else:
+                log.append(f"{name} raise{s} to {self.street_bets[who]}.{all_in}")
         self.acted.add(who)
         self.after_action(who, log)
 
@@ -162,10 +192,7 @@ class PokerGame:
 
     def next_street(self, log):
         self.street += 1
-        if self.street == BETTING_ROUNDS:  # the rest of the table at once, then the showdown
-            new_cards = self.deal(5 - len(self.board))
-            self.board += new_cards
-            log.append(f"Turn and river: {rules.show(new_cards)}")
+        if self.street == BETTING_ROUNDS:  # after the river: the showdown
             self.end_betting()
             return
         new_cards = self.deal(NEW_TABLE_CARDS[self.street_name()])
@@ -216,7 +243,7 @@ class PokerGame:
         are good enough, and now and then bluffs big to push you into folding."""
         strength = self.enemy_hand_strength()  # 0 weak, 1 okay, 2 strong, 3 monster
         call = self.to_call("enemy")
-        if self.can_raise("enemy"):
+        if self.can_raise("enemy") and (self.raises["enemy"] < ENEMY_RAISES or strength == 3):
             roll = random.random()
             if strength == 3:
                 return "raise", "all-in" if self.street == BETTING_ROUNDS - 1 else "pot"

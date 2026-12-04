@@ -121,6 +121,9 @@ var fold_button: Button
 var call_button: Button
 var bet_buttons := {}   # bet option -> Button
 var confirm_button: Button
+var raise_box: HBoxContainer   # the custom bet: a slider and its "Raise to N" button
+var raise_slider: HSlider
+var raise_button: Button
 var fight_button: Button
 var auto_button: Button
 var new_game_button: Button
@@ -270,7 +273,22 @@ func build_layout() -> void:
 	for i in 2:
 		player_views.append(make_slot(player_row))
 
-	hand_label = make_label(page, 17, true)
+	# Your best hand / what to do, and (on your turn to bet) a slider to bet any amount
+	var hand_row := make_row(page)
+	hand_label = make_label(hand_row, 17, true)
+	raise_box = HBoxContainer.new()
+	raise_box.add_theme_constant_override("separation", 6)
+	hand_row.add_child(raise_box)
+	raise_slider = HSlider.new()
+	raise_slider.custom_minimum_size = Vector2(220, 24)
+	raise_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	raise_slider.focus_mode = Control.FOCUS_NONE
+	raise_slider.value_changed.connect(func(_v): update_raise_button())
+	raise_box.add_child(raise_slider)
+	raise_button = make_button(raise_box, "Raise to", func(): player_bet("raise", int(raise_slider.value)))
+	raise_button.custom_minimum_size = Vector2(150, 32)
+	raise_button.tooltip_text = "No-Limit: bet or raise any amount from the minimum raise to all-in."
+	colour_button(raise_button, BET_COLOURS["half pot"])
 
 	var actions := make_row(page)
 	fold_button = make_button(actions, "Fold", func(): player_bet("fold"))
@@ -871,7 +889,7 @@ func start_poker_game() -> void:
 	refresh()
 
 
-func player_bet(action: String, option := "min") -> void:
+func player_bet(action: String, option: Variant = "min") -> void:
 	busy = true
 	var log := []
 	var to_call := hand.to_call("you")
@@ -896,11 +914,10 @@ func enemy_turns() -> void:
 			await wait(timed(ENEMY_THINK))
 			var choice := hand.enemy_choice()
 			var to_call := hand.to_call("enemy")
-			var before: int = chips["enemy"]
 			hand.act("enemy", choice[0], log, choice[1])
 			if choice[0] == "raise":  # the pile shows how big the bet was meant to be
 				enemy_bet = {"street": hand.street, "size": BET_PILES[choice[1]],
-						"amount": before - chips["enemy"]}
+						"amount": hand.street_bets["enemy"]}  # its total this round
 			play_bet_sound("enemy", choice[0], to_call)
 			if choice[0] == "fold":
 				show_fold_stamp(enemy_views)
@@ -1713,19 +1730,43 @@ func update_hand_label() -> void:
 	hand_label.text = text
 
 
+func bet_word() -> String:
+	# "Bet" when nobody has put chips in this betting round yet, else "Raise to"
+	var nothing_in: bool = hand.street_bets["you"] == 0 and hand.street_bets["enemy"] == 0
+	return "Bet" if nothing_in else "Raise to"
+
+
+func update_raise_button() -> void:
+	if hand != null:
+		raise_button.text = "%s %d" % [bet_word(), int(raise_slider.value)]
+
+
 func update_buttons() -> void:
 	var your_turn := phase == "betting" and hand != null and hand.to_act == "you" and not busy
 	var can_raise := your_turn and hand.can_raise("you")
 	var can_check := hand == null or hand.can_check("you")
 	call_button.text = "Check" if can_check else "Call %d" % hand.to_call("you")
 	for option in bet_buttons:
-		# What the button would cost you, and how much of your chips that is
+		# "Bet 20" or "Raise to 60" (No-Limit wording: the total you put in this round),
+		# under the size name, and how much of your chips it costs
 		var text: String = option.capitalize()
 		if can_raise:
 			var cost: int = hand.to_call("you") + hand.raise_amount("you", option)
-			text += "\n%d  (%d%%)" % [cost, round(100.0 * cost / max(1, chips["you"]))]
+			text += "\n%s %d  (%d%%)" % [bet_word(), hand.raise_to("you", option),
+					round(100.0 * cost / max(1, chips["you"]))]
 		bet_buttons[option].text = text
 		bet_buttons[option].disabled = not can_raise
+	# The custom amount: any total from the minimum raise up to all-in
+	raise_box.modulate.a = 1.0 if can_raise else 0.0  # keeps its place, so nothing jumps
+	raise_slider.editable = can_raise
+	raise_button.disabled = not can_raise
+	if can_raise:
+		var limits: Array = hand.raise_limits("you")
+		raise_slider.min_value = limits[0]
+		raise_slider.max_value = limits[1]
+		raise_slider.step = 1
+		raise_slider.value = clamp(raise_slider.value, limits[0], limits[1])
+		update_raise_button()
 	fold_button.disabled = not your_turn
 	call_button.disabled = not your_turn
 	confirm_button.disabled = busy or not (phase == "build" and not selected.is_empty())
