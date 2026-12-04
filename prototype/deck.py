@@ -20,7 +20,7 @@ import effects
 import units
 
 DECK_MIN = 20          # the fewest cards a deck may have (all different, no maximum)
-HAND_SIZE = 5          # cards in your hand: refilled at the start of every poker game
+HAND_SIZE = 6          # cards in your hand: refilled at the start of every poker game
 # The default deck (the boss's, and yours until you change it): everything but these
 # three effect cards and the third variants (20 cards)
 DEFAULT_LEFT_OUT = (["Chips to Mana", "Earthquake", "Gale"]

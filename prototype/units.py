@@ -54,7 +54,7 @@ INSULT_TARGETS = ("Gnome", "Elven Archer")  # who the Harpy's insults hurt
 # instead: it heals to full, or if it's unhurt it gains FORTIFY % max HP. Dead troops are
 # gone; to field another you need another card.
 JUICE_BONUS = 50       # % more damage for berserk melee troops (Jungle Juice)
-MAX_TROOPS = 4
+MAX_TROOPS = 6
 FORTIFY = 25
 POISON_TURNS = 3
 CURE_EVERY = 3

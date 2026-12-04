@@ -28,7 +28,7 @@ EFFECT_CARDS = [
      "description": "Your melee troops deal +50% damage in the next fight (berserk)."},
     {"name": "Protective Wall", "key": "wall", "kind": "effect", "cost": 40, "target": None,
      "description": "A 20 HP wall with Taunt for the next fight. Doesn't attack, doesn't count "
-                    "toward your 4 troops."},
+                    "toward your 6 troops."},
     {"name": "Chips to Mana", "key": "chips_to_mana", "kind": "effect", "cost": 0, "target": None,
      "description": "Trade 10 chips for 5 mana."},
 ]

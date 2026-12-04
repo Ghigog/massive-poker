@@ -32,7 +32,7 @@ const INSULT_TARGETS := ["Gnome", "Elven Archer"]  # who the Harpy's insults hur
 # instead: it heals to full, or if it's unhurt it gains FORTIFY % max HP. Dead troops are
 # gone; to field another you need another card.
 const JUICE_BONUS := 50    # % more damage for berserk melee troops (Jungle Juice)
-const MAX_TROOPS := 4
+const MAX_TROOPS := 6
 const FORTIFY := 25
 const POISON_TURNS := 3
 const CURE_EVERY := 3

@@ -17,7 +17,7 @@ extends RefCounted
 ## full deck again.
 
 const DECK_MIN := 20       # the fewest cards a deck may have (all different, no maximum)
-const HAND_SIZE := 5       # cards in your hand: refilled at the start of every poker game
+const HAND_SIZE := 6       # cards in your hand: refilled at the start of every poker game
 # The default deck (the boss's, and yours until you change it): everything but these
 # three effect cards and the third variants (Units.*_VARIANTS_3): 20 cards
 const DEFAULT_LEFT_OUT := ["Chips to Mana", "Earthquake", "Gale"]
@@ -79,7 +79,7 @@ static func unit_type(hero_key: String, unit_name: String) -> Dictionary:
 
 
 static func collection(hero_key: String) -> Array:
-	# Every card a hero can put in its deck: its 14 troops and the 9 effect cards.
+	# Every card a hero can put in its deck: its 21 troops and the 9 effect cards.
 	return Units.HEROES[hero_key]["units"] + Effects.EFFECT_CARDS
 
 

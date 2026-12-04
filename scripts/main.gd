@@ -14,7 +14,7 @@ extends Control
 ##   "dealing" -> "betting" -> "build" (pick your scoring cards) -> "buy" (play cards) -> "fighting"
 ## plus "shop" between bosses and "over" at the end.
 ## Cards come from your 20-card deck (troop_deck.gd, built on the deck screen): you hold a
-## hand of 5, refilled every poker game, and play them with mana before a fight.
+## hand of 6, refilled every poker game, and play them with mana before a fight.
 ##
 ## Cards on screen are CardView nodes (card_view.gd). The game logic changes first, then
 ## present() writes the log and animates the cards to match, and only then does the game
@@ -826,7 +826,7 @@ func start_deployment() -> void:
 	# Both decks start full again: yours from the deck screen, the boss's default deck
 	your_deck = TroopDeck.new(your_cards)
 	boss_deck = TroopDeck.new(TroopDeck.default_deck(boss_key))
-	your_deck.refill()  # your first hand of 5, for deployment
+	your_deck.refill()  # your first hand of 6, for deployment
 	boss_deck.refill()
 	enemy_mana += pool + Shop.enemy_starting_mana(boss_level)  # the same pool, give or take
 	var enemy_before := enemy_army.duplicate()
@@ -851,7 +851,7 @@ func start_poker_game() -> void:
 	refresh()
 	await clear_cards()
 	var log := ["--- Poker game %d ---" % game_number]
-	your_deck.refill()  # back to a hand of 5 (D2)
+	your_deck.refill()  # back to a hand of 6 (D2)
 	boss_deck.refill()
 	hand = PokerGame.new(chips, dealer, log)
 	hand.enemy_hp_share = enemy_hp / float(Shop.boss_hp(boss_level))
@@ -1239,7 +1239,7 @@ func update_artefacts() -> void:
 # ---------- Fighting ----------
 
 func boss_plays(log: Array) -> void:
-	# The boss plays cards from its hand of 5: troops first, then effects (they're gone for
+	# The boss plays cards from its hand of 6: troops first, then effects (they're gone for
 	# this boss fight).
 	var before := hp_snapshot()
 	enemy_mana = Units.ai_play(boss_key, enemy_mana, boss_deck, enemy_army, army, log, boss_level)[0]
@@ -1906,7 +1906,7 @@ func pick_trouble(pick: int) -> void:
 
 
 func update_unit_row() -> void:
-	# Your hand (D2): up to 5 cards, played before a fight with mana. Rebuilt only when
+	# Your hand (D2): up to 6 cards, played before a fight with mana. Rebuilt only when
 	# what it shows changes (refresh runs on every unit's turn).
 	var shopping := phase in ["deploy", "buy"] and not busy
 	var cards: Array = your_deck.hand if your_deck != null else []

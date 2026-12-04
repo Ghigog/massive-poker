@@ -23,7 +23,7 @@ const POTION := {"name": "Health Potion", "key": "potion", "kind": "effect", "co
 const JUICE := {"name": "Jungle Juice", "key": "juice", "kind": "effect", "cost": 40, "target": null,
 	"description": "Your melee troops deal +50% damage in the next fight (berserk)."}
 const WALL := {"name": "Protective Wall", "key": "wall", "kind": "effect", "cost": 40, "target": null,
-	"description": "A 20 HP wall with Taunt for the next fight. Doesn't attack, doesn't count toward your 4 troops."}
+	"description": "A 20 HP wall with Taunt for the next fight. Doesn't attack, doesn't count toward your 6 troops."}
 const CHIPS_TO_MANA := {"name": "Chips to Mana", "key": "chips_to_mana", "kind": "effect", "cost": 0, "target": null,
 	"description": "Trade 10 chips for 5 mana."}
 const EFFECT_CARDS := [HAIL, STORM, GALE, EARTHQUAKE, FIRESTORM, POTION, JUICE, WALL, CHIPS_TO_MANA]
