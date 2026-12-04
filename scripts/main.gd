@@ -1218,9 +1218,12 @@ func play_group(units: Array, target: Variant, token: int) -> void:
 		write_log(log)
 		play_turn_sounds(log)
 		field.marked = spots[acted[0]] if not acted.is_empty() and spots.has(acted[0]) else null
+		var damage_at := {}  # spot -> damage: a stack shows one number for the whole crowd
 		for other in old_hp:
 			if other.hp < old_hp[other] and spots.has(other):
-				field.float_damage(spots[other], old_hp[other] - other.hp, speed)
+				damage_at[spots[other]] = damage_at.get(spots[other], 0) + old_hp[other] - other.hp
+		for spot in damage_at:
+			field.float_damage(spot, damage_at[spot], speed)
 		if player_hp < old_player_hp:
 			field.float_damage(BattleField.PLAYER_HERO_SPOT, old_player_hp - player_hp, speed)
 		if enemy_hp < old_enemy_hp:
