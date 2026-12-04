@@ -95,7 +95,7 @@ func _process(_delta):
 		"deckbuild":  # D1: swap a card or two, then Done (exactly 20 different cards)
 			var screen: DeckScreen = main.deck_screen
 			assert(screen.visible, "the deck screen should be open")
-			assert(screen.chosen.size() == TroopDeck.DECK_SIZE, "the default deck should be full")
+			assert(screen.chosen.size() == TroopDeck.DECK_MIN, "the default deck has DECK_MIN cards")
 			var outside: Array = screen.collection.filter(func(c): return not c in screen.chosen)
 			if randf() < 0.7 and not outside.is_empty():
 				screen.toggle(screen.chosen.pick_random())

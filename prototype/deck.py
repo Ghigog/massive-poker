@@ -1,8 +1,8 @@
 """Decks of cards (not the poker deck).
 
-Each hero has a collection of 23 unique cards: its 14 troops (7 types + a variant of each,
+Each hero has a collection of 30 unique cards: its 21 troops (7 types + 2 variants of each,
 units.py) and the 9 effect cards (effects.py). At the start of a run each side builds a
-deck of exactly DECK_SIZE cards from its collection: you on the deck screen, the AI boss
+deck of at least DECK_MIN different cards from its collection (no maximum): you on the deck screen, the AI boss
 with default_deck. Both decks are used from boss 1 on; there are no unlocks for now.
 
 Playing cards (D2): you hold a hand of up to HAND_SIZE cards. At each new boss the deck is
@@ -19,14 +19,16 @@ import random
 import effects
 import units
 
-DECK_SIZE = 20         # cards in a deck, all different
+DECK_MIN = 20          # the fewest cards a deck may have (all different, no maximum)
 HAND_SIZE = 5          # cards in your hand: refilled at the start of every poker game
 # The default deck (the boss's, and yours until you change it): everything but these
-DEFAULT_LEFT_OUT = ["Chips to Mana", "Earthquake", "Gale"]
+# three effect cards and the third variants (20 cards)
+DEFAULT_LEFT_OUT = (["Chips to Mana", "Earthquake", "Gale"]
+                    + [c["name"] for c in units.PIETR_VARIANTS_3 + units.GOBLIN_VARIANTS_3])
 
 
 class Deck:
-    """A side's 20 cards during a boss fight: the draw pile, the hand and the played cards."""
+    """A side's deck during a boss fight: the draw pile, the hand and the played cards."""
 
     def __init__(self, cards):
         self.cards = list(cards)
@@ -71,19 +73,19 @@ def unit_type(hero_key, name):
 
 
 def collection(hero_key):
-    """Every card a hero can put in its deck: its 14 troops and the 9 effect cards."""
+    """Every card a hero can put in its deck: its 21 troops and the 9 effect cards."""
     return list(units.HEROES[hero_key]["units"]) + list(effects.EFFECT_CARDS)
 
 
 def default_deck(hero_key):
-    """A ready-made deck of DECK_SIZE cards: the whole collection but DEFAULT_LEFT_OUT."""
+    """A ready-made deck of DECK_MIN cards: the whole collection but DEFAULT_LEFT_OUT."""
     cards = [c for c in collection(hero_key) if c["name"] not in DEFAULT_LEFT_OUT]
-    assert len(cards) == DECK_SIZE
+    assert len(cards) == DECK_MIN
     return cards
 
 
 def valid_deck(cards, hero_key):
-    """Exactly DECK_SIZE different cards, all from the hero's collection."""
+    """At least DECK_MIN different cards, all from the hero's collection."""
     names = [c["name"] for c in cards]
     owned = [c["name"] for c in collection(hero_key)]
-    return len(cards) == DECK_SIZE and len(set(names)) == len(names) and all(n in owned for n in names)
+    return len(cards) >= DECK_MIN and len(set(names)) == len(names) and all(n in owned for n in names)

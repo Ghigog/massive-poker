@@ -23,7 +23,7 @@ A run is 6 bosses (the 6th is the final boss), then a new, harder biome. Your pr
 
 ### Units
 
-**Your deck.** Each hero has 23 cards: 14 troops (below, plus a variant of each) and 9 effect cards (Hail, Storm, Gale, Earthquake, Firestorm, Health Potion, Jungle Juice, Protective Wall, Chips to Mana). After choosing your hero you pick 20 of them on the deck screen; the boss has its own deck of 20. Both decks are complete from boss 1.
+**Your deck.** Each hero has 30 cards: 21 troops (below, plus two variants of each) and 9 effect cards (Hail, Storm, Gale, Earthquake, Firestorm, Health Potion, Jungle Juice, Protective Wall, Chips to Mana). After choosing your hero you pick at least 20 of them on the deck screen (no maximum; the ready-made deck leaves out the third variants and three effect cards); the boss has its own deck of 20. Both decks are complete from boss 1.
 
 **Effect cards** (played from your hand before a fight, like troops; the boss plays them too):
 
@@ -49,7 +49,7 @@ A run is 6 bosses (the 6th is the final boss), then a new, harder biome. Your pr
 | *Piranha Plant* | Sturdy front-liner | *Helicopter* | Back row |
 | *Giant Mechanical Bear* | Heavy front-liner | *Headless Horseman* | Heavy front-liner |
 
-**Variants.** Every troop also has a variant card: the same troop in other colours, with slightly different stats (Gnome Brawler, Elven Longbow, Frost Phoenix, Snapping Turtle, Mini Battle Toad, Venus Flytrap, Giant Mechanical Panda; Hungover Goblin, Mrs Skelly, Bald Kondor, Shrieking Harpy, Swarm of Wasps, Gyrocopter, Headless Horsewoman). 14 troop cards per hero. The compendium shows them on a second spread.
+**Variants.** Every troop also has two variant cards: the same troop in other colours, with slightly different stats (Gnome Brawler, Elven Longbow, Frost Phoenix, Snapping Turtle, Mini Battle Toad, Venus Flytrap, Giant Mechanical Panda; Hungover Goblin, Mrs Skelly, Bald Kondor, Shrieking Harpy, Swarm of Wasps, Gyrocopter, Headless Horsewoman) and a third, mostly sturdier one (Gnome Shieldbearer, Elven Scout, Ember Phoenix, Giant Tortoise, Tree Frog, Strangler Vine, Clockwork Polar Bear; Rowdy Goblin, Skelly Jr, Plump Kondor, Old Harpy, Swarm of Hornets, War Blimp, Headless Knight). 21 troop cards per hero.
 
 Every unit can attack any enemy unit, in either row, or the enemy hero. Tanks (Turtle, Giant Mechanical Bear, Bulbous Kondor and their variants) and the Protective Wall have **Taunt**: while one is alive, the enemy must attack it first. A unit deals double damage to its favourite target. Your hero has 200 HP, each boss of the first biome 150; a boss fight takes about 10 poker games at most.
 
@@ -75,7 +75,7 @@ python bet_sim.py    # with real betting: is folding while ahead too strong?
 | `prototype/rules.py` | Cards, hand scoring, showdown ranking |
 | `prototype/poker.py` | One Hold'em game: blinds, betting rounds, pot, enemy betting AI |
 | `prototype/units.py` | Unit stats, turn-based fighting, the heroes and the AI's buying |
-| `prototype/deck.py` | Decks: the 23-card collection, the default deck, drawing |
+| `prototype/deck.py` | Decks: the 30-card collection, the default deck, drawing |
 | `prototype/effects.py` | The 9 effect cards |
 | `prototype/trouble.py` | Look for Trouble, the gamble pile |
 | `prototype/shop.py` | Shop upgrades (paid in chips), boss HP and chips scaling |

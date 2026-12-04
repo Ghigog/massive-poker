@@ -3,8 +3,8 @@ extends RefCounted
 ## Effect cards: the non-troop cards in a hero's collection (troop_deck.gd). Port of
 ## prototype/effects.py.
 ##
-## Each hero's collection is its 14 troops plus these 9 effect cards; both sides build a
-## deck of 20 from it. An effect card costs mana like a troop and is gone once played (for
+## Each hero's collection is its 21 troops plus these 9 effect cards; both sides build a
+## deck of 20 or more from it. An effect card costs mana like a troop and is gone once played (for
 ## that boss fight). They are played before a fight (play_effect); the AI uses ai_effect.
 ##   target: what you click after the card (null: it works at once)
 

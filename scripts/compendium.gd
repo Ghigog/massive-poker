@@ -17,9 +17,10 @@ const ATTACK_COLOUR := Color("#c62828")
 const HP_COLOUR := Color("#2e7d32")
 const SPEED_COLOUR := Color("#1565c0")
 const ROW_COLOUR := Color("#5d4037")
+const SPREADS := ["Troops", "Variants", "More variants"]
 
 var game              # the main scene, for your upgrades
-var spread := 0       # 0: the troops, 1: their variants (click the tab at the bottom)
+var spread := 0       # 0: the troops, 1: their variants, 2: the third variants (tab at the bottom)
 var font := ThemeDB.fallback_font
 var bold := SystemFont.new()
 
@@ -135,9 +136,16 @@ func _gui_input(event: InputEvent) -> void:
 		var close_box := Rect2(book_rect().end.x - 44, book_rect().position.y + 8, 36, 36)
 		if not book_rect().has_point(event.position) or close_box.has_point(event.position):
 			hide()
-		elif tab_rect().has_point(event.position):  # flip between troops and variants
-			spread = 1 - spread
+		elif tab_rect().has_point(event.position):  # flip to the next spread
+			spread = (spread + 1) % SPREADS.size()
 			queue_redraw()
+
+
+static func tier(unit_type: Dictionary) -> int:
+	# 0: a base troop, 1: its first variant, 2: its third card (Units.*_VARIANTS_3)
+	if not unit_type.has("base"):
+		return 0
+	return 2 if unit_type in Units.PIETR_VARIANTS_3 + Units.GOBLIN_VARIANTS_3 else 1
 
 
 func tab_rect() -> Rect2:
@@ -174,16 +182,16 @@ func _draw() -> void:
 
 	var hero_key: String = game.hero_key if game else "pietr"
 	var boss: String = Units.title(Units.HEROES[Units.OTHER_HERO[hero_key]]["name"])
-	var what := "Troops" if spread == 0 else "Variants"
-	var yours: Array = Units.HEROES[hero_key]["units"].filter(func(t): return t.has("base") == (spread == 1))
+	var what: String = SPREADS[spread]
+	var yours: Array = Units.HEROES[hero_key]["units"].filter(func(t): return tier(t) == spread)
 	var theirs: Array = Units.HEROES[Units.OTHER_HERO[hero_key]]["units"].filter(
-			func(t): return t.has("base") == (spread == 1))
+			func(t): return tier(t) == spread)
 	draw_page(left, "Your " + what, yours, true)
 	draw_page(right, "%s's %s" % [boss, what], theirs, false)
 	# The page-flip tab
 	var tab := tab_rect()
 	draw_rect(tab, Color("#3e2723"))
-	draw_string(bold, tab.position + Vector2(0, 21), "Variants  >>" if spread == 0 else "<<  Troops",
+	draw_string(bold, tab.position + Vector2(0, 21), "%s  >>" % SPREADS[(spread + 1) % SPREADS.size()],
 			HORIZONTAL_ALIGNMENT_CENTER, tab.size.x, 16, Color("#f5ecd7"))
 
 

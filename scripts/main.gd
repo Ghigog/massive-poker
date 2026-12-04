@@ -728,9 +728,9 @@ func show_hero_choice() -> void:
 	for key in Units.HEROES:
 		var hero: Dictionary = Units.HEROES[key]
 		var other: Dictionary = Units.HEROES[Units.OTHER_HERO[key]]
-		var text := "%s\n%d troops (%s...) + %d effect cards: you build a deck of %d.\nYou fight %s." % [
+		var text := "%s\n%d troops (%s...) + %d effect cards: you build a deck of %d or more.\nYou fight %s." % [
 				Units.title(hero["name"]), hero["units"].size(), hero["units"][0]["name"],
-				Effects.EFFECT_CARDS.size(), TroopDeck.DECK_SIZE, other["name"]]
+				Effects.EFFECT_CARDS.size(), TroopDeck.DECK_MIN, other["name"]]
 		var button := make_button(popup_box, text, func(): choose_hero(key))
 		button.custom_minimum_size = Vector2(520, 76)
 		if not key in profile.heroes:
@@ -755,7 +755,7 @@ func choose_hero(key: String) -> void:
 
 
 func show_deck_screen() -> void:
-	# Once per run, after choosing your hero (D1): pick 20 of your 23 cards.
+	# Once per run, after choosing your hero (D1): pick 20 or more of your 30 cards.
 	phase = "deckbuild"
 	discover(TroopDeck.collection(hero_key).map(func(c): return c["name"]))
 	refresh()

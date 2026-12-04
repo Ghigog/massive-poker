@@ -1,8 +1,8 @@
 class_name DeckScreen
 extends Control
 ## The deck screen (D1, Godot only): once per run, after choosing your hero, you pick
-## TroopDeck.DECK_SIZE of the 23 cards in your collection (troops and effect cards). Click
-## a card to take it in or out; Done works once exactly DECK_SIZE are in. Starts with the
+## at least TroopDeck.DECK_MIN of the 30 cards in your collection (troops and effect cards).
+## Click a card to take it in or out; Done works once DECK_MIN or more are in. Starts with the
 ## default deck, so you can just press Done. Built in code (no scene).
 
 signal done(cards: Array)
@@ -57,7 +57,7 @@ func build() -> void:
 	page.add_theme_constant_override("separation", 10)
 	panel.add_child(page)
 	var title := Label.new()
-	title.text = "Build your deck: pick %d of your %d cards" % [TroopDeck.DECK_SIZE, collection.size()]
+	title.text = "Build your deck: pick at least %d of your %d cards" % [TroopDeck.DECK_MIN, collection.size()]
 	title.add_theme_font_size_override("font_size", 22)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(title)
@@ -134,7 +134,7 @@ static func card_text(card: Dictionary, long: bool) -> String:
 func toggle(card: Dictionary) -> void:
 	if card in chosen:
 		chosen.erase(card)
-	elif chosen.size() < TroopDeck.DECK_SIZE:
+	else:
 		chosen.append(card)
 	update()
 
@@ -151,12 +151,12 @@ func update() -> void:
 		style.border_color = IN_COLOUR if taken else OUT_COLOUR
 		for state in ["normal", "hover", "pressed"]:
 			button.add_theme_stylebox_override(state, style)
-	counter.text = "%d / %d cards in your deck" % [chosen.size(), TroopDeck.DECK_SIZE]
-	done_button.disabled = chosen.size() != TroopDeck.DECK_SIZE
+	counter.text = "%d cards in your deck (at least %d)" % [chosen.size(), TroopDeck.DECK_MIN]
+	done_button.disabled = chosen.size() < TroopDeck.DECK_MIN
 
 
 func finish() -> void:
-	if chosen.size() != TroopDeck.DECK_SIZE:
+	if chosen.size() < TroopDeck.DECK_MIN:
 		return
 	hide()
 	# Keep the collection's order (troops first, then effects)

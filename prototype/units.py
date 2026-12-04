@@ -25,7 +25,7 @@ More troops (plain stats for now):
   Mini Battle Frog (cheap)             Swarm of Bees (cheap)
   Piranha Plant (medium)              Helicopter (medium, back row)
   Giant Mechanical Bear (expensive)    Headless Horseman (expensive)
-Every troop also has a variant (other colours, slightly different stats).
+Every troop also has two variants (other colours, slightly different stats).
 """
 import random
 
@@ -90,8 +90,8 @@ BANDS = {"front": ["cheap melee", "melee", "tank", "support", "ranged"],
 
 # role: "support", "melee", "ranged" or "tank": sets the turn order and where the unit
 #       stands in its row (see formation)
-# Pietr's troops. Every troop (and its variant) is a card in the hero's collection; both
-# sides build a deck of 20 cards from it (deck.py).
+# Pietr's troops. Every troop (and its variants) is a card in the hero's collection; both
+# sides build a deck of 20 or more cards from it (deck.py).
 PIETR_UNITS = [
     {"name": "Gnome", "role": "melee", "key": "gnome", "cost": 25, "attack": 18, "hp": 14, "cooldown": 1,
      "rows": ["front"], "loot": 5},
@@ -134,9 +134,9 @@ GOBLIN_UNITS = [
 GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN = GOBLIN_UNITS
 
 
-# Variants: every troop has a second card, the same troop in another colour with slightly
+# Variants: every troop has two more cards, the same troop in another colour with slightly
 # different stats (same ability, rows, cooldown, favourite target and price). Each hero has
-# 7 troops + 7 variants = 14 troop cards. A variant counts as its base troop wherever a
+# 7 troops + 14 variants = 21 troop cards. A variant counts as its base troop wherever a
 # troop is named (favourite targets, Harpy insults, the AI's wishes: see `family`) and
 # shares the base troop's shop upgrades and sounds (base_key).
 #   hue: how far the drawing's colours are turned round the colour wheel (0-1)
@@ -165,8 +165,28 @@ GOBLIN_VARIANTS = [
     variant(HELICOPTER, "Gyrocopter", "gyrocopter", 0.5, attack=62, hp=32),
     variant(HORSEMAN, "Headless Horsewoman", "horsewoman", 0.75, attack=164, hp=62),
 ]
-PIETR_UNITS += PIETR_VARIANTS
-GOBLIN_UNITS += GOBLIN_VARIANTS
+# Third variants (playtest #3): mostly the other way round, more HP and less attack.
+# They're not in the default deck (deck.DEFAULT_LEFT_OUT): extras you can add to yours.
+PIETR_VARIANTS_3 = [
+    variant(GNOME, "Gnome Shieldbearer", "shieldbearer", 0.7, attack=13, hp=19),
+    variant(ARCHER, "Elven Scout", "elven_scout", 0.2, attack=45, hp=22),
+    variant(PHOENIX, "Ember Phoenix", "ember_phoenix", 0.85, attack=156, hp=30),
+    variant(TURTLE, "Giant Tortoise", "tortoise", 0.3, attack=14, hp=52),
+    variant(FROG, "Tree Frog", "tree_frog", 0.2, attack=29, hp=10),
+    variant(PIRANHA, "Strangler Vine", "strangler_vine", 0.8, attack=40, hp=36),
+    variant(BEAR, "Clockwork Polar Bear", "polar_bear", 0.2, attack=120, hp=60),
+]
+GOBLIN_VARIANTS_3 = [
+    variant(GOBLIN, "Rowdy Goblin", "rowdy_goblin", 0.25, attack=38, hp=8),
+    variant(SKELLY, "Skelly Jr", "skelly_jr", 0.3, attack=19, hp=24),
+    variant(KONDOR, "Plump Kondor", "plump_kondor", 0.15, hp=78, bite=115),
+    variant(HARPY, "Old Harpy", "old_harpy", 0.75, attack=29, hp=10),
+    variant(BEES, "Swarm of Hornets", "hornets", 0.5, attack=25, hp=15),
+    variant(HELICOPTER, "War Blimp", "war_blimp", 0.2, attack=52, hp=38),
+    variant(HORSEMAN, "Headless Knight", "headless_knight", 0.3, attack=120, hp=85),
+]
+PIETR_UNITS += PIETR_VARIANTS + PIETR_VARIANTS_3
+GOBLIN_UNITS += GOBLIN_VARIANTS + GOBLIN_VARIANTS_3
 
 
 def family(unit):

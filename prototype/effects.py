@@ -1,7 +1,7 @@
 """Effect cards: the non-troop cards in a hero's collection (deck.py).
 
-Each hero's collection is its 14 troops plus these 9 effect cards; both sides build a deck
-of 20 from it. An effect card costs mana like a troop and is gone once played (for that
+Each hero's collection is its 21 troops plus these 9 effect cards; both sides build a deck
+of 20 or more from it. An effect card costs mana like a troop and is gone once played (for that
 boss fight). The effects themselves are played before a fight (see play_effect, D5/D6).
 
 No print() or input(): messages go into a `log` list.

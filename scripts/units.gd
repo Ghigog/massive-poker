@@ -52,8 +52,8 @@ const BANDS := {"front": ["cheap melee", "melee", "tank", "support", "ranged"],
 
 # rows: where the unit may stand. The first one is the default.
 # key: the name used by shop upgrades (e.g. "archer_attack")
-# Every troop (and its variant) is a card in the hero's collection; both sides build a deck
-# of 20 cards from it (troop_deck.gd).
+# Every troop (and its variants) is a card in the hero's collection; both sides build a deck
+# of 20 or more cards from it (troop_deck.gd).
 # role: "support", "melee", "ranged" or "tank": turn order and place in the row (formation)
 # loot: % chance to drop LOOT_CHIPS chips when killed by the player's units
 
@@ -76,13 +76,13 @@ const PIRANHA := {"name": "Piranha Plant", "role": "melee", "key": "piranha", "c
 	"rows": ["front"], "loot": 10}  # in the back row it was too weak (sim)
 const BEAR := {"name": "Giant Mechanical Bear", "role": "tank", "key": "bear", "cost": 130, "attack": 102, "hp": 70,
 	"cooldown": 2, "rows": ["front"], "loot": 15, "taunt": true}
-# Variants: every troop has a second card, the same troop in another colour with slightly
-# different stats (same ability, rows, cooldown, favourite target and price): 7 troops + 7
-# variants = 14 troop cards per hero. A variant counts as its base troop wherever a troop is
+# Variants: every troop has two more cards, the same troop in other colours with slightly
+# different stats (same ability, rows, cooldown, favourite target and price): 7 troops + 14
+# variants = 21 troop cards per hero. The third variants are not in the default deck. A variant counts as its base troop wherever a troop is
 # named (favourite targets, Harpy insults, the AI's wishes: see `family`) and shares its
 # shop upgrades and sounds (base_key). hue: how far its drawing's colours turn round the
 # colour wheel (UnitArt).
-# Generated from prototype/units.py (PIETR_VARIANTS, GOBLIN_VARIANTS): keep them the same.
+# Generated from prototype/units.py (PIETR_VARIANTS(_3), GOBLIN_VARIANTS(_3)): keep them the same.
 const GNOME_BRAWLER := {"name": "Gnome Brawler", "role": "melee", "key": "gnome_brawler", "cost": 25, "attack": 24, "hp": 11, "cooldown": 1, "rows": ["front"], "loot": 5, "base": "Gnome", "base_key": "gnome", "hue": 0.35}
 const LONGBOW := {"name": "Elven Longbow", "role": "ranged", "key": "longbow", "cost": 70, "attack": 66, "hp": 15, "cooldown": 2, "rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10, "base": "Elven Archer", "base_key": "archer", "hue": 0.55}
 const FROST_PHOENIX := {"name": "Frost Phoenix", "role": "melee", "key": "frost_phoenix", "cost": 100, "attack": 108, "hp": 42, "cooldown": 3, "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15, "base": "Phoenix", "base_key": "phoenix", "hue": 0.55}
@@ -90,8 +90,17 @@ const SNAPPING_TURTLE := {"name": "Snapping Turtle", "role": "tank", "key": "sna
 const TOAD := {"name": "Mini Battle Toad", "role": "melee", "key": "toad", "cost": 30, "attack": 18, "hp": 15, "cooldown": 1, "rows": ["front"], "ability": "cure", "loot": 5, "base": "Mini Battle Frog", "base_key": "frog", "hue": 0.6}
 const FLYTRAP := {"name": "Venus Flytrap", "role": "melee", "key": "flytrap", "cost": 60, "attack": 60, "hp": 25, "cooldown": 2, "rows": ["front"], "loot": 10, "base": "Piranha Plant", "base_key": "piranha", "hue": 0.4}
 const PANDA := {"name": "Giant Mechanical Panda", "role": "tank", "key": "panda", "cost": 130, "attack": 84, "hp": 80, "cooldown": 2, "rows": ["front"], "loot": 15, "base": "Giant Mechanical Bear", "base_key": "bear", "hue": 0.5, "taunt": true}
+const SHIELDBEARER := {"name": "Gnome Shieldbearer", "role": "melee", "key": "shieldbearer", "cost": 25, "attack": 13, "hp": 19, "cooldown": 1, "rows": ["front"], "loot": 5, "base": "Gnome", "base_key": "gnome", "hue": 0.7}
+const ELVEN_SCOUT := {"name": "Elven Scout", "role": "ranged", "key": "elven_scout", "cost": 70, "attack": 45, "hp": 22, "cooldown": 2, "rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10, "base": "Elven Archer", "base_key": "archer", "hue": 0.2}
+const EMBER_PHOENIX := {"name": "Ember Phoenix", "role": "melee", "key": "ember_phoenix", "cost": 100, "attack": 156, "hp": 30, "cooldown": 3, "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15, "base": "Phoenix", "base_key": "phoenix", "hue": 0.85}
+const TORTOISE := {"name": "Giant Tortoise", "role": "tank", "key": "tortoise", "cost": 50, "attack": 14, "hp": 52, "cooldown": 1, "rows": ["front"], "ability": "shell", "loot": 10, "taunt": true, "base": "Turtle", "base_key": "turtle", "hue": 0.3}
+const TREE_FROG := {"name": "Tree Frog", "role": "melee", "key": "tree_frog", "cost": 30, "attack": 29, "hp": 10, "cooldown": 1, "rows": ["front"], "ability": "cure", "loot": 5, "base": "Mini Battle Frog", "base_key": "frog", "hue": 0.2}
+const STRANGLER_VINE := {"name": "Strangler Vine", "role": "melee", "key": "strangler_vine", "cost": 60, "attack": 40, "hp": 36, "cooldown": 2, "rows": ["front"], "loot": 10, "base": "Piranha Plant", "base_key": "piranha", "hue": 0.8}
+const POLAR_BEAR := {"name": "Clockwork Polar Bear", "role": "tank", "key": "polar_bear", "cost": 130, "attack": 120, "hp": 60, "cooldown": 2, "rows": ["front"], "loot": 15, "taunt": true, "base": "Giant Mechanical Bear", "base_key": "bear", "hue": 0.2}
+const PIETR_VARIANTS_3 := [SHIELDBEARER, ELVEN_SCOUT, EMBER_PHOENIX, TORTOISE, TREE_FROG, STRANGLER_VINE, POLAR_BEAR]
 const PIETR_UNITS := [GNOME, ARCHER, PHOENIX, TURTLE, FROG, PIRANHA, BEAR,
-	GNOME_BRAWLER, LONGBOW, FROST_PHOENIX, SNAPPING_TURTLE, TOAD, FLYTRAP, PANDA]
+	GNOME_BRAWLER, LONGBOW, FROST_PHOENIX, SNAPPING_TURTLE, TOAD, FLYTRAP, PANDA,
+	SHIELDBEARER, ELVEN_SCOUT, EMBER_PHOENIX, TORTOISE, TREE_FROG, STRANGLER_VINE, POLAR_BEAR]
 
 const GOBLIN := {"name": "Inebriated Goblin", "role": "melee", "key": "goblin", "cost": 20, "attack": 31, "hp": 10, "cooldown": 1,
 	"rows": ["front"], "ability": "drunk", "loot": 5}
@@ -114,8 +123,17 @@ const SHRIEKING_HARPY := {"name": "Shrieking Harpy", "role": "support", "key": "
 const WASPS := {"name": "Swarm of Wasps", "role": "melee", "key": "wasps", "cost": 25, "attack": 39, "hp": 9, "cooldown": 1, "rows": ["front"], "ability": "poison", "loot": 5, "base": "Swarm of Bees", "base_key": "bees", "hue": 0.9}
 const GYROCOPTER := {"name": "Gyrocopter", "role": "ranged", "key": "gyrocopter", "cost": 70, "attack": 62, "hp": 32, "cooldown": 2, "rows": ["back"], "loot": 10, "base": "Helicopter", "base_key": "helicopter", "hue": 0.5}
 const HORSEWOMAN := {"name": "Headless Horsewoman", "role": "melee", "key": "horsewoman", "cost": 130, "attack": 164, "hp": 62, "cooldown": 2, "rows": ["front"], "loot": 15, "base": "Headless Horseman", "base_key": "horseman", "hue": 0.75}
+const ROWDY_GOBLIN := {"name": "Rowdy Goblin", "role": "melee", "key": "rowdy_goblin", "cost": 20, "attack": 38, "hp": 8, "cooldown": 1, "rows": ["front"], "ability": "drunk", "loot": 5, "base": "Inebriated Goblin", "base_key": "goblin", "hue": 0.25}
+const SKELLY_JR := {"name": "Skelly Jr", "role": "ranged", "key": "skelly_jr", "cost": 60, "attack": 19, "hp": 24, "cooldown": 3, "rows": ["back"], "ability": "wheel", "loot": 10, "base": "Mr Skelly", "base_key": "skelly", "hue": 0.3}
+const PLUMP_KONDOR := {"name": "Plump Kondor", "role": "tank", "key": "plump_kondor", "cost": 100, "attack": 0, "hp": 78, "cooldown": 2, "rows": ["front"], "ability": "support", "bite": 115, "bite_cooldown": 4, "loot": 15, "taunt": true, "base": "Bulbous Kondor", "base_key": "kondor", "hue": 0.15}
+const OLD_HARPY := {"name": "Old Harpy", "role": "support", "key": "old_harpy", "cost": 40, "attack": 29, "hp": 10, "cooldown": 2, "rows": ["back"], "ability": "insult", "loot": 10, "base": "Harpy", "base_key": "harpy", "hue": 0.75}
+const HORNETS := {"name": "Swarm of Hornets", "role": "melee", "key": "hornets", "cost": 25, "attack": 25, "hp": 15, "cooldown": 1, "rows": ["front"], "ability": "poison", "loot": 5, "base": "Swarm of Bees", "base_key": "bees", "hue": 0.5}
+const WAR_BLIMP := {"name": "War Blimp", "role": "ranged", "key": "war_blimp", "cost": 70, "attack": 52, "hp": 38, "cooldown": 2, "rows": ["back"], "loot": 10, "base": "Helicopter", "base_key": "helicopter", "hue": 0.2}
+const HEADLESS_KNIGHT := {"name": "Headless Knight", "role": "melee", "key": "headless_knight", "cost": 130, "attack": 120, "hp": 85, "cooldown": 2, "rows": ["front"], "loot": 15, "base": "Headless Horseman", "base_key": "horseman", "hue": 0.3}
+const GOBLIN_VARIANTS_3 := [ROWDY_GOBLIN, SKELLY_JR, PLUMP_KONDOR, OLD_HARPY, HORNETS, WAR_BLIMP, HEADLESS_KNIGHT]
 const GOBLIN_UNITS := [GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN,
-	HUNGOVER_GOBLIN, MRS_SKELLY, BALD_KONDOR, SHRIEKING_HARPY, WASPS, GYROCOPTER, HORSEWOMAN]
+	HUNGOVER_GOBLIN, MRS_SKELLY, BALD_KONDOR, SHRIEKING_HARPY, WASPS, GYROCOPTER, HORSEWOMAN,
+	ROWDY_GOBLIN, SKELLY_JR, PLUMP_KONDOR, OLD_HARPY, HORNETS, WAR_BLIMP, HEADLESS_KNIGHT]
 
 # You pick a hero at the start of a run; the other one is the boss.
 # name: how the logs call the hero. The two armies are balanced against each other
