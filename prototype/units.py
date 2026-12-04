@@ -247,6 +247,12 @@ def begin_fight(army, enemy_army, poison, log):
                 unit_turn(unit, units, [], 0, "", log, poison, side)
 
 
+def fights_until_attack(unit):
+    """Between fights: in how many fights the unit attacks (1 = the next one). Units still
+    charging (cooldown) sit the coming fights out (begin_fight)."""
+    return max(1, unit.cooldown - unit.charge)
+
+
 def ready_groups(army):
     """The troop types that can still act this fight: {name: [ready units]}, in buy order."""
     groups = {}
