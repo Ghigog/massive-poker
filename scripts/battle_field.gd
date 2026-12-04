@@ -45,6 +45,7 @@ signal hero_clicked  # the enemy hero (a target in a fight)
 var game  # the main scene: army, enemy_army, boss_level
 var marked = null  # top-left of the unit whose turn it is (gold ring), or null
 var targets := []  # units an artefact can be used on: outlined, clickable
+var new_units := []  # the boss's freshly summoned troops: glow with a NEW tag until the fight
 var stacks := {}   # unit -> all the units drawn with it as one sprite (itself if alone)
 var font := ThemeDB.fallback_font
 var grass_height := 0        # the grass below is made once per field height
@@ -248,6 +249,23 @@ func _draw() -> void:
 		if stack[0] == unit:  # a stack is drawn once, by its leader
 			draw_unit(unit, spots[unit], stack)
 
+	# The boss's new troops (F7): a pulsing orange glow and a NEW tag until the fight starts
+	new_units = new_units.filter(func(u): return u in game.enemy_army)
+	if not new_units.is_empty():
+		var glow := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 150.0)
+		var tagged := {}  # one NEW tag per stack
+		for unit in new_units:
+			var leader: Unit = stacks.get(unit, [unit])[0]
+			if not spots.has(leader) or tagged.has(leader):
+				continue
+			tagged[leader] = true
+			var box := Rect2(spots[leader] - Vector2(5, 5), Vector2.ONE * (UNIT_SIZE + 10))
+			draw_rect(box, Color(1, 0.55, 0.1, glow), false, 3.0)
+			var tag := Rect2(box.position + Vector2(box.size.x - 26, -8), Vector2(30, 14))
+			draw_rect(tag, Color("#ff6d00"))
+			draw_string(font, tag.position + Vector2(0, 11), "NEW", HORIZONTAL_ALIGNMENT_CENTER, tag.size.x, 11, Color.WHITE)
+		queue_redraw()  # keeps the glow pulsing
+
 	# An artefact is waiting for a target: outline the troops it can be used on
 	for unit in targets:
 		if spots.has(unit):
@@ -450,17 +468,36 @@ func draw_king(p: Vector2, colour: Color, label: String, look: int) -> void:
 
 func float_damage(spot: Vector2, damage: int, speed: int) -> void:
 	# A red number that rises from the spot and then disappears.
+	float_text(spot, "-%d" % damage, Color("#ff1744"), FLOAT_TIME / speed)
+
+
+func announce_summons(units: Array) -> void:
+	# The boss summoned troops (F7): "+3 Inebriated Goblin" rises over its side of the field.
+	var counts := {}
+	for unit in units:
+		counts[unit.name] = counts.get(unit.name, 0) + 1
+	var lines := []
+	for unit_name in counts:
+		lines.append("+%d %s" % [counts[unit_name], unit_name])
+	var label := float_text(Vector2(MIDDLE + FIELD_W / 4.0 - UNIT_SIZE / 2.0, field_height() / 2.0),
+			"\n".join(PackedStringArray(lines)), Color("#ffab40"), 2.2)
+	label.add_theme_font_size_override("font_size", 22)
+
+
+func float_text(spot: Vector2, text: String, colour: Color, time: float) -> Label:
+	# Text that rises from the spot and then disappears.
 	var label := Label.new()
-	label.text = "-%d" % damage
+	label.text = text
 	label.add_theme_font_size_override("font_size", 26)
-	label.add_theme_color_override("font_color", Color("#ff1744"))
+	label.add_theme_color_override("font_color", colour)
 	label.add_theme_color_override("font_shadow_color", Color.BLACK)
 	label.add_theme_constant_override("shadow_offset_x", 2)
 	label.add_theme_constant_override("shadow_offset_y", 2)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.size = Vector2(80, 30)
-	label.position = spot + Vector2(UNIT_SIZE / 2.0 - 40, -15)
+	label.size = Vector2(320, 30)
+	label.position = spot + Vector2(UNIT_SIZE / 2.0 - 160, -15)
 	add_child(label)
 	var tween := create_tween()
-	tween.tween_property(label, "position:y", label.position.y - FLOAT_RISE, FLOAT_TIME / speed)
+	tween.tween_property(label, "position:y", label.position.y - FLOAT_RISE, time)
 	tween.tween_callback(label.queue_free)
+	return label

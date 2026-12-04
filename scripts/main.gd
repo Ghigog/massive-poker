@@ -838,9 +838,11 @@ func start_deployment() -> void:
 	if not boss_unlocks.is_empty():
 		log.append("%s's deck holds: %s." % [Units.title(boss_name()), ", ".join(PackedStringArray(boss_unlocks))])
 	enemy_points += pool + Shop.enemy_starting_points(boss_level)  # the same pool, give or take
+	var enemy_before := enemy_army.duplicate()
 	enemy_points = Units.ai_deploy(boss_key, enemy_points, enemy_army, army, boss_deck.card_types(),
 			log, boss_level)
 	discover(your_deck.card_types().map(func(t): return t["name"]))
+	show_summons(enemy_before)
 	log.append("You get +%d points to recruit troops after the first poker game." % pool)
 	write_log(log)
 	start_poker_game()
@@ -906,7 +908,7 @@ func enemy_turns() -> void:
 			return  # your turn: wait for a button click
 		await present(log)
 	var results := []
-	var enemy_units := enemy_army.size()
+	var enemy_before := enemy_army.duplicate()
 	after_betting(results)
 	await present(results)  # at a showdown, the enemy's cards turn over
 	show_winner()
@@ -914,8 +916,18 @@ func enemy_turns() -> void:
 		sfx.play("pot_win")
 	elif hand.winner == "enemy":
 		sfx.play("pot_lose")
-	if enemy_army.size() > enemy_units:
-		sfx.play("enemy_recruit", 0.7)
+	show_summons(enemy_before)
+
+
+func show_summons(enemy_before: Array) -> void:
+	# The boss's new troops (F7): they glow with a NEW tag until the fight, and a "+3 Goblin"
+	# line rises over its side of the field.
+	var summoned := enemy_army.filter(func(u): return not u in enemy_before)
+	if summoned.is_empty():
+		return
+	field.new_units += summoned
+	field.announce_summons(summoned)
+	sfx.play("enemy_recruit", 0.7)
 
 
 func show_fold_stamp(views: Array) -> void:
@@ -1209,6 +1221,7 @@ func fight() -> void:
 	pending_artefact = null
 	picked = []
 	auto_fight = false
+	field.new_units = []  # the boss's new troops stop glowing
 	chosen_group = []
 	var first := "You strike" if you_first else "%s strikes" % Units.title(boss_name())
 	var lines := ["--- Fight! ---", "%s first this time. Click one of your troops, then its target." % first]
