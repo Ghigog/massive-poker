@@ -79,6 +79,7 @@ var pending_artefact = null  # an artefact waiting for you to click a troop
 var shop_kind := ""    # which shop is open: "hero", "dwarf" or "cards"
 var hero_key := "pietr"         # the hero you play (Units.HEROES)
 var boss_key := "goblin_king"   # the other one: the boss
+var card_offer := []   # the cards the unlock shop shows after this boss (TroopDeck.offer)
 var unlocked := []     # names of the troop cards you unlocked with chips (whole run)
 var your_deck: TroopDeck
 var boss_deck: TroopDeck
@@ -513,6 +514,7 @@ func leave_dwarf_shop() -> void:
 
 
 func leave_shop() -> void:
+	card_offer = TroopDeck.offer(hero_key, boss_level, unlocked)  # stays while you shop
 	show_card_shop()
 
 
@@ -523,12 +525,14 @@ func show_card_shop() -> void:
 	shop_kind = "cards"
 	open_popup("Unlock troop cards - you have %d chips" % chips["you"])
 	make_label(popup_box, 13, false,
-			"Each unlock adds %d copies of the card to your deck, in this run and every future run\nwith this hero. Keep enough chips to bet!"
+			"Each unlock adds %d copies of the card to your deck for the rest of this run.\nKeep enough chips to bet!"
 			% TroopDeck.UNLOCK_COPIES)
-	discover(TroopDeck.unlockable(hero_key).map(func(t): return t["name"]))
-	for card in TroopDeck.unlockable(hero_key):
+	discover(card_offer.map(func(t): return t["name"]))
+	if card_offer.is_empty():
+		make_label(popup_box, 13, false, "You've unlocked every card on offer!")
+	for card in card_offer:
 		var owned: bool = card["name"] in unlocked
-		var text := "%s - %s\n%d points  ·  ATK %d  ·  HP %d  ·  %s row" % [card["name"],
+		var text := "%s (tier %d) - %s\n%d points  ·  ATK %d  ·  HP %d  ·  %s row" % [card["name"], card["tier"],
 				"unlocked" if owned else "%d chips" % card["unlock"], card["cost"], card["attack"],
 				card["hp"], card["rows"][0]]
 		var button := make_button(popup_box, text, func(): unlock_card(card))
@@ -783,9 +787,9 @@ func start_deployment() -> void:
 	sfx.play("boss_appear")
 	var log := ["--- Deployment: boss %d ---" % boss_level]
 	# Fresh troop decks for both sides: starting cards, level cards, unlocks
-	your_deck = TroopDeck.new(TroopDeck.deck_cards(hero_key, boss_level, unlocked))
+	your_deck = TroopDeck.new(TroopDeck.deck_cards(hero_key, unlocked))
 	var boss_unlocks := TroopDeck.boss_unlocks(boss_key, boss_level)
-	boss_deck = TroopDeck.new(TroopDeck.deck_cards(boss_key, boss_level, boss_unlocks))
+	boss_deck = TroopDeck.new(TroopDeck.boss_deck_cards(boss_key, boss_level))
 	picked = []
 	if not boss_unlocks.is_empty():
 		log.append("%s's deck holds: %s." % [Units.title(boss_name()), ", ".join(PackedStringArray(boss_unlocks))])
@@ -847,6 +851,8 @@ func enemy_turns() -> void:
 			var to_call := hand.to_call("enemy")
 			hand.act("enemy", choice[0], log, choice[1])
 			play_bet_sound("enemy", choice[0], to_call)
+			if choice[0] == "fold":
+				show_fold_stamp(enemy_views)
 		else:
 			return  # your turn: wait for a button click
 		await present(log)
@@ -860,6 +866,29 @@ func enemy_turns() -> void:
 		sfx.play("pot_lose")
 	if enemy_army.size() > enemy_units:
 		sfx.play("enemy_recruit", 0.7)
+
+
+func show_fold_stamp(views: Array) -> void:
+	# A big red FOLD next to the folder's cards that pops in, waits and fades away.
+	var stamp := Label.new()
+	stamp.text = "FOLD"
+	stamp.add_theme_font_size_override("font_size", 56)
+	stamp.add_theme_color_override("font_color", Color("#ff3030"))
+	stamp.add_theme_constant_override("outline_size", 10)
+	stamp.add_theme_color_override("font_outline_color", Color("#3a0000"))
+	stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(stamp)
+	var cards: Control = views[views.size() - 1]
+	stamp.reset_size()
+	stamp.global_position = cards.global_position + Vector2(cards.size.x + 16, (cards.size.y - stamp.size.y) / 2)
+	stamp.pivot_offset = stamp.size / 2
+	stamp.rotation = -0.15
+	stamp.scale = Vector2(2, 2)
+	var tween := create_tween()
+	tween.tween_property(stamp, "scale", Vector2.ONE, 0.15)
+	tween.tween_interval(1.2)
+	tween.tween_property(stamp, "modulate:a", 0.0, 0.5)
+	tween.tween_callback(stamp.queue_free)
 
 
 func play_bet_sound(who: String, action: String, to_call: int) -> void:
@@ -1214,7 +1243,7 @@ func refresh() -> void:
 	var phase_text: String = {"menu": "Main menu", "choose": "Choose your hero", "map": "World map",
 		"deploy": "Deploy your troops, then Deal cards",
 		"dealing": "Dealing...", "betting": hand.street_name().capitalize() if hand else "",
-		"build": "Build your hand", "buy": "Pick up to 3 troop types (as many of each as you like), then Fight!",
+		"build": "Build your hand", "buy": "Buy troops, then Fight!",
 		"fighting": "Fight!",
 		"shop": "Visit the Shop", "over": "Game over"}[phase]
 	var boss_text := "FINAL BOSS" if Shop.is_final_boss(boss_level) else \
@@ -1479,10 +1508,15 @@ func update_unit_row() -> void:
 		child.queue_free()
 	if your_deck == null:
 		return
-	var info := "Troop deck\n%d left · %d used" % [your_deck.draw_pile.size(), your_deck.discard_pile.size()]
-	if phase != "deploy":
-		info = "Pick up to %d\n(%d left) · deck %d" % [TroopDeck.PICKS, TroopDeck.PICKS - picked.size(),
-				your_deck.draw_pile.size()]
+	# The picking only matters once you've unlocked other troops: with one troop type in
+	# the deck you simply buy as many as you like.
+	var one_type: bool = your_deck.card_types().size() == 1
+	var info := "Your troops\nbuy as many\nas you like"
+	if not one_type and phase == "deploy":
+		info = "Troop deck\n%d cards" % (your_deck.draw_pile.size() + your_deck.discard_pile.size())
+	elif not one_type:
+		info = "Pick %d more\ntroop type%s\n%d cards in deck" % [TroopDeck.PICKS - picked.size(),
+				"" if TroopDeck.PICKS - picked.size() == 1 else "s", your_deck.draw_pile.size()]
 	var piles := make_label(unit_row, 12, false, info)
 	piles.custom_minimum_size.x = 104
 	# Compact buttons: all 7 units of a hero must fit in the window's width
@@ -1501,7 +1535,7 @@ func update_unit_row() -> void:
 		picture.draw.connect(func(): UnitArt.draw(picture, unit_type["name"], Vector2(23, 25), 36))
 		face.add_child(picture)
 		var status := "%d pts" % unit_type["cost"]
-		if phase != "deploy":
+		if phase != "deploy" and not one_type:
 			status += " · x%d" % your_deck.count(unit_type)  # cards of it left in the deck
 		if unit_type["name"] in picked:
 			status = "%d pts · picked" % unit_type["cost"]  # buy as many as you like
