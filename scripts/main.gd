@@ -1909,7 +1909,7 @@ func update_unit_row() -> void:
 	# Your hand (D2): up to 6 cards, played before a fight with mana. Rebuilt only when
 	# what it shows changes (refresh runs on every unit's turn).
 	var shopping := phase in ["deploy", "buy"] and not busy
-	var cards: Array = your_deck.hand if your_deck != null else []
+	var cards: Array = TroopDeck.display_order(your_deck.hand) if your_deck != null else []
 	var key := "%s|%s|%d|%s|%s|%s" % [phase, shopping, mana, cards.map(func(c): return c["name"]),
 			Units.field_full(army), waiting_card != null]
 	if your_deck != null:

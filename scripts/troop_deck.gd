@@ -99,3 +99,48 @@ static func valid_deck(cards: Array, hero_key: String) -> bool:
 			return false
 		names.append(c["name"])
 	return cards.size() >= DECK_MIN
+
+
+# ---------- Display order (Godot only: the deck screen, your hand, the compendium) ----------
+
+const SECTIONS := ["melee", "ranged", "tank", "support", "effect"]  # in this order
+
+
+static func section(card: Dictionary) -> String:
+	# Which group a card is shown in: its troop role, or "effect"
+	return card.get("role", "melee") if is_troop(card) else "effect"
+
+
+static func variant_rank(card: Dictionary) -> int:
+	# 0: a base troop (or an effect card), 1: its first variant, 2: its third card
+	if not card.has("base"):
+		return 0
+	return 2 if card in Units.PIETR_VARIANTS_3 + Units.GOBLIN_VARIANTS_3 else 1
+
+
+static func family_name(card: Dictionary) -> String:
+	return card.get("base", card["name"])
+
+
+static func display_order(cards: Array) -> Array:
+	# Grouped by section, then by troop (cheapest first) with its variants right after it:
+	# Gnome, Gnome Brawler, Gnome Shieldbearer, Elven Archer...
+	var sorted := cards.duplicate()
+	sorted.sort_custom(func(a, b):
+		var ka := [SECTIONS.find(section(a)), a["cost"], family_name(a), variant_rank(a)]
+		var kb := [SECTIONS.find(section(b)), b["cost"], family_name(b), variant_rank(b)]
+		for i in ka.size():
+			if ka[i] != kb[i]:
+				return ka[i] < kb[i]
+		return false)
+	return sorted
+
+
+static func families(cards: Array) -> Array:
+	# The cards (in display order) split by troop: [[Gnome, Gnome Brawler, ...], [...]]
+	var groups := []
+	for card in display_order(cards):
+		if groups.is_empty() or family_name(groups[-1][0]) != family_name(card):
+			groups.append([])
+		groups[-1].append(card)
+	return groups

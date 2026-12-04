@@ -17,10 +17,10 @@ const ATTACK_COLOUR := Color("#c62828")
 const HP_COLOUR := Color("#2e7d32")
 const SPEED_COLOUR := Color("#1565c0")
 const ROW_COLOUR := Color("#5d4037")
-const SPREADS := ["Troops", "Variants", "More variants"]
+const FAMILIES_PER_PAGE := 2   # each troop with its two variants: 6 entries a page
 
 var game              # the main scene, for your upgrades
-var spread := 0       # 0: the troops, 1: their variants, 2: the third variants (tab at the bottom)
+var spread := 0       # which spread is open: FAMILIES_PER_PAGE troops a page (tab at the bottom)
 var font := ThemeDB.fallback_font
 var bold := SystemFont.new()
 
@@ -137,15 +137,24 @@ func _gui_input(event: InputEvent) -> void:
 		if not book_rect().has_point(event.position) or close_box.has_point(event.position):
 			hide()
 		elif tab_rect().has_point(event.position):  # flip to the next spread
-			spread = (spread + 1) % SPREADS.size()
+			spread = (spread + 1) % spread_count()
 			queue_redraw()
 
 
-static func tier(unit_type: Dictionary) -> int:
-	# 0: a base troop, 1: its first variant, 2: its third card (Units.*_VARIANTS_3)
-	if not unit_type.has("base"):
-		return 0
-	return 2 if unit_type in Units.PIETR_VARIANTS_3 + Units.GOBLIN_VARIANTS_3 else 1
+func spread_count() -> int:
+	var most := 0
+	for hero in Units.HEROES.values():
+		most = max(most, TroopDeck.families(hero["units"]).size())
+	return ceili(most / float(FAMILIES_PER_PAGE))
+
+
+static func page_units(unit_types: Array, page: int) -> Array:
+	# The troops on spread `page`, each followed by its variants
+	var result := []
+	var groups := TroopDeck.families(unit_types)
+	for i in range(page * FAMILIES_PER_PAGE, min(groups.size(), (page + 1) * FAMILIES_PER_PAGE)):
+		result += groups[i]
+	return result
 
 
 func tab_rect() -> Rect2:
@@ -182,16 +191,15 @@ func _draw() -> void:
 
 	var hero_key: String = game.hero_key if game else "pietr"
 	var boss: String = Units.title(Units.HEROES[Units.OTHER_HERO[hero_key]]["name"])
-	var what: String = SPREADS[spread]
-	var yours: Array = Units.HEROES[hero_key]["units"].filter(func(t): return tier(t) == spread)
-	var theirs: Array = Units.HEROES[Units.OTHER_HERO[hero_key]]["units"].filter(
-			func(t): return tier(t) == spread)
+	var what := "Troops (%d/%d)" % [spread + 1, spread_count()]
+	var yours := page_units(Units.HEROES[hero_key]["units"], spread)
+	var theirs := page_units(Units.HEROES[Units.OTHER_HERO[hero_key]]["units"], spread)
 	draw_page(left, "Your " + what, yours, true)
 	draw_page(right, "%s's %s" % [boss, what], theirs, false)
 	# The page-flip tab
 	var tab := tab_rect()
 	draw_rect(tab, Color("#3e2723"))
-	draw_string(bold, tab.position + Vector2(0, 21), "%s  >>" % SPREADS[(spread + 1) % SPREADS.size()],
+	draw_string(bold, tab.position + Vector2(0, 21), "Next page  >>" if spread + 1 < spread_count() else "<<  First page",
 			HORIZONTAL_ALIGNMENT_CENTER, tab.size.x, 16, Color("#f5ecd7"))
 
 
@@ -227,6 +235,10 @@ func draw_entry(pos: Vector2, width: float, unit_type: Dictionary, yours: bool) 
 	var name_width := bold.get_string_size(unit_type["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
 	var where := "· %s · %s" % [unit_type.get("role", "melee"), rows]
 	var text := describe(unit_type["name"])
+	if unit_type.has("base"):  # the base troop is right above it: just the difference
+		text = "%s variant: %s." % [unit_type["base"], variant_difference(unit_type)]
+		if has_taunt(unit_type["name"]):
+			text = "TAUNT. " + text
 	if yours and game and not game.your_cards.is_empty():
 		text += " In your deck." if unit_type["name"] in game.your_cards.map(func(c): return c["name"]) \
 				else " Not in your deck."

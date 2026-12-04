@@ -25,7 +25,7 @@ func _init() -> void:
 
 
 func open(cards: Array, starting: Array) -> void:
-	collection = cards
+	collection = TroopDeck.display_order(cards)  # each troop with its variants
 	chosen = starting.duplicate()
 	for child in get_children():
 		remove_child(child)
@@ -159,5 +159,5 @@ func finish() -> void:
 	if chosen.size() < TroopDeck.DECK_MIN:
 		return
 	hide()
-	# Keep the collection's order (troops first, then effects)
+	# In the screen's order (grouped by troop, effects last)
 	done.emit(collection.filter(func(c): return c in chosen))
