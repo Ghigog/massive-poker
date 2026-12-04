@@ -277,6 +277,17 @@ func build_layout() -> void:
 	new_game_button = make_button(controls, "Menu", show_pause_menu)
 	new_game_button.tooltip_text = "Pause: resume, go back to the main menu or quit (Esc)."
 	sound_button = make_button(controls, "Sound: on", toggle_sound)
+	var volume := HSlider.new()  # the master volume, remembered between sessions
+	volume.min_value = 0
+	volume.max_value = 100
+	volume.value = sfx.volume * 100
+	volume.custom_minimum_size = Vector2(90, 0)
+	volume.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	volume.focus_mode = Control.FOCUS_NONE
+	volume.tooltip_text = "Volume"
+	volume.value_changed.connect(func(v): sfx.set_volume(v / 100.0))
+	volume.drag_ended.connect(func(_changed): volume_set(volume.value))
+	controls.add_child(volume)
 	make_label(controls, 14, false, "   Speed:")
 	var group := ButtonGroup.new()
 	for s in FIGHT_SPEEDS:
@@ -462,6 +473,12 @@ func unpause() -> void:
 	if paused_time_scale > 0:
 		Engine.time_scale = paused_time_scale
 		paused_time_scale = 0.0
+
+
+func volume_set(value: float) -> void:
+	# Let go of the volume slider: remember it, and play a sound to hear the new volume.
+	sfx.set_volume(value / 100.0, true)
+	sfx.play("chips")
 
 
 func toggle_sound() -> void:
