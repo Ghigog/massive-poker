@@ -85,7 +85,8 @@ var auto_fight := false     # Auto: the AI picks your attacks for the rest of th
 var busy := false      # true while cards animate: the buttons wait
 var artefacts := []    # your unused Artefacts
 var pending_artefact = null  # an artefact waiting for you to click a troop
-var reinforce_card = null    # field full: a troop card waiting for you to click a troop (C1)
+var waiting_card = null    # a card waiting for you to click one of your troops: a troop card
+                           # on a full field (heal / fortify, C1) or the Health Potion
 var shop_kind := ""    # which shop is open: "hero" or "dwarf"
 var hero_key := "pietr"         # the hero you play (Units.HEROES)
 var boss_key := "goblin_king"   # the other one: the boss
@@ -128,7 +129,7 @@ var fight_button: Button
 var auto_button: Button
 var new_game_button: Button
 var trouble_button: Button
-var wall_button: Button   # raise a Protective Wall for the next fight
+
 var sound_button: Button
 var unit_row: HBoxContainer  # the troop cards you can buy (rebuilt when they change)
 var unit_row_key := ""       # what the row shows right now, to rebuild only on changes
@@ -341,11 +342,7 @@ func build_layout() -> void:
 		button.toggle_mode = true
 		button.button_group = group
 		button.button_pressed = s == 1
-	# The Protective Wall (replaced the Shield wall stance; an effect card later)
-	wall_button = make_button(controls, "Protective Wall (%d mana)" % Units.WALL_COST, raise_wall)
-	wall_button.custom_minimum_size.x = 200
-	wall_button.tooltip_text = ("A 20 HP wall with Taunt: the enemy must attack it first. It doesn't "
-			+ "attack and crumbles after the next fight.")
+
 
 	log_box = RichTextLabel.new()
 	log_box.bbcode_enabled = true
@@ -808,7 +805,7 @@ func start_deployment() -> void:
 	phase = "deploy"
 	selected = []
 	pending_artefact = null
-	reinforce_card = null
+	waiting_card = null
 	refresh()
 	await clear_cards()
 	hand = null
@@ -824,7 +821,7 @@ func start_deployment() -> void:
 	boss_deck.refill()
 	enemy_mana += pool + Shop.enemy_starting_mana(boss_level)  # the same pool, give or take
 	var enemy_before := enemy_army.duplicate()
-	enemy_mana = Units.ai_play(boss_key, enemy_mana, boss_deck, enemy_army, army, log, boss_level)[0]
+	boss_plays(log)
 	show_summons(enemy_before)
 	log.append("You get +%d mana: play cards from your hand, then Deal hand." % pool)
 	write_log(log)
@@ -840,7 +837,7 @@ func start_poker_game() -> void:
 	selected = []
 	enemy_bet = {}
 	pending_artefact = null
-	reinforce_card = null
+	waiting_card = null
 	phase = "dealing"
 	refresh()
 	await clear_cards()
@@ -1028,8 +1025,7 @@ func enemy_scores_and_shops(log: Array) -> void:
 			log.append("%s won the poker hand: +%d bonus mana." % [Units.title(boss_name()), bonus])
 		enemy_mana += score
 		log.append("%s scores a %s: +%d mana." % [Units.title(boss_name()), scored[0], score])
-	# The boss plays cards from its hand of 5 (they're gone for this boss fight)
-	enemy_mana = Units.ai_play(boss_key, enemy_mana, boss_deck, enemy_army, army, log, boss_level)[0]
+	boss_plays(log)
 
 
 func click_card(view: CardView) -> void:
@@ -1066,11 +1062,20 @@ func confirm_hand() -> void:
 
 func play_card(card: Dictionary) -> void:
 	# Click a card in your hand (D2): a troop card summons one troop (with a full field it
-	# heals or fortifies one of yours: click the troop next). Effect cards: D5/D6.
-	if not phase in ["deploy", "buy"] or busy or mana < card["cost"] or not TroopDeck.is_troop(card):
+	# heals or fortifies one of yours: click the troop next). An effect card does its trick
+	# at once, or (the Health Potion) on the troop you click next.
+	if not phase in ["deploy", "buy"] or busy or mana < card["cost"]:
+		return
+	if not TroopDeck.is_troop(card):
+		if card["target"] != null:
+			waiting_card = null if waiting_card == card else card  # click again: cancel
+			pending_artefact = null
+			refresh()
+		elif Effects.can_play(card, mana, "you", armies(), chips):
+			play_effect_card(card)
 		return
 	if Units.field_full(army):
-		reinforce_card = null if reinforce_card == card else card  # click again: cancel
+		waiting_card = null if waiting_card == card else card  # click again: cancel
 		pending_artefact = null
 		refresh()
 		return
@@ -1108,8 +1113,8 @@ func summon(card: Dictionary, row: String) -> void:
 
 func reinforce_troop(unit: Unit) -> void:
 	# Field full: the chosen card heals the troop to full, or fortifies it if it's unhurt.
-	var card: Dictionary = reinforce_card
-	reinforce_card = null
+	var card: Dictionary = waiting_card
+	waiting_card = null
 	if not card in your_deck.hand or mana < card["cost"]:
 		refresh()
 		return
@@ -1142,7 +1147,7 @@ func choose_artefact(artefact: Artefact) -> void:
 		pending_artefact = null
 	else:
 		pending_artefact = artefact
-		reinforce_card = null
+		waiting_card = null
 		write_log(["%s: %s Click the troop (or the artefact again to cancel)." % [artefact.name,
 				artefact.description]])
 	refresh()
@@ -1155,8 +1160,13 @@ func click_unit(unit: Unit) -> void:
 		elif unit in enemy_army:
 			choose_target(unit)
 		return
-	if reinforce_card != null and unit in army and unit.ability != "wall" and phase in ["deploy", "buy"]:
-		reinforce_troop(unit)
+	if waiting_card != null and unit in army and unit.ability != "wall" and phase in ["deploy", "buy"]:
+		if TroopDeck.is_troop(waiting_card):
+			reinforce_troop(unit)
+		else:
+			var card: Dictionary = waiting_card
+			waiting_card = null
+			play_effect_card(card, unit)  # the Health Potion
 		return
 	if pending_artefact == null or not unit in army or not phase in ["deploy", "buy"]:
 		return
@@ -1192,20 +1202,65 @@ func update_artefacts() -> void:
 	var targets := []
 	if pending_artefact != null:
 		targets = army.filter(func(unit): return pending_artefact.can_target(unit))
-	elif reinforce_card != null:  # the troops a card can heal or fortify
+	elif waiting_card != null:  # the troops a card can heal or fortify
 		targets = army.filter(func(unit): return unit.ability != "wall")
 	field.targets = targets
 
 
 # ---------- Fighting ----------
 
-func raise_wall() -> void:
-	# A Protective Wall for the next fight (Taunt: the enemy must hit it first)
+func boss_plays(log: Array) -> void:
+	# The boss plays cards from its hand of 5: troops first, then effects (they're gone for
+	# this boss fight).
+	var before := hp_snapshot()
+	enemy_mana = Units.ai_play(boss_key, enemy_mana, boss_deck, enemy_army, army, log, boss_level)[0]
+	var hps := {"you": player_hp, "enemy": enemy_hp}
+	enemy_mana = Effects.ai_play_effects(boss_deck, enemy_mana, "enemy", armies(), chips, hps, log,
+			Units.title(boss_name()))
+	player_hp = hps["you"]
+	enemy_hp = hps["enemy"]
+	show_damage(before)
+
+
+func armies() -> Dictionary:
+	return {"you": army, "enemy": enemy_army}
+
+
+func play_effect_card(card: Dictionary, target: Unit = null) -> void:
+	# Your effect card (D5/D6): it works at once, then it's gone for this boss fight.
+	if not Effects.can_play(card, mana, "you", armies(), chips, target):
+		return
 	var log := []
-	mana = Units.raise_wall(army, mana, log)
+	var before := hp_snapshot()
+	var hps := {"you": player_hp, "enemy": enemy_hp}
+	mana = Effects.play_effect(card, mana, "you", armies(), chips, hps, log, "You", target)
+	player_hp = hps["you"]
+	enemy_hp = hps["enemy"]
+	your_deck.play(card)
+	show_damage(before)
+	sfx.play("artefact")
 	write_log(log)
-	sfx.play("recruit")
 	refresh()
+
+
+func hp_snapshot() -> Dictionary:
+	# Everyone's HP (troops and both heroes), to show what an effect card did
+	var hps := {"you": player_hp, "enemy": enemy_hp}
+	for unit in army + enemy_army:
+		hps[unit] = unit.hp
+	return hps
+
+
+func show_damage(before: Dictionary) -> void:
+	# Red numbers over everyone who lost HP since the snapshot (effect cards)
+	var spots := field.compute_spots()
+	for unit in army + enemy_army:
+		if before.has(unit) and unit.hp < before[unit] and spots.has(unit):
+			field.float_damage(spots[unit], before[unit] - unit.hp, speed)
+	if player_hp < before["you"]:
+		field.float_damage(BattleField.PLAYER_HERO_SPOT, before["you"] - player_hp, speed)
+	if enemy_hp < before["enemy"]:
+		field.float_damage(BattleField.ENEMY_HERO_SPOT, before["enemy"] - enemy_hp, speed)
 
 
 func try_fight() -> void:
@@ -1237,7 +1292,7 @@ func fight() -> void:
 
 	phase = "fighting"
 	pending_artefact = null
-	reinforce_card = null
+	waiting_card = null
 	auto_fight = false
 	field.new_units = []  # the boss's new troops stop glowing
 	chosen_group = []
@@ -1687,9 +1742,11 @@ func update_hand_label() -> void:
 	var text := ""
 	if pending_artefact != null:
 		text = "%s: click one of your back-row troops" % pending_artefact.name
-	elif reinforce_card != null:
+	elif waiting_card != null and not TroopDeck.is_troop(waiting_card):
+		text = "%s: click one of your troops. Card again: cancel" % waiting_card["name"]
+	elif waiting_card != null:
 		text = "Field full: click a troop to heal or fortify it (+%d%% HP) with %s. Card again: cancel" % [
-				Units.FORTIFY, reinforce_card["name"]]
+				Units.FORTIFY, waiting_card["name"]]
 	elif phase == "deploy":
 		text = "Spend your starting mana on cards from your hand, then Deal hand"
 	elif phase == "build":
@@ -1756,8 +1813,7 @@ func update_buttons() -> void:
 	auto_button.disabled = not (phase == "fighting" and choosing)
 	new_game_button.disabled = busy
 	var shopping := phase in ["deploy", "buy"] and not busy
-	wall_button.disabled = not shopping or mana < Units.WALL_COST \
-			or army.any(func(u): return u.ability == "wall")  # one wall at a time
+
 	trouble_button.disabled = not TROUBLE_ENABLED or not shopping or trouble_wait > 0 \
 			or overlay.visible
 	trouble_button.text = "Look for Trouble!" if trouble_wait == 0 else \
@@ -1825,7 +1881,7 @@ func update_unit_row() -> void:
 	var shopping := phase in ["deploy", "buy"] and not busy
 	var cards: Array = your_deck.hand if your_deck != null else []
 	var key := "%s|%s|%d|%s|%s|%s" % [phase, shopping, mana, cards.map(func(c): return c["name"]),
-			Units.field_full(army), reinforce_card != null]
+			Units.field_full(army), waiting_card != null]
 	if your_deck != null:
 		key += "|%d|%d" % [your_deck.draw_pile.size(), your_deck.played.size()]
 	if key == unit_row_key:
@@ -1854,8 +1910,7 @@ func make_hand_card(card: Dictionary, shopping: bool) -> Button:
 	if troop:
 		button.tooltip_text = Compendium.unit_tooltip(upgraded(card))
 	else:
-		button.tooltip_text = "%s (%d mana)\n%s\nEffect cards can't be played yet (D5/D6)." % [
-				card["name"], card["cost"], card["description"]]
+		button.tooltip_text = "%s (%d mana)\n%s" % [card["name"], card["cost"], card["description"]]
 	var face := HBoxContainer.new()
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1880,9 +1935,13 @@ func make_hand_card(card: Dictionary, shopping: bool) -> Button:
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.custom_minimum_size.x = 146
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.disabled = not shopping or mana < card["cost"] or not troop
+	var playable := troop
+	if not troop:  # the Potion needs a troop of yours; the others their own rules
+		playable = army.any(func(u): return u.ability != "wall") if card["target"] != null \
+				else Effects.can_play(card, mana, "you", armies(), chips)
+	button.disabled = not shopping or mana < card["cost"] or not playable
 	face.modulate.a = 0.4 if button.disabled else 1.0
-	if card == reinforce_card:
+	if card == waiting_card:
 		button.modulate = Color(1.4, 1.2, 0.5)  # waiting for you to click a troop
 	elif not button.disabled and not Units.field_full(army):
 		# F8: troops you can still summon glow, so you don't forget

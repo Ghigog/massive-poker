@@ -12,6 +12,7 @@ var decks_built := 0
 var cards_bought := 0
 var trouble_uses := 0
 var walls_raised := 0
+var effects_played := {}
 var reinforces := 0
 var group_attacks := 0
 var auto_fights := 0
@@ -34,7 +35,7 @@ func play_hand():
 			var hurt: bool = troop.hp < troop.max_hp
 			var max_before: int = troop.max_hp
 			main.play_card(card)
-			assert(main.reinforce_card == card, "a full field should ask for a troop")
+			assert(main.waiting_card == card, "a full field should ask for a troop")
 			main.click_unit(troop)
 			assert(troop.hp == troop.max_hp, "reinforcing should leave the troop at full HP")
 			assert(hurt or troop.max_hp > max_before, "an unhurt troop should be fortified")
@@ -43,6 +44,31 @@ func play_hand():
 			main.summon(card, card["rows"].pick_random())
 			cards_bought += 1
 		assert(card in deck.played and not card in deck.hand, "a played card is gone")
+	# D5/D6: effect cards
+	for card in deck.hand.filter(func(c): return not TroopDeck.is_troop(c)):
+		if main.mana < card["cost"] or randf() < 0.3:
+			continue
+		var troops: Array = main.army.filter(func(u): return u.ability != "wall")
+		if card["target"] != null:  # the Health Potion: click the card, then a troop
+			if troops.is_empty():
+				continue
+			var troop: Unit = troops.pick_random()
+			main.play_card(card)
+			assert(main.waiting_card == card, "the Potion should ask for a troop")
+			main.click_unit(troop)
+			assert(troop.hp == troop.max_hp, "the Potion heals to full")
+		else:
+			if not Effects.can_play(card, main.mana, "you", main.armies(), main.chips):
+				continue
+			var boss_hp: int = main.enemy_hp
+			main.play_card(card)
+			if card["key"] == "wall":
+				walls_raised += 1
+				assert(main.army.any(func(u): return u.ability == "wall" and u.taunt), "the wall has Taunt")
+			if card["key"] == "firestorm":
+				assert(main.enemy_hp == boss_hp - Effects.FIRESTORM_DAMAGE, "Firestorm hits the boss")
+		assert(card in deck.played and not card in deck.hand, "a played effect card is gone")
+		effects_played[card["key"]] = effects_played.get(card["key"], 0) + 1
 	check_cap()
 
 
@@ -140,10 +166,6 @@ func _process(_delta):
 
 
 				return false
-			if not main.wall_button.disabled and randf() < 0.3:  # a Protective Wall (Taunt)
-				main.raise_wall()
-				walls_raised += 1
-				assert(main.army.any(func(u): return u.taunt), "the wall should have Taunt")
 			play_hand()
 			var backs := Units.row_of(main.army, "back")
 			var marches: Array = main.artefacts.filter(func(a): return a.target == "back troop")
@@ -198,6 +220,7 @@ func _process(_delta):
 				print("trouble: %d uses; walls raised: %d; reinforces: %d; profile: %s" % [trouble_uses,
 						walls_raised, reinforces, main.profile.summary()])
 				print("group attacks picked: %d, auto fights: %d" % [group_attacks, auto_fights])
+				print("effect cards played: ", effects_played)
 				print("betting rounds played: ", streets_seen.keys())
 				assert(streets_seen.size() == PokerGame.BETTING_ROUNDS, "all 4 betting rounds should come up")
 				print("log top: ", main.log_box.get_parsed_text().left(300))

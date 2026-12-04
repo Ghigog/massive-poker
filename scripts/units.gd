@@ -31,17 +31,17 @@ const INSULT_TARGETS := ["Gnome", "Elven Archer"]  # who the Harpy's insults hur
 # count). Playing a troop card when your field is full reinforces one of your troops
 # instead: it heals to full, or if it's unhurt it gains FORTIFY % max HP. Dead troops are
 # gone; to field another you need another card.
+const JUICE_BONUS := 50    # % more damage for berserk melee troops (Jungle Juice)
 const MAX_TROOPS := 4
 const FORTIFY := 25
 const POISON_TURNS := 3
 const CURE_EVERY := 3
 
-# The Protective Wall (replaces the old Shield wall stance): before a fight you can raise a
-# wall for WALL_COST mana. It has Taunt (it must be attacked first), doesn't attack and
-# crumbles at the end of the fight. It becomes an effect card later (D6).
-const PROTECTIVE_WALL := {"name": "Protective Wall", "role": "tank", "key": "wall", "cost": 40,
+# The Protective Wall (the effect card of that name, effects.gd): a 20 HP wall with Taunt
+# (it must be attacked first). It doesn't attack, doesn't count toward MAX_TROOPS and
+# crumbles at the end of the fight. One at a time.
+const PROTECTIVE_WALL := {"name": "Protective Wall", "role": "tank", "key": "wall", "cost": 0,
 	"attack": 0, "hp": 20, "cooldown": 1, "rows": ["front"], "ability": "wall", "taunt": true}
-const WALL_COST := 40
 
 # Where units stand in a row, from the middle of the field outwards ("cheap melee": melee
 # units costing less than CHEAP_MELEE, the super frontliners). Units nearer the middle
@@ -236,21 +236,25 @@ static func has_kondor(army: Array) -> bool:
 const HERO := "hero"  # a target: the enemy hero
 
 
-static func raise_wall(army: Array, mana: int, log: Array) -> int:
-	# Pay WALL_COST mana for a Protective Wall (Taunt, 20 HP) for the next fight.
-	if mana < WALL_COST or army.any(func(u): return u.ability == "wall"):
-		log.append("No Protective Wall: one at a time, for %d mana." % WALL_COST)
-		return mana
+static func raise_wall(army: Array, log: Array, whose: String) -> bool:
+	# A Protective Wall (Taunt, 20 HP) for the next fight. Returns false if the side already
+	# has one (one at a time). whose: "your" or "the Goblin King's", for the log.
+	if army.any(func(u): return u.ability == "wall"):
+		log.append("There's already a Protective Wall.")
+		return false
 	army.append(Unit.new(PROTECTIVE_WALL))
-	log.append("A Protective Wall rises in front of your troops!")
-	return mana - WALL_COST
+	log.append("A Protective Wall rises in front of %s troops!" % whose)
+	return true
 
 
 static func end_of_fight(army: Array, enemy_army: Array, log := []) -> void:
-	# After every fight: insults wear off a little, and Protective Walls crumble.
+	# After every fight: insults wear off a little, Storm and Jungle Juice wear off, and
+	# Protective Walls crumble.
 	for units in [army, enemy_army]:
 		for unit in units.duplicate():
 			unit.weakened = max(0, unit.weakened - 1)
+			unit.stunned = false
+			unit.berserk = false
 			if unit.ability == "wall":
 				units.erase(unit)
 				log.append("The Protective Wall crumbles.")
@@ -274,7 +278,9 @@ static func begin_fight(army: Array, enemy_army: Array, poison: Dictionary, log:
 	for pair in [["you", army], ["enemy", enemy_army]]:
 		var units: Array = pair[1]
 		for unit in units.duplicate():
-			unit.acted = unit.ability == "wall"  # a wall never acts
+			unit.acted = unit.ability == "wall" or unit.stunned  # a wall never acts
+			if unit.stunned:
+				log.append("%s is blown off course by the storm and sits this fight out." % unit.name)
 			if not unit.acted and not unit.bite and unit.charge + 1 < unit.cooldown:
 				unit_turn(unit, units, [], 0, "", log, poison, pair[0])
 
@@ -500,7 +506,7 @@ static func hit_hero(unit: Unit, army: Array, hero_hp: int, hero_name: String, l
 	# side: whose unit is hitting; the other hero gets poisoned by Bees.
 	if is_drunk_miss(unit, log):
 		return hero_hp
-	var damage := unit.attack
+	var damage := berserk_damage(unit, unit.attack)
 	hero_hp -= damage
 	log.append("%s hits %s for %d damage!" % [unit.name, hero_name, damage])
 	if unit.ability == "poison" and not poison.is_empty():
@@ -590,10 +596,11 @@ static func hit(unit: Unit, target: Unit, damage: int, defenders: Array, log: Ar
 		target.shell = false
 		log.append("The %s's shell blocks the wheel and cracks!" % target.name)
 		return 0
-	var effective := ""
+	damage = berserk_damage(unit, damage)
+	var effective := " (berserk)" if unit.berserk and unit.role == "melee" else ""
 	if target.family == unit.prefers:
 		damage *= BONUS_MULTIPLIER
-		effective = " Super effective!"
+		effective += " Super effective!"
 	if target.weakened:
 		damage *= WEAKENED_MULTIPLIER
 		effective += " (weakened)"
@@ -606,17 +613,40 @@ static func hit(unit: Unit, target: Unit, damage: int, defenders: Array, log: Ar
 			log.append("%s is poisoned! (%d per turn, for %d turns)" % [target.name, target.poison, POISON_TURNS])
 		return 0
 
+	if not fall(target, defenders, log):
+		return 0
+	return drop_loot(target, log)
+
+
+static func fall(target: Unit, defenders: Array, log: Array) -> bool:
+	# A unit at 0 HP: a Phoenix may rise from the ashes, anything else leaves the field.
+	# Returns true if it's gone.
 	if target.ability == "rebirth":
 		var roll := randi_range(1, 100)
 		if roll <= target.rebirth:
 			target.hp = target.max_hp / 2
 			log.append("%s rises from the ashes with %d hp! (rolled %d, needed %d or less)"
 					% [target.name, target.hp, roll, target.rebirth])
-			return 0
+			return false
 		log.append("%s stays in the ashes. (rolled %d)" % [target.name, roll])
 	log.append("%s has fallen!" % target.name)
 	defenders.erase(target)
-	return drop_loot(target, log)
+	return true
+
+
+static func harm(target: Unit, damage: int, defenders: Array, log: Array, source: String) -> void:
+	# Damage from an effect card (no attacker, no loot): `source` names it in the log.
+	target.hp -= damage
+	log.append("%s hits %s for %d damage." % [source, target.name, damage])
+	if target.hp <= 0:
+		fall(target, defenders, log)
+
+
+static func berserk_damage(unit: Unit, damage: int) -> int:
+	# Jungle Juice: a berserk melee troop deals JUICE_BONUS % more.
+	if unit.berserk and unit.role == "melee":
+		return damage * (100 + JUICE_BONUS) / 100
+	return damage
 
 
 static func drop_loot(unit: Unit, log: Array) -> int:
@@ -701,7 +731,7 @@ static func ai_play(hero_key: String, mana: int, deck: TroopDeck, army: Array, o
 	# the troop it wants most, otherwise the priciest it can afford. It saves up if a wanted
 	# troop is in its hand and nearly affordable. With a full field it heals its hurt troops
 	# and fortifies at most `fortifies` times (the boss: once per poker game, so it doesn't
-	# sink all its mana into one troop). Effect cards: not yet (D5/D6).
+	# sink all its mana into one troop). Effect cards: Effects.ai_play_effects, after this.
 	# Returns [mana left, the cards it played].
 	var owner := title(HEROES[hero_key]["name"])
 	var played := []

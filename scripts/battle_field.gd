@@ -124,6 +124,10 @@ Insulted: takes double damage for %d more fights." % (unit.weakened - 1)
 			if unit.poison:
 				text += "
 Poisoned: takes %d damage at the start of its next %d turn(s), then it wears off." % [unit.poison, unit.poison_turns]
+			if unit.stunned:
+				text += "\nGrounded by the storm: sits out the next fight."
+			if unit.berserk:
+				text += "\nBerserk (Jungle Juice): +%d%% damage this fight." % Units.JUICE_BONUS
 			if game.phase != "fighting":
 				var wait := Units.fights_until_attack(unit)
 				text += "\nAttacks in the next fight." if wait == 1 else \
@@ -301,6 +305,9 @@ func draw_unit(unit: Unit, pos: Vector2) -> void:
 		text_centered(pos + Vector2(s - 4, 4), "x2", 11, Color.WHITE)
 	if unit.poison:  # poisoned: takes this much at the start of its turn
 		draw_poison(pos + Vector2(s - 4, s - 8), unit.poison)
+	if unit.berserk:  # Jungle Juice: a red "!!" over its head
+		draw_circle(pos + Vector2(s / 2, -2), 8, Color("#d50000"))
+		text_centered(pos + Vector2(s / 2, -2), "!!", 11, Color.WHITE)
 	if unit.fortified:  # fortified (C1): a green "+N" badge
 		draw_circle(pos + Vector2(4, 4), 9, Color("#2e7d32"))
 		text_centered(pos + Vector2(4, 4), "+%d" % unit.fortified, 10, Color.WHITE)
@@ -328,7 +335,10 @@ func draw_charge(stack: Array, at: Vector2, width: float) -> void:
 	# units that are done are greyed out; the ones that only charged say so.
 	var text := ""
 	var colour := Color("#69f0ae")
-	if game.phase == "fighting":
+	if stack.all(func(u): return u.stunned):  # Storm: sits out the next fight
+		text = "grounded"
+		colour = Color("#90caf9")
+	elif game.phase == "fighting":
 		if stack.all(func(u): return u.acted and u.charge > 0 and u.charge < u.cooldown):
 			text = "charging"
 			colour = Color("#bdbdbd")

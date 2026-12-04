@@ -7,14 +7,15 @@ Run from the prototype folder:
 
 Simplified on purpose: no betting or chips, both sides play their best-scoring hand
 every poker game (the boss gets rules.BOSS_MANA_RATE of its score). Both sides use
-deck.default_deck (20 cards; effect cards aren't played yet) and play troop cards from a
-hand of deck.HAND_SIZE, refilled every poker game (units.ai_play).
+deck.default_deck (20 cards) and play troop and effect cards from a hand of
+deck.HAND_SIZE, refilled every poker game (units.ai_play, effects.ai_play_effects).
 """
 import random
 import statistics
 import sys
 
 import deck
+import effects
 import rules
 import shop
 import units
@@ -54,12 +55,25 @@ def play(hero_key, strategy, level):
     boss_deck = deck.Deck(deck.default_deck(boss_key))
     hp, boss_hp = rules.PLAYER_HP, shop.boss_hp(level)
     army, enemy = [], []
+    armies = {"you": army, "enemy": enemy}
+    chips = {"you": 10 ** 6, "enemy": 10 ** 6}  # no betting in the sim
+    hps = {"you": hp, "enemy": boss_hp}
+
+    def boss_turn(boss_mana):
+        boss_mana, _ = units.ai_play(boss, boss_mana, boss_deck, enemy, army, [], level)
+        return effects.ai_play_effects(boss_deck, boss_mana, "enemy", armies, chips, hps, [], "boss")
+
+    def your_turn(mana):
+        mana, played = strategy(hero, mana, your_deck, army, enemy, level)
+        before = len(your_deck.played)
+        mana = effects.ai_play_effects(your_deck, mana, "you", armies, chips, hps, [], "you")
+        return mana, bool(played) or len(your_deck.played) > before
+
     # Deployment: both sides draw a hand and spend the starting pool on it
     your_deck.refill()
     boss_deck.refill()
-    boss_mana, _ = units.ai_play(boss, shop.enemy_starting_mana(level) + rules.starting_pool(level),
-                                 boss_deck, enemy, army, [], level)
-    mana, _ = strategy(hero, rules.starting_pool(level), your_deck, army, enemy, level)
+    boss_mana = boss_turn(shop.enemy_starting_mana(level) + rules.starting_pool(level))
+    mana, _ = your_turn(rules.starting_pool(level))
     buys = []
     poison = units.new_poison()  # the heroes' poison, kept between fights
     result = "timeout"
@@ -70,13 +84,15 @@ def play(hero_key, strategy, level):
         your_deck.refill()  # every poker game: back to a hand of HAND_SIZE
         boss_deck.refill()
         boss_mana += best_score(theirs + board) * rules.BOSS_MANA_RATE // 100
-        boss_mana, _ = units.ai_play(boss, boss_mana, boss_deck, enemy, army, [], level)
+        boss_mana = boss_turn(boss_mana)
         mana += best_score(yours + board) + rules.MANA_PER_HAND
-        mana, played = strategy(hero, mana, your_deck, army, enemy, level)
-        buys.append(bool(played))
+        mana, played = your_turn(mana)
+        buys.append(played)
+        hp, boss_hp = hps["you"], hps["enemy"]  # Firestorm
         # The side that strikes first alternates every fight (you start)
         hp, boss_hp, _ = units.fight_round(army, enemy, hp, boss_hp, [],
                                            you_first=game % 2 == 1, poison=poison)
+        hps["you"], hps["enemy"] = hp, boss_hp
         if boss_hp <= 0:
             result = "win"
             break

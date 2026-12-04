@@ -53,18 +53,18 @@ INSULT_TARGETS = ("Gnome", "Elven Archer")  # who the Harpy's insults hurt
 # count). Playing a troop card when your field is full reinforces one of your troops
 # instead: it heals to full, or if it's unhurt it gains FORTIFY % max HP. Dead troops are
 # gone; to field another you need another card.
+JUICE_BONUS = 50       # % more damage for berserk melee troops (Jungle Juice)
 MAX_TROOPS = 4
 FORTIFY = 25
 POISON_TURNS = 3
 CURE_EVERY = 3
 
-# The Protective Wall (replaces the old Shield wall stance): before a fight you can raise a
-# wall for WALL_COST mana. It has Taunt (it must be attacked first), doesn't attack and
-# crumbles at the end of the fight. It becomes an effect card later (D6).
-PROTECTIVE_WALL = {"name": "Protective Wall", "role": "tank", "key": "wall", "cost": 40,
+# The Protective Wall (the effect card of that name, effects.py): a 20 HP wall with Taunt
+# (it must be attacked first). It doesn't attack, doesn't count toward MAX_TROOPS and
+# crumbles at the end of the fight. One at a time.
+PROTECTIVE_WALL = {"name": "Protective Wall", "role": "tank", "key": "wall", "cost": 0,
                    "attack": 0, "hp": 20, "cooldown": 1, "rows": ["front"], "ability": "wall",
                    "taunt": True}
-WALL_COST = PROTECTIVE_WALL["cost"]
 
 # Where units stand in a row, from the middle of the field outwards ("cheap melee": melee
 # units costing less than CHEAP_MELEE, the super frontliners). Units nearer the middle
@@ -210,6 +210,8 @@ class Unit:
         self.poison = 0       # damage it takes at the start of each of its turns (Bees)
         self.poison_turns = 0  # ticks left before the poison wears off
         self.fortified = 0     # times a card fortified it (+FORTIFY % max HP each)
+        self.stunned = False   # Storm: sits out the next fight
+        self.berserk = False   # Jungle Juice: melee deals JUICE_BONUS % more next fight
         self.turns = 0        # turns it has had (the Frog cures every CURE_EVERY)
 
 
@@ -305,21 +307,24 @@ def has_kondor(army):
 HERO = "hero"  # a target: the enemy hero
 
 
-def raise_wall(army, mana, log):
-    """Pay WALL_COST mana for a Protective Wall (Taunt, 20 HP) for the next fight."""
-    if mana < WALL_COST or any(unit.ability == "wall" for unit in army):
-        log.append(f"No Protective Wall: one at a time, for {WALL_COST} mana.")
-        return mana
+def raise_wall(army, log, whose):
+    """A Protective Wall (Taunt, 20 HP) for the next fight. Returns False if the side
+    already has one (one at a time). whose: "your" or "the Goblin King's", for the log."""
+    if any(unit.ability == "wall" for unit in army):
+        log.append("There's already a Protective Wall.")
+        return False
     army.append(Unit(PROTECTIVE_WALL))
-    log.append("A Protective Wall rises in front of your troops!")
-    return mana - WALL_COST
+    log.append(f"A Protective Wall rises in front of {whose} troops!")
+    return True
 
 
 def end_of_fight(*armies, log=None):
-    """After every fight: insults wear off a little, and Protective Walls crumble."""
+    """After every fight: insults wear off a little, Storm and Jungle Juice wear off, and
+    Protective Walls crumble."""
     for army in armies:
         for unit in list(army):
             unit.weakened = max(0, unit.weakened - 1)
+            unit.stunned = unit.berserk = False
             if unit.ability == "wall":
                 army.remove(unit)
                 if log is not None:
@@ -344,7 +349,9 @@ def begin_fight(army, enemy_army, poison, log):
     charge: their turn is used up, they can't be picked this fight."""
     for side, units in (("you", army), ("enemy", enemy_army)):
         for unit in list(units):
-            unit.acted = unit.ability == "wall"  # a wall never acts
+            unit.acted = unit.ability == "wall" or unit.stunned  # a wall never acts
+            if unit.stunned:
+                log.append(f"{unit.name} is blown off course by the storm and sits this fight out.")
             if not unit.acted and not unit.bite and unit.charge + 1 < unit.cooldown:
                 unit_turn(unit, units, [], 0, "", log, poison, side)
 
@@ -574,7 +581,7 @@ def hit_hero(unit, army, hero_hp, hero_name, log, poison=None, side="you"):
     """side: whose unit is hitting; the other hero gets poisoned by Bees."""
     if is_drunk_miss(unit, log):
         return hero_hp
-    damage = unit.attack
+    damage = berserk_damage(unit, unit.attack)
     hero_hp -= damage
     log.append(f"{unit.name} hits {hero_name} for {damage} damage!")
     if unit.ability == "poison" and poison is not None:
@@ -658,10 +665,11 @@ def hit(unit, target, damage, defenders, log):
         target.shell = False
         log.append(f"The {target.name}'s shell blocks the wheel and cracks!")
         return 0
-    effective = ""
+    damage = berserk_damage(unit, damage)
+    effective = " (berserk)" if unit.berserk and unit.role == "melee" else ""
     if target.family == unit.prefers:
         damage *= BONUS_MULTIPLIER
-        effective = " Super effective!"
+        effective += " Super effective!"
     if target.weakened:
         damage *= WEAKENED_MULTIPLIER
         effective += " (weakened)"
@@ -675,17 +683,40 @@ def hit(unit, target, damage, defenders, log):
                        f"for {POISON_TURNS} turns)")
         return 0
 
+    if not fall(target, defenders, log):
+        return 0
+    return drop_loot(target, log)
+
+
+def fall(target, defenders, log):
+    """A unit at 0 HP: a Phoenix may rise from the ashes, anything else leaves the field.
+    Returns True if it's gone."""
     if target.ability == "rebirth":
         roll = random.randint(1, 100)
         if roll <= target.rebirth:
             target.hp = target.max_hp // 2
             log.append(f"{target.name} rises from the ashes with {target.hp} hp! "
                        f"(rolled {roll}, needed {target.rebirth} or less)")
-            return 0
+            return False
         log.append(f"{target.name} stays in the ashes. (rolled {roll})")
     log.append(f"{target.name} has fallen!")
     defenders.remove(target)
-    return drop_loot(target, log)
+    return True
+
+
+def harm(target, damage, defenders, log, source):
+    """Damage from an effect card (no attacker, no loot): `source` names it in the log."""
+    target.hp -= damage
+    log.append(f"{source} hits {target.name} for {damage} damage.")
+    if target.hp <= 0:
+        fall(target, defenders, log)
+
+
+def berserk_damage(unit, damage):
+    """Jungle Juice: a berserk melee troop deals JUICE_BONUS % more."""
+    if unit.berserk and unit.role == "melee":
+        return damage * (100 + JUICE_BONUS) // 100
+    return damage
 
 
 def drop_loot(unit, log):
@@ -763,7 +794,7 @@ def ai_play(hero, mana, deck, army, opponent, log, boss_level=1, fortifies=1):
     troop it wants most, otherwise the priciest it can afford. It saves up if a wanted
     troop is in its hand and nearly affordable. With a full field it heals its hurt troops
     and fortifies at most `fortifies` times (the boss: once per poker game, so it doesn't
-    sink all its mana into one troop). Effect cards: not yet (D5/D6).
+    sink all its mana into one troop). Effect cards: effects.ai_play_effects, after this.
     Returns (mana left, the cards it played)."""
     owner = title(hero["name"])
     played = []
