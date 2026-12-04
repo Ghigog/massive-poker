@@ -65,18 +65,29 @@ def best_score(cards):
     return rules.score_hand(rules.best_scoring_hand(cards))[1]
 
 
-def play(hero_key, strategy, level, unlocked=(), boss_unlocked=None, stance="normal"):
-    """One boss fight. hero_key: the hero you play. unlocked: names of your unlocked cards.
-    boss_unlocked: the boss's unlocked cards (default: what it gets at this level).
+def sim_unlocks(hero_key, level):
+    """Your unlocks by this boss, played simply: after every boss beaten you unlock one
+    card from the shop's offer, the priciest."""
+    unlocked = []
+    for beaten in range(1, level):
+        cards = deck.offer(hero_key, beaten, unlocked)
+        if cards:
+            unlocked.append(max(cards, key=lambda t: t["cost"])["name"])
+    return unlocked
+
+
+def play(hero_key, strategy, level, unlocked=None, stance="normal"):
+    """One boss fight. hero_key: the hero you play. unlocked: names of your unlocked cards
+    (default: sim_unlocks, one per boss beaten).
     Returns a dict: result, games (poker games played), hp (yours left) and
     buys: for every poker game, whether you bought at least one troop."""
     hero = units.HEROES[hero_key]
     boss_key = units.OTHER_HERO[hero_key]
     boss = units.HEROES[boss_key]
-    if boss_unlocked is None:
-        boss_unlocked = deck.boss_unlocks(boss_key, level)
-    your_deck = deck.Deck(deck.deck_cards(hero_key, level, unlocked))
-    boss_deck = deck.Deck(deck.deck_cards(boss_key, level, boss_unlocked))
+    if unlocked is None:
+        unlocked = sim_unlocks(hero_key, level)
+    your_deck = deck.Deck(deck.deck_cards(hero_key, unlocked))
+    boss_deck = deck.Deck(deck.boss_deck_cards(boss_key, level))
     hp, boss_hp = rules.PLAYER_HP, shop.boss_hp(level)
     army, enemy = [], []
     # Deployment: both sides spend the starting pool before any cards are dealt
@@ -132,8 +143,9 @@ def report(level):
           f"pick {deck.PICKS} troops")
     for hero_key in units.HEROES:
         boss_key = units.OTHER_HERO[hero_key]
-        print(f"  You: {units.HEROES[hero_key]['name']}  (boss deck unlocks: "
-              f"{', '.join(deck.boss_unlocks(boss_key, level)) or 'none'})")
+        print(f"  You: {units.HEROES[hero_key]['name']}  (boss extras: "
+              f"{', '.join(deck.boss_unlocks(boss_key, level)) or 'none'}; your unlocks: "
+              f"one random offer per boss, e.g. {', '.join(sim_unlocks(hero_key, level)) or 'none'})")
         for name, strategy in STRATEGIES.items():
             results = [play(hero_key, strategy, level) for _ in range(RUNS)]
             win_rate, games, hp_left = summary(results)
@@ -159,7 +171,7 @@ def card_result(hero_key, level, unlocked=(), extra=None):
     saved = dict(deck.STARTING_DECK[hero_key])
     if extra:
         deck.STARTING_DECK[hero_key][extra] = saved.get(extra, 0) + deck.UNLOCK_COPIES
-    results = [play(hero_key, smart, level, unlocked) for _ in range(CARD_RUNS)]
+    results = [play(hero_key, smart, level, list(unlocked)) for _ in range(CARD_RUNS)]
     deck.STARTING_DECK[hero_key] = saved
     return summary(results)
 
@@ -176,7 +188,7 @@ def cards(levels=(2, 3)):
         for hero_key in units.HEROES:
             print(f"  You: {units.HEROES[hero_key]['name']}")
             print(line("no unlocks", card_result(hero_key, level)))
-            for card in deck.unlockable(hero_key):
+            for card in deck.boss_extras(hero_key):  # the cards with a yardstick
                 yardstick = YARDSTICK[card["name"]]
                 print(line(f"+2 {yardstick} (yardstick)", card_result(hero_key, level, extra=yardstick)))
                 original = card["attack"], card["hp"]

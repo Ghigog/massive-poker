@@ -9,7 +9,7 @@ Lives in the root Godot project: `scenes/main.tscn` (main scene) and `scripts/`.
 |---|---|---|
 | scripts/rules.gd | rules.py | cards, hand scoring, showdown |
 | scripts/unit.gd + units.gd | units.py | unit stats, fighting, heroes, AI buying |
-| scripts/troop_deck.gd | deck.py | troop decks: starting cards, drawing, unlocking cards |
+| scripts/troop_deck.gd | deck.py | troop decks: starting cards, drawing, unlock tiers and the shop offer, the boss's deck |
 | scripts/trouble.gd | trouble.py | Look for Trouble (the gamble pile) |
 | scripts/profile.gd | (new) | profiles saved in user://profiles (heroes, stats; card unlocks last one run) |
 | scripts/menu_background.gd | (new) | crude backdrop for the main menu and hero choice |
