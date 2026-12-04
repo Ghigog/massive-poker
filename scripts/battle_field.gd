@@ -22,9 +22,7 @@ const PER_COLUMN := 3
 const ROW_STEP := 60                # vertical distance between units in a column
 const BAND_GAP := 8                 # extra space between two bands
 const MIN_STEP := 24                # columns never squeeze closer than this
-# Big crowds: STACK_AT or more units of one type in a row are drawn as one sprite with a
-# count (still separate units in the game: clicks, damage and HP work per unit).
-const STACK_AT := 4
+
 
 # The four areas: [x of the edge nearest the middle, direction, columns].
 # Direction -1 grows to the left (your side), +1 to the right (enemy side).
@@ -46,7 +44,7 @@ var game  # the main scene: army, enemy_army, boss_level
 var marked = null  # top-left of the unit whose turn it is (gold ring), or null
 var targets := []  # units an artefact can be used on: outlined, clickable
 var new_units := []  # the boss's freshly summoned troops: glow with a NEW tag until the fight
-var stacks := {}   # unit -> all the units drawn with it as one sprite (itself if alone)
+
 var font := ThemeDB.fallback_font
 var grass_height := 0        # the grass below is made once per field height
 var grass_patches := []      # [centre, radius, colour]: lighter and darker patches
@@ -70,27 +68,12 @@ func field_height() -> int:
 	return FIELD_H  # crowded rows squeeze together instead of growing the field
 
 
-func make_slots(row_units: Array, band_units: Array) -> Array:
-	# The places a band needs: one per unit, but a type with STACK_AT or more units in the
-	# row gets a single place (a stack).
-	var slots := []
-	var stacked := {}  # unit name -> its stack
-	for unit in band_units:
-		if row_units.filter(func(u): return u.name == unit.name).size() < STACK_AT:
-			slots.append([unit])
-		elif stacked.has(unit.name):
-			stacked[unit.name].append(unit)
-		else:
-			stacked[unit.name] = [unit]
-			slots.append(stacked[unit.name])
-	return slots
+
 
 
 func compute_spots() -> Dictionary:
 	# unit -> top-left position on the field, by formation (see the constants at the top).
-	# Also fills in stacks.
 	var spots := {}
-	stacks = {}
 	for zone in ZONES:
 		var parts: PackedStringArray = zone.split(" ")
 		var near_x: int = ZONES[zone][0]
@@ -101,7 +84,7 @@ func compute_spots() -> Dictionary:
 		var gaps := []      # extra gap before each column (a new band starts)
 		var row_units := Units.formation(armies()[parts[0]], parts[1])
 		for b in Units.BANDS[parts[1]]:
-			var slots := make_slots(row_units, row_units.filter(func(unit): return Units.band(unit) == b))
+			var slots := row_units.filter(func(unit): return Units.band(unit) == b)
 			for k in range(0, slots.size(), PER_COLUMN):
 				gaps.append(BAND_GAP if k == 0 and not columns.is_empty() else 0)
 				columns.append(slots.slice(k, k + PER_COLUMN))
@@ -116,12 +99,10 @@ func compute_spots() -> Dictionary:
 			offset += gaps[c]
 			var column: Array = columns[c]
 			for slot in column.size():
-				var group: Array = column[slot]
+				var unit: Unit = column[slot]
 				var y := FIELD_H / 2.0 - UNIT_SIZE / 2.0 - 8 + (slot - (column.size() - 1) / 2.0) * ROW_STEP
 				var x := near_x - 5 - UNIT_SIZE - offset if direction < 0 else near_x + 5 + offset
-				for unit in group:  # a stack: all its units share the leader's spot
-					spots[unit] = Vector2(x, y) + jitter(group[0])
-					stacks[unit] = group
+				spots[unit] = Vector2(x, y) + jitter(unit)
 			offset += step
 	return spots
 
@@ -137,14 +118,6 @@ func _get_tooltip(at_position: Vector2) -> String:
 	for unit in spots:
 		if Rect2(spots[unit], Vector2.ONE * UNIT_SIZE).has_point(at_position):
 			var text := Compendium.unit_tooltip(unit_type_of(unit), unit.hp)
-			var stack: Array = stacks.get(unit, [unit])
-			if stack.size() > 1:
-				var ready := stack.filter(func(u): return not u.acted).size()
-				text = Compendium.unit_tooltip(unit_type_of(unit), total_hp(stack))
-				text += "\nA crowd of %d (HP is the total)." % stack.size()
-				if game.phase == "fighting":
-					text += " %d ready to attack." % ready
-				return text
 			if unit.weakened:
 				text += "
 Insulted: takes double damage for %d more fights." % (unit.weakened - 1)
@@ -186,31 +159,13 @@ func _gui_input(event: InputEvent) -> void:
 		var spots := compute_spots()
 		for unit in spots:
 			if Rect2(spots[unit], Vector2.ONE * UNIT_SIZE).has_point(event.position):
-				unit_clicked.emit(pick_from_stack(stacks.get(unit, [unit])))
+				unit_clicked.emit(unit)
 				return
 		if ENEMY_HERO_RECT.has_point(event.position):
 			hero_clicked.emit()
 
 
-func pick_from_stack(stack: Array) -> Unit:
-	# Which unit of a stack a click means: one of yours that can still act, else an enemy
-	# your chosen troops can attack (the most hurt one, to finish it off), else the first.
-	var ready := stack.filter(func(u): return u in game.army and not u.acted)
-	if not ready.is_empty():
-		return ready[0]
-	var options: Array = game.attack_targets() if game.phase == "fighting" else []
-	var hittable := stack.filter(func(u): return u in options)
-	if not hittable.is_empty():
-		hittable.sort_custom(func(a, b): return a.hp < b.hp)
-		return hittable[0]
-	return stack[0]
 
-
-func total_hp(stack: Array) -> int:
-	var hp := 0
-	for u in stack:
-		hp += max(u.hp, 0)
-	return hp
 
 
 # ---------- Drawing ----------
@@ -245,21 +200,16 @@ func _draw() -> void:
 
 	var spots := compute_spots()
 	for unit in spots:
-		var stack: Array = stacks.get(unit, [unit])
-		if stack[0] == unit:  # a stack is drawn once, by its leader
-			draw_unit(unit, spots[unit], stack)
+		draw_unit(unit, spots[unit])
 
 	# The boss's new troops (F7): a pulsing orange glow and a NEW tag until the fight starts
 	new_units = new_units.filter(func(u): return u in game.enemy_army)
 	if not new_units.is_empty():
 		var glow := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 150.0)
-		var tagged := {}  # one NEW tag per stack
 		for unit in new_units:
-			var leader: Unit = stacks.get(unit, [unit])[0]
-			if not spots.has(leader) or tagged.has(leader):
+			if not spots.has(unit):
 				continue
-			tagged[leader] = true
-			var box := Rect2(spots[leader] - Vector2(5, 5), Vector2.ONE * (UNIT_SIZE + 10))
+			var box := Rect2(spots[unit] - Vector2(5, 5), Vector2.ONE * (UNIT_SIZE + 10))
 			draw_rect(box, Color(1, 0.55, 0.1, glow), false, 3.0)
 			var tag := Rect2(box.position + Vector2(box.size.x - 26, -8), Vector2(30, 14))
 			draw_rect(tag, Color("#ff6d00"))
@@ -336,58 +286,36 @@ func text_centered(center: Vector2, text: String, font_size: int, colour: Color)
 			HORIZONTAL_ALIGNMENT_CENTER, 300, font_size, colour)
 
 
-func draw_unit(unit: Unit, pos: Vector2, stack: Array = []) -> void:
-	# stack: all the units drawn as this one sprite (a crowd), or just this unit
-	if stack.is_empty():
-		stack = [unit]
+func draw_unit(unit: Unit, pos: Vector2) -> void:
 	var s := float(UNIT_SIZE)
 	var center := pos + Vector2(s / 2, s / 2)
 	# A coloured base shows whose side a unit is on: blue for you, red for the boss
 	var mine: bool = unit in game.army
 	draw_colored_polygon(UnitArt.ellipse(center + Vector2(0, s * 0.42), s * 0.42, s * 0.14),
 			Color(0.12, 0.53, 0.9, 0.55) if mine else Color(0.78, 0.16, 0.16, 0.55))
-	if stack.size() > 1:  # a crowd: two more of them peeking out from behind
-		var back := Vector2(-10 if mine else 10, -7)
-		UnitArt.draw(self, unit.name, center + back * 2, s * 0.8)
-		UnitArt.draw(self, unit.name, center + back, s * 0.9)
 	UnitArt.draw(self, unit.name, center, s)
 	if unit.ability == "shell" and not unit.shell:
 		UnitArt.turtle_cracks(self, center, s / 46.0)
-	var poison := 0      # the worst poison in the stack
-	var weakened := false
-	var all_acted := true
-	var hp := 0
-	var max_hp := 0
-	for u in stack:
-		poison = max(poison, u.poison)
-		weakened = weakened or u.weakened > 0
-		all_acted = all_acted and u.acted
-		hp += max(u.hp, 0)
-		max_hp += u.max_hp
-	if weakened:  # insulted: takes double damage for a while
+	if unit.weakened > 0:  # insulted: takes double damage for a while
 		draw_circle(pos + Vector2(s - 4, 4), 9, Color("#c62828"))
 		text_centered(pos + Vector2(s - 4, 4), "x2", 11, Color.WHITE)
-	if poison:  # poisoned: takes this much at the start of its turn
-		draw_poison(pos + Vector2(s - 4, s - 8), poison)
+	if unit.poison:  # poisoned: takes this much at the start of its turn
+		draw_poison(pos + Vector2(s - 4, s - 8), unit.poison)
+	if unit.fortified:  # fortified (C1): a green "+N" badge
+		draw_circle(pos + Vector2(4, 4), 9, Color("#2e7d32"))
+		text_centered(pos + Vector2(4, 4), "+%d" % unit.fortified, 10, Color.WHITE)
 	if unit.taunt:  # Taunt: the enemy must attack it first
 		draw_taunt(pos + Vector2(4, s - 8))
-	if game.phase == "fighting" and all_acted:  # done for this fight: greyed out
+	if game.phase == "fighting" and unit.acted and unit.ability != "wall":  # done: greyed out
 		draw_rect(Rect2(pos, Vector2.ONE * s), Color(0, 0, 0, 0.35))
-	if stack.size() > 1:  # how many in the crowd (and how many can still attack)
-		var ready := stack.filter(func(u): return not u.acted).size()
-		var label := "x%d" % stack.size()
-		if game.phase == "fighting" and ready > 0 and ready < stack.size():
-			label = "%d/%d" % [ready, stack.size()]
-		var tag := Rect2(pos + Vector2(-6, -6), Vector2(30, 16))
-		draw_rect(tag, Color(0, 0, 0, 0.7))
-		draw_string(font, tag.position + Vector2(0, 12.5), label, HORIZONTAL_ALIGNMENT_CENTER, tag.size.x, 12, Color.WHITE)
 
-	# Small HP bar under the unit (the whole crowd's HP for a stack)
+	# Small HP bar under the unit
 	var bottom := pos.y + s
 	draw_rect(Rect2(pos.x, bottom + 4, s, 5), Color("#333333"))
-	draw_rect(Rect2(pos.x, bottom + 4, s * hp / max(1, max_hp), 5), Color("#e53935"))
+	draw_rect(Rect2(pos.x, bottom + 4, s * max(unit.hp, 0) / max(1, unit.max_hp), 5), Color("#e53935"))
 
-	draw_charge(stack, Vector2(pos.x, bottom + 11), s)
+	if unit.ability != "wall":  # a wall never attacks
+		draw_charge([unit], Vector2(pos.x, bottom + 11), s)
 	# The Kondor's bite has its own timer: small red dots under the charge tag
 	for dot in unit.bite_cooldown:
 		var fill := Color("#ff1744") if dot < unit.bite_charge else Color("#555555")

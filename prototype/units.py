@@ -48,6 +48,12 @@ INSULT_TARGETS = ("Gnome", "Elven Archer")  # who the Harpy's insults hurt
 # each of its turns; a poisoned hero at the end of each fight. After POISON_TURNS ticks
 # without a new sting it wears off. The Frog cures its whole side (hero included) every
 # CURE_EVERY turns of its own, and still attacks.
+# The troop cap: at most MAX_TROOPS units per side on the field (the Protective Wall doesn't
+# count). Playing a troop card when your field is full reinforces one of your troops
+# instead: it heals to full, or if it's unhurt it gains FORTIFY % max HP. Dead troops are
+# gone; to field another you need another card.
+MAX_TROOPS = 4
+FORTIFY = 25
 POISON_TURNS = 3
 CURE_EVERY = 3
 
@@ -212,6 +218,7 @@ class Unit:
         self.taunt = unit_type.get("taunt", False)  # enemies must attack it first
         self.poison = 0       # damage it takes at the start of each of its turns (Bees)
         self.poison_turns = 0  # ticks left before the poison wears off
+        self.fortified = 0     # times a card fortified it (+FORTIFY % max HP each)
         self.turns = 0        # turns it has had (the Frog cures every CURE_EVERY)
 
 
@@ -220,14 +227,62 @@ def available(unit_type, boss_level):
     return boss_level >= unit_type.get("from_boss", 1)
 
 
+def troop_count(army):
+    """Troops on the field, for the cap (a Protective Wall doesn't count)."""
+    return sum(1 for unit in army if unit.ability != "wall")
+
+
+def field_full(army):
+    return troop_count(army) >= MAX_TROOPS
+
+
 def buy_unit(unit_type, army, mana, log, owner, row=None):
     if mana < unit_type["cost"]:
         log.append("Not enough mana.")
+        return mana
+    if field_full(army):
+        log.append(f"The field is full ({MAX_TROOPS} troops): reinforce a troop instead.")
         return mana
     unit = Unit(unit_type, row)
     army.append(unit)
     log.append(f"{owner} recruits a {unit.name} ({unit.row} row)!")
     return mana - unit_type["cost"]
+
+
+def reinforce(unit, card, mana, log, owner):
+    """Play a troop card on one of your troops (the field is full): it heals to full, or
+    if it's unhurt it gains FORTIFY % max HP. Costs the card's price. Returns mana left."""
+    if mana < card["cost"]:
+        log.append("Not enough mana.")
+        return mana
+    if unit.hp < unit.max_hp:
+        log.append(f"{owner} heals {unit.name} to full HP ({unit.max_hp}).")
+        unit.hp = unit.max_hp
+    else:
+        gain = max(1, unit.max_hp * FORTIFY // 100)
+        unit.max_hp += gain
+        unit.hp += gain
+        unit.fortified += 1
+        log.append(f"{owner} fortifies {unit.name}: +{gain} max HP ({unit.max_hp}).")
+    return mana - card["cost"]
+
+
+def ai_reinforce(mana, cards, army, log, owner, fortify=True):
+    """The AI reinforces one troop with its cheapest affordable card: the most hurt one,
+    or (if nobody is hurt and fortify is allowed) its priciest. Returns (mana, card used
+    or None)."""
+    affordable = sorted((c for c in cards if c["cost"] <= mana), key=lambda c: c["cost"])
+    troops = [u for u in army if u.ability != "wall"]
+    if not affordable or not troops:
+        return mana, None
+    hurt = [u for u in troops if u.hp < u.max_hp]
+    if hurt:
+        unit = min(hurt, key=lambda u: u.hp / u.max_hp)
+    elif fortify:
+        unit = max(troops, key=lambda u: u.cost)
+    else:
+        return mana, None
+    return reinforce(unit, affordable[0], mana, log, owner), affordable[0]
 
 
 def row_of(army, row):
@@ -722,25 +777,39 @@ def ai_deploy(hero, mana, army, opponent, card_types, log, boss_level=1):
     card_types: the different units in its deck."""
     owner = title(hero["name"])
     for unit_type in hero["opening"]:
-        if unit_type in card_types and mana >= unit_type["cost"]:
+        if unit_type in card_types and mana >= unit_type["cost"] and not field_full(army):
             mana = buy_unit(unit_type, army, mana, log, owner)
-    while True:
+    while not field_full(army):
         affordable = [t for t in card_types if t["cost"] <= mana]
         if not affordable:
             return mana
         wish = hero["wish"](army, opponent, boss_level)
         card = wish if wish in affordable else max(affordable, key=lambda t: t["cost"])
         mana = buy_unit(card, army, mana, log, owner)
+    return mana
 
 
-def ai_buy(hero, mana, choices, army, opponent, log, boss_level=1, picks=3):
+def ai_buy(hero, mana, choices, army, opponent, log, boss_level=1, picks=3, fortifies=1):
     """The AI picks up to `picks` troop types from `choices` (the different units left in
     its deck) and buys as many of them as it likes: the troop it wants most, otherwise the
     priciest it can afford. It saves up if a wanted troop is nearly affordable.
+    When the field is full it heals its hurt troops and fortifies at most `fortifies`
+    times (the boss: once per poker game, so it doesn't sink all its mana into one troop).
     Returns (mana left, the types it picked: each uses one card)."""
     picked = []
+    fortified = 0
     while True:
         allowed = picked if len(picked) >= picks else picked + [c for c in choices if c not in picked]
+        if field_full(army):  # the cap: reinforce instead (heal the hurt, fortify once)
+            healing = any(u.hp < u.max_hp for u in army if u.ability != "wall")
+            mana, card = ai_reinforce(mana, allowed, army, log, title(hero["name"]),
+                                      fortified < fortifies)
+            if card is None:
+                break
+            fortified += 0 if healing else 1
+            if card not in picked:
+                picked.append(card)
+            continue
         wish = hero["wish"](army, opponent, boss_level)
         affordable = [card for card in allowed if card["cost"] <= mana]
         if wish in allowed and wish not in affordable and mana >= wish["cost"] // 2:

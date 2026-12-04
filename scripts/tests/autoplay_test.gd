@@ -12,6 +12,7 @@ var unlocks := 0
 var cards_bought := 0
 var trouble_uses := 0
 var walls_raised := 0
+var reinforces := 0
 var group_attacks := 0
 var auto_fights := 0
 var streets_seen := {}  # betting rounds the bot got to act in (all 4 should come up)
@@ -20,6 +21,12 @@ func _initialize():
 	Engine.time_scale = 50
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
+
+func check_cap():
+	# C1: never more than MAX_TROOPS troops a side (walls don't count)
+	assert(Units.troop_count(main.army) <= Units.MAX_TROOPS, "too many troops on your side")
+	assert(Units.troop_count(main.enemy_army) <= Units.MAX_TROOPS, "too many troops on the boss's side")
+
 
 func _process(_delta):
 	frames += 1
@@ -47,10 +54,11 @@ func _process(_delta):
 			var types: Array = main.your_deck.card_types()
 			if randf() < 0.5:  # Shift+click: as many as the mana allows
 				main.buy_in_row(types[0], types[0]["rows"][0], true)
-				assert(main.mana < types[0]["cost"], "buy max should spend the mana")
-			while main.mana >= types[0]["cost"]:
+				assert(main.mana < types[0]["cost"] or Units.field_full(main.army), "buy max should spend the mana")
+			while main.mana >= types[0]["cost"] and not Units.field_full(main.army):
 				var t: Dictionary = types.filter(func(x): return x["cost"] <= main.mana).pick_random()
 				main.buy_in_row(t, t["rows"][0])
+			check_cap()
 			assert(main.picked.is_empty(), "deployment shouldn't use up deck cards")
 			main.start_poker_game()
 		"betting":
@@ -105,7 +113,7 @@ func _process(_delta):
 			if main.game_number == 1 and randf() < 0.5 and not first.is_empty():
 				# Shift+click: as many as the mana allow (the starting pool is spent here)
 				main.buy_in_row(first[0], first[0]["rows"][0], true)
-				assert(main.mana < first[0]["cost"], "buy max should spend the mana")
+				assert(main.mana < first[0]["cost"] or Units.field_full(main.army), "buy max should spend the mana")
 			if not main.wall_button.disabled and randf() < 0.3:  # a Protective Wall (Taunt)
 				main.raise_wall()
 				walls_raised += 1
@@ -116,14 +124,28 @@ func _process(_delta):
 					main.buy_in_row(t, t["rows"].pick_random())
 					if main.army.size() > before:
 						cards_bought += 1
-						if main.mana >= t["cost"]:  # a picked type can be bought again
+						if main.mana >= t["cost"] and not Units.field_full(main.army):  # again
 							main.buy_in_row(t, t["rows"][0])
 							assert(main.army.size() == before + 2, "couldn't buy a picked type twice")
 			assert(main.picked.size() <= TroopDeck.PICKS, "picked more than 3 troops")
-			for name in main.picked:  # spend the rest (the starting pool) on the picked troops
+			for name in main.picked:  # spend the rest on the picked troops while there's room
 				var t: Dictionary = TroopDeck.unit_type(main.hero_key, name)
-				while main.mana >= t["cost"]:
+				while main.mana >= t["cost"] and not Units.field_full(main.army):
 					main.buy_in_row(t, t["rows"][0])
+			check_cap()
+			# Field full: a card heals a hurt troop, or fortifies an unhurt one
+			if Units.field_full(main.army) and not main.picked.is_empty():
+				var card: Dictionary = TroopDeck.unit_type(main.hero_key, main.picked[0])
+				if main.mana >= card["cost"]:
+					var troop: Unit = main.army.filter(func(u): return u.ability != "wall").pick_random()
+					var hurt: bool = troop.hp < troop.max_hp
+					var max_before: int = troop.max_hp
+					main.buy(card)
+					assert(main.reinforce_card == card, "a full field should ask for a troop")
+					main.click_unit(troop)
+					assert(troop.hp == troop.max_hp, "reinforcing should leave the troop at full HP")
+					assert(hurt or troop.max_hp > max_before, "an unhurt troop should be fortified")
+					reinforces += 1
 			var backs := Units.row_of(main.army, "back")
 			var marches: Array = main.artefacts.filter(func(a): return a.target == "back troop")
 			if not marches.is_empty() and not backs.is_empty():
@@ -181,7 +203,8 @@ func _process(_delta):
 			if runs >= 4:
 				print("unlocks: ", unlocks, ", troop cards picked: ", cards_bought, ", unlocked last run: ", main.unlocked)
 				print("artefacts used: ", artefacts_used, ", lens uses: ", lens_uses, ", dwarf shop visits: ", dwarf_visits, ", sounds loaded: ", main.sfx.streams.size())
-				print("trouble: %d uses; walls raised: %d; profile: %s" % [trouble_uses, walls_raised, main.profile.summary()])
+				print("trouble: %d uses; walls raised: %d; reinforces: %d; profile: %s" % [trouble_uses,
+						walls_raised, reinforces, main.profile.summary()])
 				print("group attacks picked: %d, auto fights: %d" % [group_attacks, auto_fights])
 				print("betting rounds played: ", streets_seen.keys())
 				assert(streets_seen.size() == PokerGame.BETTING_ROUNDS, "all 4 betting rounds should come up")
