@@ -93,27 +93,27 @@ const PANDA := {"name": "Giant Mechanical Panda", "role": "tank", "key": "panda"
 const PIETR_UNITS := [GNOME, ARCHER, PHOENIX, TURTLE, FROG, PIRANHA, BEAR,
 	GNOME_BRAWLER, LONGBOW, FROST_PHOENIX, SNAPPING_TURTLE, TOAD, FLYTRAP, PANDA]
 
-const GOBLIN := {"name": "Inebriated Goblin", "role": "melee", "key": "goblin", "cost": 20, "attack": 24, "hp": 8, "cooldown": 1,
+const GOBLIN := {"name": "Inebriated Goblin", "role": "melee", "key": "goblin", "cost": 20, "attack": 31, "hp": 10, "cooldown": 1,
 	"rows": ["front"], "ability": "drunk", "loot": 5}
-const SKELLY := {"name": "Mr Skelly", "role": "ranged", "key": "skelly", "cost": 60, "attack": 18, "hp": 14, "cooldown": 3,
+const SKELLY := {"name": "Mr Skelly", "role": "ranged", "key": "skelly", "cost": 60, "attack": 23, "hp": 18, "cooldown": 3,
 	"rows": ["back"], "ability": "wheel", "loot": 10}
-const KONDOR := {"name": "Bulbous Kondor", "role": "tank", "key": "kondor", "cost": 100, "attack": 0, "hp": 50, "cooldown": 2,
-	"rows": ["front"], "ability": "support", "bite": 108, "bite_cooldown": 4, "loot": 15, "taunt": true}
-const HARPY := {"name": "Harpy", "role": "support", "key": "harpy", "cost": 40, "attack": 18, "hp": 10, "cooldown": 2,
+const KONDOR := {"name": "Bulbous Kondor", "role": "tank", "key": "kondor", "cost": 100, "attack": 0, "hp": 65, "cooldown": 2,
+	"rows": ["front"], "ability": "support", "bite": 140, "bite_cooldown": 4, "loot": 15, "taunt": true}
+const HARPY := {"name": "Harpy", "role": "support", "key": "harpy", "cost": 40, "attack": 23, "hp": 13, "cooldown": 2,
 	"rows": ["back"], "ability": "insult", "loot": 10}
-const BEES := {"name": "Swarm of Bees", "role": "melee", "key": "bees", "cost": 25, "attack": 24, "hp": 9, "cooldown": 1,
+const BEES := {"name": "Swarm of Bees", "role": "melee", "key": "bees", "cost": 25, "attack": 31, "hp": 12, "cooldown": 1,
 	"rows": ["front"], "ability": "poison", "loot": 5}
-const HELICOPTER := {"name": "Helicopter", "role": "ranged", "key": "helicopter", "cost": 70, "attack": 60, "hp": 20,
+const HELICOPTER := {"name": "Helicopter", "role": "ranged", "key": "helicopter", "cost": 70, "attack": 78, "hp": 26,
 	"cooldown": 2, "rows": ["back"], "loot": 10}
-const HORSEMAN := {"name": "Headless Horseman", "role": "melee", "key": "horseman", "cost": 130, "attack": 108, "hp": 56,
+const HORSEMAN := {"name": "Headless Horseman", "role": "melee", "key": "horseman", "cost": 130, "attack": 140, "hp": 73,
 	"cooldown": 2, "rows": ["front"], "loot": 15}
-const HUNGOVER_GOBLIN := {"name": "Hungover Goblin", "role": "melee", "key": "hungover_goblin", "cost": 20, "attack": 18, "hp": 10, "cooldown": 1, "rows": ["front"], "ability": "drunk", "loot": 5, "base": "Inebriated Goblin", "base_key": "goblin", "hue": 0.6}
-const MRS_SKELLY := {"name": "Mrs Skelly", "role": "ranged", "key": "mrs_skelly", "cost": 60, "attack": 24, "hp": 12, "cooldown": 3, "rows": ["back"], "ability": "wheel", "loot": 10, "base": "Mr Skelly", "base_key": "skelly", "hue": 0.8}
-const BALD_KONDOR := {"name": "Bald Kondor", "role": "tank", "key": "bald_kondor", "cost": 100, "attack": 0, "hp": 42, "cooldown": 2, "rows": ["front"], "ability": "support", "bite": 132, "bite_cooldown": 4, "loot": 15, "base": "Bulbous Kondor", "base_key": "kondor", "hue": 0.5, "taunt": true}
-const SHRIEKING_HARPY := {"name": "Shrieking Harpy", "role": "support", "key": "shrieking_harpy", "cost": 40, "attack": 12, "hp": 13, "cooldown": 2, "rows": ["back"], "ability": "insult", "loot": 10, "base": "Harpy", "base_key": "harpy", "hue": 0.4}
-const WASPS := {"name": "Swarm of Wasps", "role": "melee", "key": "wasps", "cost": 25, "attack": 30, "hp": 7, "cooldown": 1, "rows": ["front"], "ability": "poison", "loot": 5, "base": "Swarm of Bees", "base_key": "bees", "hue": 0.9}
-const GYROCOPTER := {"name": "Gyrocopter", "role": "ranged", "key": "gyrocopter", "cost": 70, "attack": 48, "hp": 25, "cooldown": 2, "rows": ["back"], "loot": 10, "base": "Helicopter", "base_key": "helicopter", "hue": 0.5}
-const HORSEWOMAN := {"name": "Headless Horsewoman", "role": "melee", "key": "horsewoman", "cost": 130, "attack": 126, "hp": 48, "cooldown": 2, "rows": ["front"], "loot": 15, "base": "Headless Horseman", "base_key": "horseman", "hue": 0.75}
+const HUNGOVER_GOBLIN := {"name": "Hungover Goblin", "role": "melee", "key": "hungover_goblin", "cost": 20, "attack": 23, "hp": 13, "cooldown": 1, "rows": ["front"], "ability": "drunk", "loot": 5, "base": "Inebriated Goblin", "base_key": "goblin", "hue": 0.6}
+const MRS_SKELLY := {"name": "Mrs Skelly", "role": "ranged", "key": "mrs_skelly", "cost": 60, "attack": 31, "hp": 16, "cooldown": 3, "rows": ["back"], "ability": "wheel", "loot": 10, "base": "Mr Skelly", "base_key": "skelly", "hue": 0.8}
+const BALD_KONDOR := {"name": "Bald Kondor", "role": "tank", "key": "bald_kondor", "cost": 100, "attack": 0, "hp": 55, "cooldown": 2, "rows": ["front"], "ability": "support", "bite": 172, "bite_cooldown": 4, "loot": 15, "base": "Bulbous Kondor", "base_key": "kondor", "hue": 0.5, "taunt": true}
+const SHRIEKING_HARPY := {"name": "Shrieking Harpy", "role": "support", "key": "shrieking_harpy", "cost": 40, "attack": 16, "hp": 17, "cooldown": 2, "rows": ["back"], "ability": "insult", "loot": 10, "base": "Harpy", "base_key": "harpy", "hue": 0.4}
+const WASPS := {"name": "Swarm of Wasps", "role": "melee", "key": "wasps", "cost": 25, "attack": 39, "hp": 9, "cooldown": 1, "rows": ["front"], "ability": "poison", "loot": 5, "base": "Swarm of Bees", "base_key": "bees", "hue": 0.9}
+const GYROCOPTER := {"name": "Gyrocopter", "role": "ranged", "key": "gyrocopter", "cost": 70, "attack": 62, "hp": 32, "cooldown": 2, "rows": ["back"], "loot": 10, "base": "Helicopter", "base_key": "helicopter", "hue": 0.5}
+const HORSEWOMAN := {"name": "Headless Horsewoman", "role": "melee", "key": "horsewoman", "cost": 130, "attack": 164, "hp": 62, "cooldown": 2, "rows": ["front"], "loot": 15, "base": "Headless Horseman", "base_key": "horseman", "hue": 0.75}
 const GOBLIN_UNITS := [GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN,
 	HUNGOVER_GOBLIN, MRS_SKELLY, BALD_KONDOR, SHRIEKING_HARPY, WASPS, GYROCOPTER, HORSEWOMAN]
 
