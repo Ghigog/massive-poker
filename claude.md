@@ -73,5 +73,6 @@ Exact numbers live in the code (see Files). This section is about mechanics.
 
 ## Current status (Dec 2026)
 - Playable in Godot with hero choice, troop decks and card unlocks (branch `feature/deckbuilding`).
-- Balance (Dec 2026, sim, no betting/upgrades, one unlock per boss, smart buying): boss 1 Pietr 98% / King 100% in 7-9 poker games; boss 2 99% / 97% (13-14 games); boss 3 96% / 84% (17-22); boss 4 68% / 76%; boss 5 52% / 77%; boss 6 72% / 99%. Fights get long from boss 2 and Pietr is weak at bosses 4-5.
+- Balance (Dec 2026, sim, no betting/upgrades, one unlock per boss), after boss HP flat 200 in a biome and +15 points per poker game: Pietr / King win 99/99% (boss 1, 6-8 poker games), 100/97% (2, 10-11), 98/95% (3, 13-17), 84/91% (4, 15-17), 66/90% (5, 15-16), 85/100% (6, 14-15). Fights are still long from boss 3; Pietr weak at boss 5.
+- Work step by step: no full sims after every change unless Kai asks.
 - Next ideas: tricks for the unlockable cards, the gamble pile, more artefacts.

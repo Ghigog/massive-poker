@@ -52,6 +52,7 @@ var view_x := 0.0:     # how far the map has scrolled to the right
 		queue_redraw()
 var font := ThemeDB.fallback_font
 var boss_name := "Goblin King"   # the boss on this run (set by the main scene)
+var hero_key := "pietr"          # who walks the map: "pietr" or "goblin_king" (main scene)
 var biome := 1          # which biome the map shows (set by the main scene before reset)
 var first_level := 1    # the boss level of the biome's first boss
 
@@ -350,14 +351,34 @@ func draw_pond(pos: Vector2, radius: float) -> void:
 
 
 func draw_hero(pos: Vector2) -> void:
-	# You: a little blue figure with a pointy hat, bobbing as it walks.
+	# You: a little blue figure with a pointy hat (Pietr) or a small Goblin King, bobbing
+	# as it walks.
 	var bob := sin(Time.get_ticks_msec() / 90.0) * 2.5 if state == "walking" else 0.0
 	var p := pos + Vector2(26, -30 + bob)  # stands beside the waypoint, not on top of it
 	draw_circle(pos + Vector2(26, -8), 10, Color(0, 0, 0, 0.25))
+	if hero_key == "goblin_king":
+		draw_walking_king(p, bob)
+		return
 	draw_rect(Rect2(p + Vector2(-8, 4), Vector2(16, 20)), Color("#1e88e5"))
 	draw_circle(p, 8, Color("#ffcc80"))
 	draw_colored_polygon(PackedVector2Array([p + Vector2(-9, -4), p + Vector2(0, -20),
 			p + Vector2(9, -4)]), Color("#1565c0"))
+
+
+func draw_walking_king(p: Vector2, bob: float) -> void:
+	# A small purple grump with a gold crown, waddling side to side as he walks.
+	var tilt := bob * 0.06
+	draw_set_transform(p + Vector2(0, 8), tilt, Vector2(1, 1.15))
+	draw_circle(Vector2.ZERO, 13, Color("#7b1fa2"))
+	draw_arc(Vector2.ZERO, 13, 0, TAU, 24, Color.BLACK, 1.5)
+	for eye_x in [-5, 5]:
+		draw_circle(Vector2(eye_x, -3), 3, Color.WHITE)
+		draw_circle(Vector2(eye_x + 1, -3), 1.3, Color.BLACK)
+	draw_arc(Vector2(0, 8), 5, deg_to_rad(-160), deg_to_rad(-20), 8, Color.BLACK, 1.5)  # grumpy
+	var crown := PackedVector2Array([Vector2(-8, -10), Vector2(-8, -19), Vector2(-4, -14),
+			Vector2(0, -21), Vector2(4, -14), Vector2(8, -19), Vector2(8, -10)])
+	draw_colored_polygon(crown, Color.GOLD)
+	draw_set_transform(Vector2.ZERO)
 
 
 func label(center: Vector2, text: String, font_size: int, colour: Color) -> void:

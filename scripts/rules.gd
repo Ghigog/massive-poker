@@ -10,7 +10,7 @@ const FOLD_CONSOLATION := 10  # points for the player who did NOT fold
 const STARTING_POOL := 200    # points to deploy troops before the first hand of boss 1, for you
 const POOL_GROWTH := 100      # AND the boss, and how many more each later boss (see starting_pool)
 const BOSS_POINT_RATE := 50   # % of its hand score the AI boss gets: the player's edge (sim: ~93% wins at boss 1)
-const POINTS_PER_HAND := 5    # guaranteed points every poker game, even after a fold
+const POINTS_PER_HAND := 15   # guaranteed points every poker game, even after a fold
 
 # Each hand type gives [base points, multiplier].
 # Points = (base + value of the scoring cards) x multiplier.
