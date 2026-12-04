@@ -896,6 +896,7 @@ func enemy_turns() -> void:
 	var enemy_units := enemy_army.size()
 	after_betting(results)
 	await present(results)  # at a showdown, the enemy's cards turn over
+	show_winner()
 	if hand.winner == "you":
 		sfx.play("pot_win")
 	elif hand.winner == "enemy":
@@ -907,25 +908,61 @@ func enemy_turns() -> void:
 func show_fold_stamp(views: Array) -> void:
 	# A big red FOLD next to the folder's cards that pops in, waits and fades away. The
 	# folded cards stay greyed out until the next deal (update_card_flags).
-	var stamp := Label.new()
-	stamp.text = "FOLD"
-	stamp.add_theme_font_size_override("font_size", 56)
-	stamp.add_theme_color_override("font_color", Color("#ff3030"))
-	stamp.add_theme_constant_override("outline_size", 10)
-	stamp.add_theme_color_override("font_outline_color", Color("#3a0000"))
-	stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(stamp)
+	var stamp := pop_label("FOLD", 56, Color("#ff3030"), Color("#3a0000"))
 	var cards: Control = views[views.size() - 1]
-	stamp.reset_size()
 	stamp.global_position = cards.global_position + Vector2(cards.size.x + 16, (cards.size.y - stamp.size.y) / 2)
-	stamp.pivot_offset = stamp.size / 2
 	stamp.rotation = -0.15
-	stamp.scale = Vector2(2, 2)
+	animate_pop(stamp, 1.2)
+
+
+func show_banner(text: String, colour: Color) -> void:
+	# A big message over the table cards (who won the poker game), like the FOLD stamp.
+	var banner := pop_label(text, 40, colour, Color(0, 0, 0, 0.9))
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.reset_size()
+	banner.pivot_offset = banner.size / 2
+	var middle: Control = board_views[2]
+	banner.global_position = middle.global_position + middle.size / 2 - banner.size / 2
+	animate_pop(banner, 2.0)
+
+
+func pop_label(text: String, font_size: int, colour: Color, outline: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", colour)
+	label.add_theme_constant_override("outline_size", 10)
+	label.add_theme_color_override("font_outline_color", outline)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.z_index = 30  # above the cards
+	add_child(label)
+	label.reset_size()
+	label.pivot_offset = label.size / 2
+	return label
+
+
+func animate_pop(label: Label, hold: float) -> void:
+	# Pops in big, waits, fades away (not slowed by the fight speed: it's about the cards).
+	label.scale = Vector2(2, 2)
 	var tween := create_tween()
-	tween.tween_property(stamp, "scale", Vector2.ONE, 0.15)
-	tween.tween_interval(1.2)
-	tween.tween_property(stamp, "modulate:a", 0.0, 0.5)
-	tween.tween_callback(stamp.queue_free)
+	tween.tween_property(label, "scale", Vector2.ONE, 0.15)
+	tween.tween_interval(hold)
+	tween.tween_property(label, "modulate:a", 0.0, 0.5)
+	tween.tween_callback(label.queue_free)
+
+
+func show_winner() -> void:
+	# After the betting: a banner saying who took the pot, and with what (F1, F2).
+	if hand.winner == "you":
+		var how := "%s folds!" % Units.title(boss_name()) if hand.folded else \
+				"with %s" % hand_name("you")
+		show_banner("You win the pot!\n%s" % how, Color("#66ff66"))
+
+
+func hand_name(who: String) -> String:
+	# "a Flush", "Two pair": the best poker hand of one side, for the banners
+	var name := Rules.hand_type(Rules.best_hand(hand.hole[who] + hand.board))
+	return name.capitalize() if name in ["two pair"] else "a " + name.capitalize()
 
 
 func play_bet_sound(who: String, action: String, to_call: int) -> void:
@@ -1557,6 +1594,9 @@ func clear_cards() -> void:
 func update_card_flags() -> void:
 	# Selection, glow and clicking follow the game (the cards themselves don't move here).
 	best_cards = Rules.best_scoring_hand(shown_cards()) if not shown_cards().is_empty() else []
+	var winning_cards := []  # after a showdown: the winner's best 5 cards, outlined in its colour
+	if hand and hand.betting_done and hand.folded == null and hand.winner in ["you"]:
+		winning_cards = Rules.best_hand(hand.hole[hand.winner] + hand.board)
 	var can_pick := phase == "build" and not busy
 	for view in all_views():
 		var mine: bool = not view in enemy_views
@@ -1564,6 +1604,9 @@ func update_card_flags() -> void:
 		view.set_selected(has_card and view.card in selected)
 		view.glow = has_card and mine and view.card in best_cards
 		view.set_clickable(can_pick and mine and has_card)
+		view.mark = Color(0, 0, 0, 0)
+		if view.card in winning_cards and view.face_up:  # the winning poker hand
+			view.mark = Color("#66ff66") if hand.winner == "you" else Color("#ff3030")
 		# Folded cards turn grey (self_modulate: clear_away animates modulate)
 		var folder = hand.folded if hand else null
 		var folded: bool = (folder == "you" and view in player_views) or (folder == "enemy" and view in enemy_views)

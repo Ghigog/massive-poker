@@ -21,6 +21,7 @@ var face_up := false
 var selected := false
 var glow := false           # part of your best-scoring hand: pulsing gold border
 var clickable := false
+var mark := Color(0, 0, 0, 0)  # an outline in the poker winner's colour (transparent: none)
 var hover := false
 var lift := 0.0:            # how far the card is drawn above its spot (animated)
 	set(value):
@@ -87,6 +88,8 @@ func _draw() -> void:
 	elif glow and face_up:
 		var step := int(Time.get_ticks_msec() / 1000.0 / GLOW_SPEED) % GLOW_COLOURS.size()
 		draw_rect(rect.grow(2), GLOW_COLOURS[step], false, 4.0)
+	if mark.a > 0 and face_up and card != null:
+		draw_rect(rect.grow(5), mark, false, 3.0)
 
 
 func draw_ghost(rect: Rect2) -> void:
