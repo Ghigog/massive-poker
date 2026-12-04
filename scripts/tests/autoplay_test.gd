@@ -42,7 +42,19 @@ func _process(_delta):
 				return false
 			if main.world_map.state == "choosing":
 				main.world_map.travel(main.world_map.choices().pick_random())
+		"deploy":  # spend the starting mana on anything in the deck, then Deal hand
+			assert(main.deal_button.visible, "Deal hand should show during deployment")
+			var types: Array = main.your_deck.card_types()
+			if randf() < 0.5:  # Shift+click: as many as the mana allows
+				main.buy_in_row(types[0], types[0]["rows"][0], true)
+				assert(main.mana < types[0]["cost"], "buy max should spend the mana")
+			while main.mana >= types[0]["cost"]:
+				var t: Dictionary = types.filter(func(x): return x["cost"] <= main.mana).pick_random()
+				main.buy_in_row(t, t["rows"][0])
+			assert(main.picked.is_empty(), "deployment shouldn't use up deck cards")
+			main.start_poker_game()
 		"betting":
+			assert(not main.deal_button.visible, "Deal hand should be gone once the hand starts")
 			if main.game_number == 1 and main.boss_level == 1 and main.hand.to_act == "you" \
 					and main.hand.street == 0:  # the pause menu stops time
 				var scale := Engine.time_scale
