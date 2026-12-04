@@ -83,7 +83,7 @@ var choosing := false       # your turn in a fight: waiting for you to pick troo
 var chosen_group := []      # your troops picked to attack (all ready units of one type)
 var auto_fight := false     # Auto: the AI picks your attacks for the rest of this fight
 var busy := false      # true while cards animate: the buttons wait
-var artefacts := []    # your unused Artefacts
+var artefacts := []    # your Artefacts, found on the map
 var pending_artefact = null  # an artefact waiting for you to click a troop
 var waiting_card = null    # a card waiting for you to click one of your troops: a troop card
                            # on a full field (heal / fortify, C1) or the Health Potion
@@ -127,6 +127,7 @@ var raise_slider: HSlider
 var raise_button: Button
 var fight_button: Button
 var auto_button: Button
+var pouch_button: Button  # A2: the artefact pouch, during a fight
 var new_game_button: Button
 var trouble_button: Button
 
@@ -314,6 +315,9 @@ func build_layout() -> void:
 	auto_button = make_button(actions, "Auto", fight_automatically)
 	auto_button.tooltip_text = "Let your troops pick their own targets for the rest of this fight."
 	colour_button(auto_button, FIGHT_COLOUR)
+	pouch_button = make_button(actions, "Pouch", show_pouch)  # A2: your artefacts in a fight
+	pouch_button.tooltip_text = "Your artefacts (found on the map): use them from here during a fight."
+	colour_button(pouch_button, Color("#00838f"))
 
 	# The troop cards you can buy: built by update_unit_row()
 	unit_row = make_row(page)
@@ -702,7 +706,7 @@ func reset_run() -> void:
 	fight_token += 1  # stops a fight that was still playing
 	fight_count = 0
 	poison = Units.new_poison()
-	artefacts = Artefact.starting_artefacts()  # the Lens of Truth
+	artefacts = []  # found on the map (A1)
 	your_cards = []
 
 	trouble_wait = 0
@@ -785,11 +789,17 @@ func show_map() -> void:
 	# Between bosses: the world map. Picking a waypoint starts the next boss.
 	phase = "map"
 	refresh()
+	world_map.owned_artefacts = artefacts.map(func(a): return a.name)
 	world_map.show_map()
 
 
 func on_waypoint_chosen(waypoint: Dictionary) -> void:
 	write_log(["You arrive at %s." % waypoint["name"]])
+	if waypoint.has("artefact"):  # A1: a map pickup
+		var log := []
+		if Artefact.find(waypoint["artefact"], artefacts, log):
+			sfx.play("artefact")
+		write_log(log)
 	if waypoint["kind"] == "shop":
 		shop_offer = Shop.offer(Shop.DWARF_ITEMS[hero_key])  # a few items per visit
 		show_dwarf_shop()
@@ -811,7 +821,6 @@ func start_deployment() -> void:
 	hand = null
 	var pool := Rules.starting_pool(boss_level)
 	mana += pool
-	artefacts += Artefact.new_artefacts()
 	sfx.play("boss_appear")
 	var log := ["--- Deployment: boss %d ---" % boss_level]
 	# Both decks start full again: yours from the deck screen, the boss's default deck
@@ -1180,6 +1189,25 @@ func click_unit(unit: Unit) -> void:
 	refresh()
 
 
+func show_pouch() -> void:
+	# A2: the artefacts you carry, usable from here during a fight (once per poker game).
+	open_popup("Your pouch")
+	if artefacts.is_empty():
+		make_label(popup_box, 13, false, "Empty. Artefacts are found on the world map.")
+	for artefact in artefacts:
+		var usable: bool = artefact.ready() and artefact.target != "table"
+		var status: String = "used this poker game" if not artefact.ready() else \
+				("only while betting" if artefact.target == "table" else "use it")
+		var button := make_button(popup_box, "%s (%s)\n%s" % [artefact.name, status, artefact.description],
+				func():
+					close_popup()
+					choose_artefact(artefact))
+		button.custom_minimum_size.x = 440
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.disabled = not usable
+	make_button(popup_box, "Close", close_popup)
+
+
 func update_artefacts() -> void:
 	# The row of artefact cards under the field (rebuilt on every refresh: it's tiny).
 	for child in artefact_row.get_children():
@@ -1187,12 +1215,13 @@ func update_artefacts() -> void:
 		child.queue_free()
 	make_label(artefact_row, 14, true, "Artefacts:")
 	if artefacts.is_empty():
-		make_label(artefact_row, 13, false, "none")
+		make_label(artefact_row, 13, false, "none yet: find them on the world map")
 	for artefact in artefacts:
 		var usable: bool = phase in ["deploy", "buy"] and not busy
 		if artefact.target == "table":  # the Lens: during the betting, when it's charged
 			usable = phase == "betting" and not busy and artefact.ready() and not hand.revealed
-		var status: String = "ready in %d hands" % artefact.charge if artefact.charge else artefact.target
+		var status: String = "used this hand" if artefact.charge else \
+				("use while betting" if artefact.target == "table" else artefact.target)
 		var button := make_button(artefact_row, "%s\n%s" % [artefact.name, status],
 				func(): choose_artefact(artefact))
 		button.custom_minimum_size = Vector2(150, 40)
@@ -1811,6 +1840,7 @@ func update_buttons() -> void:
 	deal_button.disabled = busy
 	fight_button.disabled = busy or phase != "buy"
 	auto_button.disabled = not (phase == "fighting" and choosing)
+	pouch_button.visible = phase == "fighting"
 	new_game_button.disabled = busy
 	var shopping := phase in ["deploy", "buy"] and not busy
 

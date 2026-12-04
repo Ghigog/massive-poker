@@ -12,6 +12,7 @@ var decks_built := 0
 var cards_bought := 0
 var trouble_uses := 0
 var walls_raised := 0
+var pickups := 0
 var effects_played := {}
 var reinforces := 0
 var group_attacks := 0
@@ -110,6 +111,12 @@ func _process(_delta):
 				main.finish(["Smoke test: boss limit reached."])
 				return false
 			if main.world_map.state == "choosing":
+				# A1: an artefact pickup on the map is found when you arrive there
+				var lens_spots: Array = main.world_map.choices().filter(func(w): return w.has("artefact"))
+				if not lens_spots.is_empty() and randf() < 0.7:
+					main.world_map.travel(lens_spots[0])
+					pickups += 1
+					return false
 				main.world_map.travel(main.world_map.choices().pick_random())
 		"deploy":  # play cards from the hand of 5, then Deal hand
 			assert(main.deal_button.visible, "Deal hand should show during deployment")
@@ -167,17 +174,15 @@ func _process(_delta):
 
 				return false
 			play_hand()
-			var backs := Units.row_of(main.army, "back")
-			var marches: Array = main.artefacts.filter(func(a): return a.target == "back troop")
-			if not marches.is_empty() and not backs.is_empty():
-				main.choose_artefact(marches[0])
-				main.click_unit(backs[0])
-				assert(backs[0].row == "front", "artefact should move the troop forward")
-				artefacts_used += 1
 			main.fight()
 		"fighting":
 			if not main.choosing:
 				return false
+			if randf() < 0.05:  # A2: the pouch opens and closes during a fight
+				assert(main.pouch_button.visible, "the Pouch shows during a fight")
+				main.show_pouch()
+				assert(main.overlay.visible, "the pouch should open")
+				main.close_popup()
 			if randf() < 0.1:
 				main.fight_automatically()
 				auto_fights += 1
@@ -221,6 +226,7 @@ func _process(_delta):
 						walls_raised, reinforces, main.profile.summary()])
 				print("group attacks picked: %d, auto fights: %d" % [group_attacks, auto_fights])
 				print("effect cards played: ", effects_played)
+				print("map pickups: %d, artefacts now: %s" % [pickups, main.artefacts.map(func(a): return a.name)])
 				print("betting rounds played: ", streets_seen.keys())
 				assert(streets_seen.size() == PokerGame.BETTING_ROUNDS, "all 4 betting rounds should come up")
 				print("log top: ", main.log_box.get_parsed_text().left(300))

@@ -1,37 +1,20 @@
-"""Artefacts: free cards with a special effect.
+"""Artefacts: free cards with a special effect, found on the world map (A1).
 
-Most are one-use and vanish after being played: you get one at the start of every boss
-(see ARTEFACTS_PER_BOSS), and unused ones carry over. Some recharge instead
-("recharge": poker games until it can be used again), like the Lens of Truth you start with.
-No print() or input(): messages go into a `log` list, like the other rule files.
+You start a run with none. The map holds artefacts to pick up (only the Lens of Truth so
+far: one per biome, on one branch of the road; skipped if you already have it). Found
+artefacts stay for the whole run and can be used once per poker game ("recharge": 1).
+In a fight they are also in your pouch (the Pouch button, A2). No print() or input():
+messages go into a `log` list, like the other rule files.
 
 To add a new artefact: write an effect function and add an entry to ARTEFACT_TYPES.
 An effect gets (target, army, log) and returns True if it worked.
 "target" says what the effect works on:
-  "back troop" - one of your back-row troops (the player clicks it)
   "table"      - the poker game being played (the target is the PokerGame)
 """
-import random
-
 import rules
-
-ARTEFACTS_PER_BOSS = 1
 
 
 # ---------- Effects ----------
-
-def forward_march(unit, army, log):
-    """Moves a troop from the back row to the end of the front row."""
-    if unit.row != "back":
-        log.append(f"The {unit.name} is already at the front.")
-        return False
-    unit.row = "front"
-    # Last in the army list = last in its new row, so it is hit after the troops already there
-    army.remove(unit)
-    army.append(unit)
-    log.append(f"Forward March! The {unit.name} moves to the front row.")
-    return True
-
 
 def lens_of_truth(hand, army, log):
     """Shows you every table card still to come this poker game."""
@@ -43,16 +26,10 @@ def lens_of_truth(hand, army, log):
     return True
 
 
-ARTEFACT_TYPES = [
-    {"name": "Forward March!", "description": "Move one of your troops from the back row "
-                                               "to the front row.",
-     "target": "back troop", "effect": forward_march},
-]
-
-
 LENS_OF_TRUTH = {"name": "Lens of Truth", "description": "Reveals every table card still to "
-                 "come this poker game. Recharges in 10 poker games.",
-                 "target": "table", "effect": lens_of_truth, "recharge": 10}
+                 "come this poker game. Once per poker game.",
+                 "target": "table", "effect": lens_of_truth, "recharge": 1}
+ARTEFACT_TYPES = [LENS_OF_TRUTH]  # the ones the map can hold
 
 
 class Artefact:
@@ -83,11 +60,11 @@ class Artefact:
         self.charge = max(0, self.charge - 1)
 
 
-def starting_artefacts():
-    """What you have at the start of a run."""
-    return [Artefact(LENS_OF_TRUTH)]
-
-
-def new_artefacts(count=ARTEFACTS_PER_BOSS):
-    """Random artefacts for the start of a boss (only one type exists so far)."""
-    return [Artefact(random.choice(ARTEFACT_TYPES)) for _ in range(count)]
+def find(artefact_type, owned, log):
+    """A map pickup: the artefact joins `owned` (your Artefacts) unless you already have
+    one of that kind. Returns True if it was new."""
+    if any(a.name == artefact_type["name"] for a in owned):
+        return False
+    owned.append(Artefact(artefact_type))
+    log.append(f"You find the {artefact_type['name']}! {artefact_type['description']}")
+    return True
