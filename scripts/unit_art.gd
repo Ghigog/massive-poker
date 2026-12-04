@@ -96,6 +96,53 @@ static func draw_base(ci: CanvasItem, unit_name: String, center: Vector2, k: flo
 		_: ci.draw_circle(center, 18 * k, Color.GRAY)
 
 
+# ---------- Stat icons (field tags, hand cards) ----------
+
+const ATTACK_COLOUR := Color("#ff8a80")
+const HP_COLOUR := Color("#69f0ae")
+const MANA_COLOUR := Color("#64b5f6")
+
+
+static func sword(ci: CanvasItem, at: Vector2, colour := ATTACK_COLOUR) -> void:
+	# A tiny sword, about 9 x 11, centred left on `at`: blade and crossguard
+	ci.draw_line(at + Vector2(1, 5), at + Vector2(7, -5), colour, 2.0)
+	ci.draw_line(at + Vector2(0, 1), at + Vector2(5, 4), colour, 2.0)
+
+
+static func heart(ci: CanvasItem, at: Vector2, colour := HP_COLOUR) -> void:
+	# A tiny heart, about 9 x 9: two circles and a point
+	ci.draw_circle(at + Vector2(2.5, -1.5), 2.6, colour)
+	ci.draw_circle(at + Vector2(6.5, -1.5), 2.6, colour)
+	ci.draw_colored_polygon(PackedVector2Array([at + Vector2(-0.2, -0.5), at + Vector2(9.2, -0.5),
+			at + Vector2(4.5, 5)]), colour)
+
+
+static func crystal(ci: CanvasItem, at: Vector2, colour := MANA_COLOUR) -> void:
+	# A tiny mana crystal, about 8 x 12
+	ci.draw_colored_polygon(PackedVector2Array([at + Vector2(4, -6), at + Vector2(8, -1),
+			at + Vector2(4, 6), at + Vector2(0, -1)]), colour)
+
+
+static func stat_row(ci: CanvasItem, font: Font, center: Vector2, font_size: int, stats: Array) -> float:
+	# Icons with numbers side by side, centred on `center`: stats = [[icon, text, colour], ...],
+	# icon "sword", "heart" or "crystal". Returns the row's width.
+	var gap := 9.0
+	var width := 0.0
+	for s in stats:
+		width += 11 + font.get_string_size(s[1], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	width += gap * (stats.size() - 1)
+	var x := center.x - width / 2
+	for s in stats:
+		var at := Vector2(x, center.y)
+		match s[0]:
+			"sword": sword(ci, at, s[2])
+			"heart": heart(ci, at, s[2])
+			"crystal": crystal(ci, at, s[2])
+		ci.draw_string(font, at + Vector2(11, font_size * 0.36), s[1], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, s[2])
+		x += 11 + font.get_string_size(s[1], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + gap
+	return width
+
+
 # ---------- Helpers ----------
 
 static func ellipse(center: Vector2, rx: float, ry: float, points := 20) -> PackedVector2Array:

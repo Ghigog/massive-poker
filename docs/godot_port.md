@@ -17,9 +17,10 @@ Lives in the root Godot project: `scenes/main.tscn` (main scene) and `scripts/`.
 | scripts/shop.gd | shop.py | hero shop and Dwarf Shop upgrades (chips), boss scaling |
 | scripts/poker_game.gd | poker.py | one Hold'em game, betting, enemy betting AI |
 | scripts/main.gd | (was gui.py) | the window, game flow, log |
-| scripts/battle_field.gd, hp_bar.gd | (was gui.py) | field drawing (formation bands, turn-order numbers, unit tooltips), damage numbers, HP bars |
+| scripts/battle_field.gd, hp_bar.gd | (was gui.py) | field drawing (formation bands, ATK / HP under each unit, unit tooltips), damage numbers, HP bars |
 | scripts/artefact.gd | artefacts.py | one-use artefact cards |
 | scripts/card_view.gd | (new) | one card: drawing, deal/flip/select/clear animations |
+| scripts/hand_card.gd | (new) | a card in your hand: name, picture (placeholder for Paolo's art), ATK / HP / mana, short ability text, border colour by type |
 | scripts/sfx.gd | (new) | sound effects via AudioStreamPlayers (files in assets/sounds) |
 | scripts/compendium.gd | (new) | the unit book (top-left button): drawings, stats, abilities |
 | scripts/unit_art.gd | (new) | crude unit drawings used on the field, buy buttons and compendium |

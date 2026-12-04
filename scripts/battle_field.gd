@@ -31,9 +31,9 @@ const MIN_STEP := 24                # columns never squeeze closer than this
 # Direction -1 grows to the left (your side), +1 to the right (enemy side).
 const ZONES := {
 	"you front": [MIDDLE - 16, -1, 300],
-	"you back": [MIDDLE - 330, -1, 190],
+	"you back": [MIDDLE - 322, -1, 180],
 	"enemy front": [MIDDLE + 16, 1, 300],
-	"enemy back": [MIDDLE + 330, 1, 190],
+	"enemy back": [MIDDLE + 322, 1, 180],
 }
 
 # The boss gets scarier as you go: purple, blue, teal, orange, red, then black
@@ -336,26 +336,13 @@ func draw_unit(unit: Unit, pos: Vector2) -> void:
 func draw_stats(unit: Unit, at: Vector2, width: float) -> void:
 	# ATK and HP under the unit (#7), so you don't have to hover: a red sword and a green heart
 	var attack := str(unit.attack if unit.ability != "support" else unit.bite)
-	var hp := str(max(unit.hp, 0))
-	var size := 12
-	var attack_w := font.get_string_size(attack, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	var hp_w := font.get_string_size(hp, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	var tag_w: float = max(width, 10 + attack_w + 10 + 10 + hp_w + 8)
-	var tag := Rect2(at + Vector2((width - tag_w) / 2, 0), Vector2(tag_w, 14))
-	draw_rect(tag, Color(0, 0, 0, 0.65))
-	var x := tag.position.x + (tag_w - (10 + attack_w + 10 + 10 + hp_w)) / 2
-	var y := tag.position.y + 7
-	# Sword: blade and crossguard
-	draw_line(Vector2(x + 1, y + 5), Vector2(x + 7, y - 5), Color("#ff8a80"), 2.0)
-	draw_line(Vector2(x, y + 1), Vector2(x + 5, y + 4), Color("#ff8a80"), 2.0)
-	draw_string(font, Vector2(x + 10, y + 4.5), attack, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color("#ff8a80"))
-	x += 10 + attack_w + 10
-	# Heart: two circles and a point
-	draw_circle(Vector2(x + 2.5, y - 1.5), 2.6, Color("#69f0ae"))
-	draw_circle(Vector2(x + 6.5, y - 1.5), 2.6, Color("#69f0ae"))
-	draw_colored_polygon(PackedVector2Array([Vector2(x - 0.2, y - 0.5), Vector2(x + 9.2, y - 0.5),
-			Vector2(x + 4.5, y + 5)]), Color("#69f0ae"))
-	draw_string(font, Vector2(x + 11, y + 4.5), hp, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color("#69f0ae"))
+	var stats := [["sword", attack, UnitArt.ATTACK_COLOUR], ["heart", str(max(unit.hp, 0)), UnitArt.HP_COLOUR]]
+	var row_w := 0.0
+	for s in stats:
+		row_w += 11 + font.get_string_size(s[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	var tag_w: float = max(width, row_w + 9 + 8)
+	draw_rect(Rect2(at + Vector2((width - tag_w) / 2, 0), Vector2(tag_w, 14)), Color(0, 0, 0, 0.65))
+	UnitArt.stat_row(self, font, at + Vector2(width / 2, 7), 12, stats)
 
 
 func draw_charge(stack: Array, at: Vector2, width: float) -> void:

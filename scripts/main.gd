@@ -321,7 +321,7 @@ func build_layout() -> void:
 
 	# The troop cards you can buy: built by update_unit_row()
 	unit_row = make_row(page)
-	unit_row.custom_minimum_size.y = 58
+	unit_row.custom_minimum_size.y = HandCard.SIZE.y
 
 	var controls := make_row(page)
 	new_game_button = make_button(controls, "Menu", show_pause_menu)
@@ -1932,53 +1932,17 @@ func update_unit_row() -> void:
 
 
 func make_hand_card(card: Dictionary, shopping: bool) -> Button:
-	# One card of your hand: its picture, name, mana cost; click to play it.
+	# One card of your hand (#5: HandCard draws it like a card); click to play it.
 	var troop := TroopDeck.is_troop(card)
-	var button := make_button(unit_row, "", func(): play_card(card))
-	unit_row.remove_child(button)  # the caller adds it
-	button.custom_minimum_size = Vector2(196, 54)
-	# The border shows the card's type: melee, ranged, tank, support or effect (#2)
-	for state in ["normal", "hover", "pressed", "disabled"]:
-		var style := button.get_theme_stylebox(state)
-		if style is StyleBoxFlat:
-			style = style.duplicate()
-			style.set_border_width_all(3)
-			style.border_color = TroopDeck.SECTION_COLOURS[TroopDeck.section(card)]
-			button.add_theme_stylebox_override(state, style)
-	if troop:
-		button.tooltip_text = Compendium.unit_tooltip(upgraded(card))
-	else:
-		button.tooltip_text = "%s (%d mana)\n%s" % [card["name"], card["cost"], card["description"]]
-	var face := HBoxContainer.new()
-	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	face.set_anchors_preset(Control.PRESET_FULL_RECT)
-	face.add_theme_constant_override("separation", 2)
-	button.add_child(face)
-	var picture := Control.new()
-	picture.custom_minimum_size = Vector2(44, 54)
-	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	picture.draw.connect(func():
-		if troop:
-			UnitArt.draw(picture, card["name"], Vector2(23, 25), 36)
-		else:
-			UnitArt.draw_effect(picture, card["key"], Vector2(23, 27), 34))
-	face.add_child(picture)
-	var status := "%d mana" % card["cost"]
-	if troop:
-		status += " · ATK %d HP %d" % [card["attack"], card["hp"]]
-	else:
-		status += " · effect"
-	var text := make_label(face, 12, false, "%s\n%s" % [card["name"], status])
-	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.custom_minimum_size.x = 146
-	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var button := HandCard.new(card, upgraded(card) if troop else card)
+	button.pressed.connect(func(): play_card(card))
 	var playable := troop
 	if not troop:  # the Potion needs a troop of yours; the others their own rules
 		playable = army.any(func(u): return u.ability != "wall") if card["target"] != null \
 				else Effects.can_play(card, mana, "you", armies(), chips)
 	button.disabled = not shopping or mana < card["cost"] or not playable
-	face.modulate.a = 0.4 if button.disabled else 1.0
+	if button.disabled:
+		button.modulate.a = 0.45
 	if card == waiting_card:
 		button.modulate = Color(1.4, 1.2, 0.5)  # waiting for you to click a troop
 	elif not button.disabled and not Units.field_full(army):

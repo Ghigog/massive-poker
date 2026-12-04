@@ -66,6 +66,32 @@ static func describe(unit_name: String) -> String:
 	return text
 
 
+static func short_text(card: Dictionary) -> String:
+	# One or two short lines for a hand card (the tooltip has the whole text)
+	if not TroopDeck.is_troop(card):
+		return card["description"]
+	var tricks := {
+		"rebirth": "May rise again with half HP.",
+		"drunk": "May miss (hic!).",
+		"wheel": "Wheel hits the whole front row.",
+		"support": "Throws Goblins. Bites every %d rounds." % card.get("bite_cooldown", 0),
+		"shell": "Shell blocks one wheel hit.",
+		"insult": "Insults Gnomes and Archers.",
+		"poison": "Every hit poisons.",
+		"cure": "Cures its side's poison.",
+	}
+	var parts := PackedStringArray()
+	if card.get("taunt", false):
+		parts.append("Taunt.")
+	if tricks.has(card.get("ability", "")):
+		parts.append(tricks[card["ability"]])
+	if card.has("prefers"):
+		parts.append("x2 vs %s." % card["prefers"])
+	if parts.is_empty():
+		parts.append("%s, %s row." % [card.get("role", "melee").capitalize(), " or ".join(PackedStringArray(card["rows"]))])
+	return " ".join(parts)
+
+
 static func has_taunt(unit_name: String) -> bool:
 	if unit_name == Units.PROTECTIVE_WALL["name"]:
 		return true
