@@ -43,7 +43,8 @@ PIETR_UPGRADES = [
     {"name": "Leaf Armour", "key": "archer_hp", "value": 4, "description": "+4 Elven Archer HP"},
     {"name": "Fancier Arrows", "key": "archer_attack", "value": 12,
      "description": "+12 Elven Archer attack"},
-    {"name": "Phoenix Flames", "key": "phoenix_attack", "value": 12, "description": "+12 Phoenix attack"},
+    {"name": "Phoenix Flames", "key": "phoenix_attack", "value": 4, "description": "+4 Phoenix attack"},
+    {"name": "Hotter Breath", "key": "phoenix_fire", "value": 3, "description": "+3 Phoenix fire breath"},
     {"name": "Phoenix Ashes", "key": "phoenix_rebirth", "value": 10, "description": "+10% rebirth chance"},
     {"name": "Polished Shell", "key": "turtle_hp", "value": 10,
      "description": "+10 Turtle HP (and a fine monocle shine)"},
@@ -103,7 +104,7 @@ def upgraded(unit_type, upgrades):
     shop's percentages for all units (unit_atk_pct, unit_hp_pct)."""
     boosted = dict(unit_type)
     key = unit_type.get("base_key", unit_type.get("key", ""))  # variants share upgrades
-    for stat in ("attack", "hp", "bite"):
+    for stat in ("attack", "hp", "bite", "fire"):
         if stat in boosted:
             boosted[stat] += upgrades.get(f"{key}_{stat}", 0)
             pct = upgrades.get("unit_hp_pct" if stat == "hp" else "unit_atk_pct", 0)

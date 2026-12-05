@@ -30,7 +30,8 @@ var fortified := 0        # times a card fortified it (+Units.FORTIFY % max HP e
 var stunned := false      # Storm: sits out the next fight
 var berserk := false      # Jungle Juice: melee deals Units.JUICE_BONUS % more next fight
 var turns := 0            # turns it has had (the Frog cures every Units.CURE_EVERY)
-var barrier := false      # Pietr's passive: blocks all damage for the next fight
+var barrier := false
+var fire := 0             # the Phoenix's fire breath (back row, part B #6)      # Pietr's passive: blocks all damage for the next fight
 
 
 func _init(unit_type: Dictionary, chosen_row := "") -> void:
@@ -47,7 +48,8 @@ func _init(unit_type: Dictionary, chosen_row := "") -> void:
 	prefers = unit_type.get("prefers")
 	rebirth = unit_type.get("rebirth", Units.REBIRTH_CHANCE)
 	loot = unit_type.get("loot", 0)
-	charge = cooldown  # newly recruited units are ready immediately
+	fire = unit_type.get("fire", 0)
+	charge = maxi(cooldown, Units.FIRE_COOLDOWN if fire else 0)  # newly recruited units are ready at once
 	bite = unit_type.get("bite", 0)
 	bite_cooldown = unit_type.get("bite_cooldown", 0)
 	taunt = unit_type.get("taunt", false)

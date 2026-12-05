@@ -37,6 +37,7 @@ const MAX_TROOPS := 6
 const FORTIFY := 25
 const POISON_TURNS := 3
 const CURE_EVERY := 3
+const FIRE_COOLDOWN := 3    # a back-row Phoenix breathes fire every this many fights (part B #6)
 
 # The Protective Wall (the effect card of that name, effects.gd): a 20 HP wall with Taunt
 # (it must be attacked first). It doesn't attack, doesn't count toward MAX_TROOPS and
@@ -66,8 +67,7 @@ const GNOME := {"name": "Gnome", "role": "melee", "key": "gnome", "cost": 25, "a
 	"rows": ["front"], "loot": 5}
 const ARCHER := {"name": "Elven Archer", "role": "ranged", "key": "archer", "cost": 70, "attack": 54, "hp": 18, "cooldown": 2,
 	"rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10}
-const PHOENIX := {"name": "Phoenix", "role": "melee", "key": "phoenix", "cost": 100, "attack": 132, "hp": 35, "cooldown": 3,
-	"rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15}
+const PHOENIX := {"name": "Phoenix", "role": "melee", "key": "phoenix", "cost": 100, "attack": 44, "hp": 35, "cooldown": 1, "fire": 33, "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15}
 const TURTLE := {"name": "Turtle", "role": "tank", "key": "turtle", "cost": 50, "attack": 18, "hp": 40, "cooldown": 1,
 	"rows": ["front"], "ability": "shell", "loot": 10, "taunt": true}
 # Newer troops: plain stats for now (tricks later). Tuned with python sim.py cards
@@ -86,14 +86,14 @@ const BEAR := {"name": "Giant Mechanical Bear", "role": "tank", "key": "bear", "
 # Generated from prototype/units.py (PIETR_VARIANTS(_3), GOBLIN_VARIANTS(_3)): keep them the same.
 const GNOME_BRAWLER := {"name": "Gnome Brawler", "role": "melee", "key": "gnome_brawler", "cost": 25, "attack": 24, "hp": 11, "cooldown": 1, "rows": ["front"], "loot": 5, "base": "Gnome", "base_key": "gnome", "hue": 0.35}
 const LONGBOW := {"name": "Elven Longbow", "role": "ranged", "key": "longbow", "cost": 70, "attack": 66, "hp": 15, "cooldown": 2, "rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10, "base": "Elven Archer", "base_key": "archer", "hue": 0.55}
-const FROST_PHOENIX := {"name": "Frost Phoenix", "role": "melee", "key": "frost_phoenix", "cost": 100, "attack": 108, "hp": 42, "cooldown": 3, "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15, "base": "Phoenix", "base_key": "phoenix", "hue": 0.55}
+const FROST_PHOENIX := {"name": "Frost Phoenix", "role": "melee", "key": "frost_phoenix", "cost": 100, "attack": 36, "hp": 42, "cooldown": 1, "fire": 27, "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15, "base": "Phoenix", "base_key": "phoenix", "hue": 0.55}
 const SNAPPING_TURTLE := {"name": "Snapping Turtle", "role": "tank", "key": "snapping_turtle", "cost": 50, "attack": 30, "hp": 34, "cooldown": 1, "rows": ["front"], "ability": "shell", "loot": 10, "base": "Turtle", "base_key": "turtle", "hue": 0.75, "taunt": true}
 const TOAD := {"name": "Mini Battle Toad", "role": "melee", "key": "toad", "cost": 30, "attack": 18, "hp": 15, "cooldown": 1, "rows": ["front"], "ability": "cure", "loot": 5, "base": "Mini Battle Frog", "base_key": "frog", "hue": 0.6}
 const FLYTRAP := {"name": "Venus Flytrap", "role": "melee", "key": "flytrap", "cost": 60, "attack": 60, "hp": 25, "cooldown": 2, "rows": ["front"], "loot": 10, "base": "Piranha Plant", "base_key": "piranha", "hue": 0.4}
 const PANDA := {"name": "Giant Mechanical Panda", "role": "tank", "key": "panda", "cost": 130, "attack": 84, "hp": 80, "cooldown": 2, "rows": ["front"], "loot": 15, "base": "Giant Mechanical Bear", "base_key": "bear", "hue": 0.5, "taunt": true}
 const SHIELDBEARER := {"name": "Gnome Shieldbearer", "role": "melee", "key": "shieldbearer", "cost": 25, "attack": 14, "hp": 21, "cooldown": 1, "rows": ["front"], "loot": 5, "base": "Gnome", "base_key": "gnome", "hue": 0.7, "tier": 3}
 const ELVEN_SCOUT := {"name": "Elven Scout", "role": "ranged", "key": "elven_scout", "cost": 70, "attack": 50, "hp": 24, "cooldown": 2, "rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10, "base": "Elven Archer", "base_key": "archer", "hue": 0.2, "tier": 3}
-const EMBER_PHOENIX := {"name": "Ember Phoenix", "role": "melee", "key": "ember_phoenix", "cost": 100, "attack": 172, "hp": 33, "cooldown": 3, "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15, "base": "Phoenix", "base_key": "phoenix", "hue": 0.85, "tier": 3}
+const EMBER_PHOENIX := {"name": "Ember Phoenix", "role": "melee", "key": "ember_phoenix", "cost": 100, "attack": 57, "hp": 33, "cooldown": 1, "fire": 43, "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15, "base": "Phoenix", "base_key": "phoenix", "hue": 0.85, "tier": 3}
 const TORTOISE := {"name": "Giant Tortoise", "role": "tank", "key": "tortoise", "cost": 50, "attack": 15, "hp": 57, "cooldown": 1, "rows": ["front"], "ability": "shell", "loot": 10, "taunt": true, "base": "Turtle", "base_key": "turtle", "hue": 0.3, "tier": 3}
 const TREE_FROG := {"name": "Tree Frog", "role": "melee", "key": "tree_frog", "cost": 30, "attack": 32, "hp": 11, "cooldown": 1, "rows": ["front"], "ability": "cure", "loot": 5, "base": "Mini Battle Frog", "base_key": "frog", "hue": 0.2, "tier": 3}
 const STRANGLER_VINE := {"name": "Strangler Vine", "role": "melee", "key": "strangler_vine", "cost": 60, "attack": 44, "hp": 40, "cooldown": 2, "rows": ["front"], "loot": 10, "base": "Piranha Plant", "base_key": "piranha", "hue": 0.8, "tier": 3}
@@ -101,7 +101,7 @@ const POLAR_BEAR := {"name": "Clockwork Polar Bear", "role": "tank", "key": "pol
 const PIETR_VARIANTS_3 := [SHIELDBEARER, ELVEN_SCOUT, EMBER_PHOENIX, TORTOISE, TREE_FROG, STRANGLER_VINE, POLAR_BEAR]
 const GNOME_VETERAN := {"name": "Gnome Veteran", "role": "melee", "key": "gnome_veteran", "cost": 25, "attack": 20, "hp": 16, "cooldown": 1, "rows": ["front"], "loot": 5, "base": "Gnome", "base_key": "gnome", "hue": 0.12, "tier": 4}
 const ELVEN_RANGER := {"name": "Elven Ranger", "role": "ranged", "key": "elven_ranger", "cost": 70, "attack": 60, "hp": 20, "cooldown": 2, "rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10, "base": "Elven Archer", "base_key": "archer", "hue": 0.85, "tier": 4}
-const GOLDEN_PHOENIX := {"name": "Golden Phoenix", "role": "melee", "key": "golden_phoenix", "cost": 100, "attack": 148, "hp": 39, "cooldown": 3, "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15, "base": "Phoenix", "base_key": "phoenix", "hue": 0.15, "tier": 4}
+const GOLDEN_PHOENIX := {"name": "Golden Phoenix", "role": "melee", "key": "golden_phoenix", "cost": 100, "attack": 49, "hp": 39, "cooldown": 1, "fire": 37, "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15, "base": "Phoenix", "base_key": "phoenix", "hue": 0.15, "tier": 4}
 const IRON_TURTLE := {"name": "Iron Turtle", "role": "tank", "key": "iron_turtle", "cost": 50, "attack": 20, "hp": 45, "cooldown": 1, "rows": ["front"], "ability": "shell", "loot": 10, "taunt": true, "base": "Turtle", "base_key": "turtle", "hue": 0.6, "tier": 4}
 const ROYAL_FROG := {"name": "Royal Battle Frog", "role": "melee", "key": "royal_frog", "cost": 30, "attack": 27, "hp": 13, "cooldown": 1, "rows": ["front"], "ability": "cure", "loot": 5, "base": "Mini Battle Frog", "base_key": "frog", "hue": 0.9, "tier": 4}
 const KING_PIRANHA := {"name": "King Piranha", "role": "melee", "key": "king_piranha", "cost": 60, "attack": 54, "hp": 34, "cooldown": 2, "rows": ["front"], "loot": 10, "base": "Piranha Plant", "base_key": "piranha", "hue": 0.65, "tier": 4}
@@ -371,14 +371,24 @@ static func begin_fight(army: Array, enemy_army: Array, poison: Dictionary, log:
 			unit.acted = unit.ability == "wall" or unit.stunned  # a wall never acts
 			if unit.stunned:
 				log.append("%s is blown off course by the storm and sits this fight out." % unit.name)
-			if not unit.acted and not unit.bite and unit.charge + 1 < unit.cooldown:
+			if not unit.acted and not unit.bite and unit.charge + 1 < attack_cooldown(unit):
 				unit_turn(unit, units, [], 0, "", log, poison, pair[0])
 
 
 static func fights_until_attack(unit: Unit) -> int:
 	# Between fights: in how many fights the unit attacks (1 = the next one). Units still
 	# charging (cooldown) sit the coming fights out (begin_fight).
-	return max(1, unit.cooldown - unit.charge)
+	return max(1, attack_cooldown(unit) - unit.charge)
+
+
+static func attack_cooldown(unit: Unit) -> int:
+	# Fights between two attacks: the cooldown, or for a back-row Phoenix its fire breath.
+	return FIRE_COOLDOWN if breathes_fire(unit) else unit.cooldown
+
+
+static func breathes_fire(unit: Unit) -> bool:
+	# A Phoenix in the back row breathes fire instead of attacking (part B #6).
+	return unit.fire > 0 and unit.row == "back"
 
 
 static func ready_groups(army: Array) -> Dictionary:
@@ -393,8 +403,8 @@ static func ready_groups(army: Array) -> Dictionary:
 
 
 static func needs_target(unit: Unit) -> bool:
-	# Area and automatic attacks (wheel, Kondor, Harpy) need no target.
-	return not unit.ability in ["wheel", "support", "insult"]
+	# Area and automatic attacks (wheel, fire, Kondor, Harpy) need no target.
+	return not unit.ability in ["wheel", "support", "insult"] and not breathes_fire(unit)
 
 
 static func taunters(defenders: Array) -> Array:
@@ -425,7 +435,8 @@ static func ai_choice(attackers: Array, defenders: Array) -> Array:
 		var power := 0
 		for u in units:
 			power += u.attack
-		var key: int = rank.get(units[0].ability, 3) * 100000 - power  # lowest goes first
+		var area: int = 0 if breathes_fire(units[0]) else 3  # fire, like the wheel, goes first
+		var key: int = mini(rank.get(units[0].ability, 3), area) * 100000 - power  # lowest goes first
 		if best == null or key < best_key:
 			best = unit_name
 			best_key = key
@@ -529,11 +540,13 @@ static func unit_turn(unit: Unit, attackers: Array, defenders: Array, hero_hp: i
 		hero_hp = bitten[0]
 		loot = bitten[1]
 	unit.charge += 1
-	if unit.charge < unit.cooldown:
+	if unit.charge < attack_cooldown(unit):
 		return [hero_hp, loot]
 	unit.charge = 0
 
-	if unit.ability == "support":
+	if breathes_fire(unit):
+		loot += breathe_fire(unit, defenders, log)
+	elif unit.ability == "support":
 		hero_hp = kondor_throw(unit, attackers, hero_hp, hero_name, log, poison, side)
 	elif unit.ability == "wheel":
 		loot += wheel_attack(unit, attackers, defenders, log)
@@ -674,6 +687,17 @@ static func insult(harpy: Unit, defenders: Array, log: Array):
 	log.append("%s screeches insults at all the Gnomes and Archers! They're weakened: double damage for %d more fights."
 			% [harpy.name, WEAKENED_FIGHTS])
 	return pick_target(harpy, defenders if not taunters(defenders).is_empty() else targets)
+
+
+static func breathe_fire(phoenix: Unit, defenders: Array, log: Array) -> int:
+	# A back-row Phoenix breathes fire over every enemy troop (Taunt or not).
+	if not defenders.is_empty():
+		log.append("%s breathes fire over the whole enemy army!" % phoenix.name)
+	var loot := 0
+	for target in defenders.duplicate():
+		if target in defenders:
+			loot += hit(phoenix, target, phoenix.fire, defenders, log)
+	return loot
 
 
 static func wheel_attack(skelly: Unit, army: Array, defenders: Array, log: Array) -> int:

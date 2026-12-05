@@ -60,6 +60,7 @@ MAX_TROOPS = 6
 FORTIFY = 25
 POISON_TURNS = 3
 CURE_EVERY = 3
+FIRE_COOLDOWN = 3      # a back-row Phoenix breathes fire every this many fights (part B #6)
 
 # The Protective Wall (the effect card of that name, effects.py): a 20 HP wall with Taunt
 # (it must be attacked first). It doesn't attack, doesn't count toward MAX_TROOPS and
@@ -99,7 +100,11 @@ PIETR_UNITS = [
      "rows": ["front"], "loot": 5},
     {"name": "Elven Archer", "role": "ranged", "key": "archer", "cost": 70, "attack": 54, "hp": 18, "cooldown": 2,
      "rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10},
-    {"name": "Phoenix", "role": "melee", "key": "phoenix", "cost": 100, "attack": 132, "hp": 35, "cooldown": 3,
+    # Phoenix (part B #6): in the front row it attacks every fight; in the back row it breathes
+    # fire instead, every FIRE_COOLDOWN fights: "fire" damage to every enemy troop (ignores
+    # Taunt; x2 vs Mr Skelly). ATK was 132 every 3 fights; fire is 25% of that.
+    {"name": "Phoenix", "role": "melee", "key": "phoenix", "cost": 100, "attack": 44, "hp": 35, "cooldown": 1,
+     "fire": 33,
      "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15},
     {"name": "Turtle", "role": "tank", "key": "turtle", "cost": 50, "attack": 18, "hp": 40, "cooldown": 1,
      "rows": ["front"], "ability": "shell", "loot": 10, "taunt": True},
@@ -152,7 +157,7 @@ def variant(base, name, key, hue, **stats):
 PIETR_VARIANTS = [
     variant(GNOME, "Gnome Brawler", "gnome_brawler", 0.35, attack=24, hp=11),
     variant(ARCHER, "Elven Longbow", "longbow", 0.55, attack=66, hp=15),
-    variant(PHOENIX, "Frost Phoenix", "frost_phoenix", 0.55, attack=108, hp=42),
+    variant(PHOENIX, "Frost Phoenix", "frost_phoenix", 0.55, attack=36, hp=42, fire=27),
     variant(TURTLE, "Snapping Turtle", "snapping_turtle", 0.75, attack=30, hp=34),
     variant(FROG, "Mini Battle Toad", "toad", 0.6, attack=18, hp=15),
     variant(PIRANHA, "Venus Flytrap", "flytrap", 0.4, attack=60, hp=25),
@@ -180,7 +185,7 @@ def locked(card, tier):
 PIETR_VARIANTS_3 = [
     locked(variant(GNOME, "Gnome Shieldbearer", "shieldbearer", 0.7, attack=14, hp=21), 3),
     locked(variant(ARCHER, "Elven Scout", "elven_scout", 0.2, attack=50, hp=24), 3),
-    locked(variant(PHOENIX, "Ember Phoenix", "ember_phoenix", 0.85, attack=172, hp=33), 3),
+    locked(variant(PHOENIX, "Ember Phoenix", "ember_phoenix", 0.85, attack=57, hp=33, fire=43), 3),
     locked(variant(TURTLE, "Giant Tortoise", "tortoise", 0.3, attack=15, hp=57), 3),
     locked(variant(FROG, "Tree Frog", "tree_frog", 0.2, attack=32, hp=11), 3),
     locked(variant(PIRANHA, "Strangler Vine", "strangler_vine", 0.8, attack=44, hp=40), 3),
@@ -189,7 +194,7 @@ PIETR_VARIANTS_3 = [
 PIETR_VARIANTS_4 = [
     locked(variant(GNOME, "Gnome Veteran", "gnome_veteran", 0.12, attack=20, hp=16), 4),
     locked(variant(ARCHER, "Elven Ranger", "elven_ranger", 0.85, attack=60, hp=20), 4),
-    locked(variant(PHOENIX, "Golden Phoenix", "golden_phoenix", 0.15, attack=148, hp=39), 4),
+    locked(variant(PHOENIX, "Golden Phoenix", "golden_phoenix", 0.15, attack=49, hp=39, fire=37), 4),
     locked(variant(TURTLE, "Iron Turtle", "iron_turtle", 0.6, attack=20, hp=45), 4),
     locked(variant(FROG, "Royal Battle Frog", "royal_frog", 0.9, attack=27, hp=13), 4),
     locked(variant(PIRANHA, "King Piranha", "king_piranha", 0.65, attack=54, hp=34), 4),
@@ -247,7 +252,8 @@ class Unit:
         self.prefers = unit_type.get("prefers")
         self.rebirth = unit_type.get("rebirth", REBIRTH_CHANCE)  # shop upgrades can raise it
         self.loot = unit_type.get("loot", 0)  # % chance to drop chips when killed
-        self.charge = self.cooldown  # newly recruited units are ready immediately
+        self.fire = unit_type.get("fire", 0)  # the Phoenix's fire breath (back row)
+        self.charge = max(self.cooldown, FIRE_COOLDOWN if self.fire else 0)  # ready at once
         self.bite = unit_type.get("bite", 0)
         self.bite_cooldown = unit_type.get("bite_cooldown", 0)
         self.bite_charge = 0  # has to work up an appetite first
@@ -446,14 +452,24 @@ def begin_fight(army, enemy_army, poison, log):
             unit.acted = unit.ability == "wall" or unit.stunned  # a wall never acts
             if unit.stunned:
                 log.append(f"{unit.name} is blown off course by the storm and sits this fight out.")
-            if not unit.acted and not unit.bite and unit.charge + 1 < unit.cooldown:
+            if not unit.acted and not unit.bite and unit.charge + 1 < attack_cooldown(unit):
                 unit_turn(unit, units, [], 0, "", log, poison, side)
 
 
 def fights_until_attack(unit):
     """Between fights: in how many fights the unit attacks (1 = the next one). Units still
     charging (cooldown) sit the coming fights out (begin_fight)."""
-    return max(1, unit.cooldown - unit.charge)
+    return max(1, attack_cooldown(unit) - unit.charge)
+
+
+def attack_cooldown(unit):
+    """Fights between two attacks: the cooldown, or for a back-row Phoenix its fire breath."""
+    return FIRE_COOLDOWN if breathes_fire(unit) else unit.cooldown
+
+
+def breathes_fire(unit):
+    """A Phoenix in the back row breathes fire instead of attacking (part B #6)."""
+    return unit.fire > 0 and unit.row == "back"
 
 
 def ready_groups(army):
@@ -466,8 +482,8 @@ def ready_groups(army):
 
 
 def needs_target(unit):
-    """Area and automatic attacks (wheel, Kondor, Harpy) need no target."""
-    return unit.ability not in ("wheel", "support", "insult")
+    """Area and automatic attacks (wheel, fire, Kondor, Harpy) need no target."""
+    return unit.ability not in ("wheel", "support", "insult") and not breathes_fire(unit)
 
 
 def taunters(defenders):
@@ -509,7 +525,8 @@ def ai_choice(attackers, defenders):
 
     def priority(name):
         units = groups[name]
-        return rank.get(units[0].ability, 3), -sum(u.attack for u in units)
+        area = 0 if breathes_fire(units[0]) else 3  # fire, like the wheel, goes first
+        return min(rank.get(units[0].ability, 3), area), -sum(u.attack for u in units)
 
     units = groups[min(groups, key=priority)]
     if not needs_target(units[0]):
@@ -613,11 +630,13 @@ def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log, poison=None, 
     if unit.bite:
         hero_hp, loot = kondor_bite(unit, defenders, hero_hp, hero_name, log, poison, side)
     unit.charge += 1
-    if unit.charge < unit.cooldown:
+    if unit.charge < attack_cooldown(unit):
         return hero_hp, loot
     unit.charge = 0
 
-    if unit.ability == "support":
+    if breathes_fire(unit):
+        loot += breathe_fire(unit, defenders, log)
+    elif unit.ability == "support":
         hero_hp = kondor_throw(unit, attackers, hero_hp, hero_name, log, poison, side)
     elif unit.ability == "wheel":
         loot += wheel_attack(unit, attackers, defenders, log)
@@ -742,6 +761,17 @@ def insult(harpy, defenders, log):
     log.append(f"{harpy.name} screeches insults at all the Gnomes and Archers! "
                f"They're weakened: double damage for {WEAKENED_FIGHTS} more fights.")
     return pick_target(harpy, defenders if taunters(defenders) else targets)
+
+
+def breathe_fire(phoenix, defenders, log):
+    """A back-row Phoenix breathes fire over every enemy troop (Taunt or not)."""
+    if defenders:
+        log.append(f"{phoenix.name} breathes fire over the whole enemy army!")
+    loot = 0
+    for target in list(defenders):
+        if target in defenders:
+            loot += hit(phoenix, target, phoenix.fire, defenders, log)
+    return loot
 
 
 def wheel_attack(skelly, army, defenders, log):

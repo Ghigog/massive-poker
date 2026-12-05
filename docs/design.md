@@ -169,7 +169,7 @@ The boss is weaker than you by design:
 ### Rules for all troops
 
 - **Role** decides where a troop stands: melee, ranged, tank or support.
-- **Rows.** Most troops have a fixed row; the Phoenix can stand in either. Rows matter for the wheel and the formation, not for targeting.
+- **Rows.** Most troops have a fixed row; the Phoenix can stand in either, and fights differently in each (attack in front, fire breath in the back). Rows matter for the wheel, the Phoenix and the formation, not for targeting.
 - **Cooldown.** How often a troop attacks:
   - Cooldown 1: every fight. Cooldown 3: every third fight.
   - A new troop is ready at once.
@@ -193,10 +193,10 @@ The boss is weaker than you by design:
 | Elven Archer | Elven Longbow | ranged | 70 | 66 | 15 | 2 | |
 | Elven Archer | Elven Scout | ranged | 70 | 50 | 24 | 2 | Locked (unlock: 240 chips) |
 | Elven Archer | Elven Ranger | ranged | 70 | 60 | 20 | 2 | Locked (unlock: 240 chips) |
-| Phoenix | — | melee | 100 | 132 | 35 | 3 | Front or back. 30% chance to rise again at half HP when it falls. Favourite: Mr Skelly |
-| Phoenix | Frost Phoenix | melee | 100 | 108 | 42 | 3 | |
-| Phoenix | Ember Phoenix | melee | 100 | 172 | 33 | 3 | Locked (unlock: 300 chips) |
-| Phoenix | Golden Phoenix | melee | 100 | 148 | 39 | 3 | Locked (unlock: 300 chips) |
+| Phoenix | — | melee | 100 | 44 (fire 33) | 35 | 1 (fire: 3) | Front row: attacks every fight. Back row: breathes fire every 3 fights instead, over every enemy troop (ignores Taunt). 30% chance to rise again at half HP when it falls. Favourite: Mr Skelly (fire too) |
+| Phoenix | Frost Phoenix | melee | 100 | 36 (fire 27) | 42 | 1 (fire: 3) | |
+| Phoenix | Ember Phoenix | melee | 100 | 57 (fire 43) | 33 | 1 (fire: 3) | Locked (unlock: 300 chips) |
+| Phoenix | Golden Phoenix | melee | 100 | 49 (fire 37) | 39 | 1 (fire: 3) | Locked (unlock: 300 chips) |
 | Turtle | — | tank | 50 | 18 | 40 | 1 | Taunt. Its shell blocks the first wheel hit |
 | Turtle | Snapping Turtle | tank | 50 | 30 | 34 | 1 | |
 | Turtle | Giant Tortoise | tank | 50 | 15 | 57 | 1 | Locked (unlock: 200 chips) |
@@ -410,15 +410,16 @@ Found at oases, free: an oasis offers two random ones of your hero (or the artef
 | Gnome Beards | +3 Gnome HP (the beard absorbs it) | Iron Helmets | +3 Inebriated Goblin HP (dented, but helmets) |
 | Leaf Armour | +4 Elven Archer HP | Spare Bones | +4 Mr Skelly HP |
 | Fancier Arrows | +12 Elven Archer attack | Heavier Wheel | +5 Mr Skelly wheel damage |
-| Phoenix Flames | +12 Phoenix attack | Kondor Snacks | +10 Bulbous Kondor HP (more bulbous) |
-| Phoenix Ashes | +10% rebirth chance | Sharper Beak | +24 Bulbous Kondor bite damage |
-| Polished Shell | +10 Turtle HP (and a fine monocle shine) | Ruder Words | +5 Harpy HP (thicker skin from all that shouting) |
-| Battle Croak | +3 Mini Battle Frog attack | Angrier Bees | +3 Swarm of Bees attack |
-| Lily Pad Armour | +2 Mini Battle Frog HP | Bigger Hive | +2 Swarm of Bees HP |
-| Sharper Thorns | +5 Piranha Plant attack | Rotor Blades | +8 Helicopter attack |
-| Thicker Stems | +3 Piranha Plant HP | Reinforced Hull | +3 Helicopter HP |
-| Oiled Gears | +10 Giant Mechanical Bear attack | Sharper Lance | +14 Headless Horseman attack |
-| Armour Plating | +7 Giant Mechanical Bear HP | Phantom Steed | +7 Headless Horseman HP |
+| Phoenix Flames | +4 Phoenix attack | Kondor Snacks | +10 Bulbous Kondor HP (more bulbous) |
+| Hotter Breath | +3 Phoenix fire breath | Sharper Beak | +24 Bulbous Kondor bite damage |
+| Phoenix Ashes | +10% rebirth chance | Ruder Words | +5 Harpy HP (thicker skin from all that shouting) |
+| Polished Shell | +10 Turtle HP (and a fine monocle shine) | Angrier Bees | +3 Swarm of Bees attack |
+| Battle Croak | +3 Mini Battle Frog attack | Bigger Hive | +2 Swarm of Bees HP |
+| Lily Pad Armour | +2 Mini Battle Frog HP | Rotor Blades | +8 Helicopter attack |
+| Sharper Thorns | +5 Piranha Plant attack | Reinforced Hull | +3 Helicopter HP |
+| Thicker Stems | +3 Piranha Plant HP | Sharper Lance | +14 Headless Horseman attack |
+| Oiled Gears | +10 Giant Mechanical Bear attack | Phantom Steed | +7 Headless Horseman HP |
+| Armour Plating | +7 Giant Mechanical Bear HP |  |  |
 
 ### Artefacts
 
@@ -524,3 +525,4 @@ A gamble pile, turned off for now.
 | 2026-12-05 | Map rework: after each boss three roads (straight on, via a shop, via an oasis; from boss 3 a branch may pass both), meeting at the next boss. The shop is a map stop; the Dwarf Shop is gone; troop upgrades (all 7 troops) are free oasis gifts, as is the artefact; deck changes at shops and oases | Part B #4 |
 | 2026-12-05 | Boss loot grows: 250, 500, 1,000, 1,000, 1,500, 2,000 chips (bosses 1 to 6); the 500-chip stake stays | Part B #4: shop prices and unlocks grew |
 | 2026-12-05 | Hero passives tied to poker (the boss has them too): Goblin King, scoring hands with a pair score ×2 mana; Pietr, an Ace among the cards that win the pot gives one troop (the player picks) a barrier against all damage for the next fight, no stacking | Part B #5. First sim: the Goblin King's pairs are much stronger (boss 6: King 93% vs Pietr 67%); tune in #10/#11 |
+| 2026-12-05 | Phoenix: in the front row it attacks every fight (ATK 132 every 3 fights → 44 every fight); in the back row it breathes fire every 3 fights instead, 25% of the old attack (33) on every enemy troop; new oasis upgrade Hotter Breath, Phoenix Flames +12 → +4 | Part B #6 |

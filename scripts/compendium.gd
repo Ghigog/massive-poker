@@ -40,7 +40,7 @@ static func describe(unit_name: String) -> String:
 	var texts := {
 		"Gnome": "Cheap and cheerful front-liner. Short, but there are lots of them.",
 		"Elven Archer": "Stays safe in the back row and fires heavy single arrows. Double damage against the Bulbous Kondor.",
-		"Phoenix": "Stands front or back. When it falls it has a %d%% chance to rise again with half its HP. Double damage against Mr Skelly." % Units.REBIRTH_CHANCE,
+		"Phoenix": "Front row: attacks every fight. Back row: breathes fire instead, every %d fights, over every enemy troop (Taunt or not). When it falls it has a %d%% chance to rise again with half its HP. Double damage against Mr Skelly." % [Units.FIRE_COOLDOWN, Units.REBIRTH_CHANCE],
 		"Turtle": "A monocled gentleman tank with a thick shell: it shrugs off the first wheel hit (then the shell cracks). Hits softly, but has a big HP pool.",
 		"Mini Battle Frog": "A tiny frog in a tiny helmet, ready for war. Cheap front-liner. Every %d turns it croaks a healing song that cures the poison of its whole side, hero included." % Units.CURE_EVERY,
 		"Piranha Plant": "Snaps at anything that comes near its flower pot. Sturdy for a plant.",
@@ -71,7 +71,7 @@ static func short_text(card: Dictionary) -> String:
 	if not TroopDeck.is_troop(card):
 		return card["description"]
 	var tricks := {
-		"rebirth": "May rise again with half HP.",
+		"rebirth": "Back row: fire on all foes. May rise again.",
 		"drunk": "May miss (hic!).",
 		"wheel": "Wheel hits up to 3 front-row troops.",
 		"support": "Throws Goblins. Bites every %d rounds." % card.get("bite_cooldown", 0),

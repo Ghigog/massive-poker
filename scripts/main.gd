@@ -1384,7 +1384,11 @@ func ask_row(card: Dictionary) -> void:
 	# Pick the row for a unit that can stand in either. Cancel keeps the card.
 	open_popup("Where should your %s stand?" % card["name"])
 	for row in card["rows"]:
-		var button := make_button(popup_box, Units.ROW_HELP[row], func():
+		var help: String = Units.ROW_HELP[row]
+		if card.get("fire", 0) > 0:  # the Phoenix (part B #6): the row changes how it fights
+			help = "Front row: attacks every fight (ATK %d)." % card["attack"] if row == "front" else \
+					"Back row: breathes fire every %d fights: %d damage to every enemy troop." % [Units.FIRE_COOLDOWN, card["fire"]]
+		var button := make_button(popup_box, help, func():
 			close_popup()
 			summon(card, row))
 		button.custom_minimum_size.x = 420

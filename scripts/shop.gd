@@ -37,7 +37,8 @@ const PIETR_UPGRADES := [
 	{"name": "Gnome Beards", "key": "gnome_hp", "value": 3, "description": "+3 Gnome HP (the beard absorbs it)"},
 	{"name": "Leaf Armour", "key": "archer_hp", "value": 4, "description": "+4 Elven Archer HP"},
 	{"name": "Fancier Arrows", "key": "archer_attack", "value": 12, "description": "+12 Elven Archer attack"},
-	{"name": "Phoenix Flames", "key": "phoenix_attack", "value": 12, "description": "+12 Phoenix attack"},
+	{"name": "Phoenix Flames", "key": "phoenix_attack", "value": 4, "description": "+4 Phoenix attack"},
+	{"name": "Hotter Breath", "key": "phoenix_fire", "value": 3, "description": "+3 Phoenix fire breath"},
 	{"name": "Phoenix Ashes", "key": "phoenix_rebirth", "value": 10, "description": "+10% rebirth chance"},
 	{"name": "Polished Shell", "key": "turtle_hp", "value": 10, "description": "+10 Turtle HP (and a fine monocle shine)"},
 	{"name": "Battle Croak", "key": "frog_attack", "value": 3, "description": "+3 Mini Battle Frog attack"},
@@ -91,7 +92,7 @@ static func upgraded(unit_type: Dictionary, upgrades: Dictionary) -> Dictionary:
 	# shop's percentages for all units (unit_atk_pct, unit_hp_pct).
 	var boosted := unit_type.duplicate()
 	var key: String = unit_type.get("base_key", unit_type.get("key", ""))  # variants share upgrades
-	for stat in ["attack", "hp", "bite"]:
+	for stat in ["attack", "hp", "bite", "fire"]:
 		if boosted.has(stat):
 			boosted[stat] += upgrades.get(key + "_" + stat, 0)
 			var pct: int = upgrades.get("unit_hp_pct" if stat == "hp" else "unit_atk_pct", 0)
