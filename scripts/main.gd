@@ -1054,14 +1054,23 @@ func toggle_card(card: Vector2i) -> void:
 	refresh()
 
 
+func pot_bonus() -> int:
+	# Mana for winning the pot (added to your hand score)
+	return hand.final_pot / 10 if hand != null and hand.winner == "you" else 0
+
+
+func hand_mana(cards: Array) -> int:
+	# What scoring these cards really gives you: hand score + pot bonus, then the shop's
+	# mana bonus % (#1: the build label showed only the hand score)
+	var score: int = Rules.score_hand(cards)[1] + pot_bonus()
+	return int(score * (100 + upgrades["mana_bonus"]) / 100.0)
+
+
 func confirm_hand() -> void:
 	var scored := Rules.score_hand(selected)
-	var score: int = scored[1]
-	if hand.winner == "you":
-		var bonus := hand.final_pot / 10
-		score += bonus
-		write_log(["You won the poker hand: +%d bonus mana." % bonus])
-	score = int(score * (100 + upgrades["mana_bonus"]) / 100.0)
+	if pot_bonus() > 0:
+		write_log(["You won the poker hand: +%d bonus mana." % pot_bonus()])
+	var score := hand_mana(selected)
 	mana += score
 	write_log(["You play a %s (%s): +%d mana." % [scored[0], Rules.cards_text(selected), score]])
 	sfx.play("hand_" + scored[0].replace(" ", "_"))  # better hands climb higher
@@ -1783,7 +1792,14 @@ func update_hand_label() -> void:
 			text = "Click 1 to 5 cards to build your hand"
 		else:
 			var scored := Rules.score_hand(selected)
-			text = "%s: +%d mana" % [scored[0].capitalize(), scored[1]]
+			text = "%s: +%d mana" % [scored[0].capitalize(), hand_mana(selected)]
+			var extras := []
+			if pot_bonus() > 0:
+				extras.append("pot bonus +%d" % pot_bonus())
+			if upgrades["mana_bonus"] > 0:
+				extras.append("+%d%% Combat Training" % upgrades["mana_bonus"])
+			if not extras.is_empty():
+				text += " (%d %s)" % [scored[1], ", ".join(extras)]
 	elif phase == "buy" and not army.is_empty():
 		text = "Next fight: %s  ·  %s: %s" % [charge_summary(army), Units.title(boss_name()),
 				charge_summary(enemy_army)]
