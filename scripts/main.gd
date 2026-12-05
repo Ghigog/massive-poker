@@ -86,6 +86,7 @@ var busy := false      # true while cards animate: the buttons wait
 var artefacts := []    # your Artefacts, found on the map
 var pending_artefact = null  # an artefact waiting for you to click a troop
 var waiting_card = null    # a card waiting for you to click one of your troops: a troop card
+var preview := {}  # #4: the next fight as Auto would play it (Units.preview_fight), in the buy phase
 var fresh_troops := {}  # your troops played since the last fight -> their card (#3: take back or move)
                            # on a full field (heal / fortify, C1) or the Health Potion
 var shop_kind := ""    # which shop is open: "hero" or "dwarf"
@@ -286,6 +287,7 @@ func build_layout() -> void:
 	# Your best hand / what to do, and (on your turn to bet) a slider to bet any amount
 	var hand_row := make_row(page)
 	hand_label = make_label(hand_row, 17, true)
+	hand_label.mouse_filter = Control.MOUSE_FILTER_PASS  # for the battle preview's tooltip
 	raise_box = HBoxContainer.new()
 	raise_box.add_theme_constant_override("separation", 6)
 	hand_row.add_child(raise_box)
@@ -1733,6 +1735,10 @@ func refresh() -> void:
 
 	for pile in troop_piles.values():
 		pile.queue_redraw()
+	preview = {}
+	if phase == "buy" and not busy and not (army.is_empty() and enemy_army.is_empty()):
+		preview = Units.preview_fight(army, enemy_army, fight_count % 2 == 0, poison, player_hp,
+				enemy_hp, boss_name())
 	update_card_flags()
 	update_hand_label()
 	update_buttons()
@@ -1899,6 +1905,10 @@ Click a troop you played (dashed outline) to take it back or move it"
 	elif phase == "buy" and not army.is_empty():
 		text = "Next fight: %s  ·  %s: %s" % [charge_summary(army), Units.title(boss_name()),
 				charge_summary(enemy_army)]
+		if not preview.is_empty():  # #4: an estimate (the tooltip says so)
+			text = "Your damage next fight: ~%d  ·  Boss: ~%d     (%s  ·  boss: %s)" % [
+					roundi(preview["you"]), roundi(preview["enemy"]), charge_summary(army),
+					charge_summary(enemy_army)]
 		if not fresh_troops.is_empty():  # #3: players didn't know they could
 			text += "
 Click a troop you just played (dashed outline) to take it back or move it, before Fight!"
@@ -1908,6 +1918,8 @@ Click a troop you just played (dashed outline) to take it back or move it, befor
 			var best := Rules.best_hand(cards) if cards.size() >= 5 else cards
 			text = "Best hand so far: %s" % Rules.hand_type(best)
 	hand_label.text = text
+	hand_label.tooltip_text = "An estimate: the next fight played %d times with the Auto button's picks for both sides.
+The numbers on the troops are the order they'd attack in. Your own picks (and luck) can change it." % 			Units.PREVIEW_TRIES if not preview.is_empty() else ""
 
 
 func bet_word() -> String:

@@ -52,3 +52,14 @@ func _init(unit_type: Dictionary, chosen_row := "") -> void:
 	taunt = unit_type.get("taunt", false)
 	shell = ability == "shell"
 	role = unit_type.get("role", "melee")
+
+
+func clone() -> Unit:
+	# A copy for the battle preview (Units.preview_fight): changing it leaves this one alone.
+	var copy := Unit.new({"name": name, "cost": cost, "attack": attack, "hp": hp,
+			"cooldown": cooldown, "rows": rows})
+	for property in get_property_list():
+		if property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var value = get(property["name"])
+			copy.set(property["name"], value.duplicate() if value is Array else value)
+	return copy

@@ -334,6 +334,11 @@ func draw_unit(unit: Unit, pos: Vector2) -> void:
 	if unit.fortified:  # fortified (C1): a green "+N" badge
 		draw_circle(pos + Vector2(4, 4), 9, Color("#2e7d32"))
 		text_centered(pos + Vector2(4, 4), "+%d" % unit.fortified, 10, Color.WHITE)
+	if game.preview.has("order") and game.preview["order"].has(unit):  # #4: its turn next fight
+		var spot := pos + Vector2(-4, s / 2 - 6)
+		draw_circle(spot, 9, Color("#fafafa"))
+		draw_arc(spot, 9, 0, TAU, 20, Color("#1565c0") if mine else Color("#c62828"), 2.0)
+		text_centered(spot, str(game.preview["order"][unit]), 11, Color.BLACK)
 	if unit.taunt:  # Taunt: the enemy must attack it first
 		draw_taunt(pos + Vector2(4, s - 8))
 	if game.phase == "fighting" and unit.acted and unit.ability != "wall":  # done: greyed out

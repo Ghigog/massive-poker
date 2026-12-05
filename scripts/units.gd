@@ -826,3 +826,69 @@ static func ai_play(hero_key: String, mana: int, deck: TroopDeck, army: Array, o
 		deck.play(card)
 		played.append(card)
 	return [mana, played]
+
+
+# ---------- Battle preview (Godot only: playtest round 2, #4) ----------
+# During the buy phase: the next fight played out on copies of both armies, both sides
+# picked by ai_choice (as the Auto button would), PREVIEW_TRIES times (drunk misses and
+# rebirths are random). It's an estimate: your own picks can change the fight.
+
+const PREVIEW_TRIES := 20
+
+
+static func preview_fight(army: Array, enemy_army: Array, you_first: bool, poison: Dictionary,
+		player_hp: int, enemy_hp: int, boss_name: String) -> Dictionary:
+	# Returns {"order": {unit: its group's turn number in the first try (1 = first)},
+	# "you": average damage you deal, "enemy": average damage the boss deals}.
+	var order := {}
+	var dealt := {"you": 0.0, "enemy": 0.0}
+	seed(1)  # the same estimate every time you look (randomize() below gives the game its luck back)
+	for attempt in PREVIEW_TRIES:
+		var originals := {}
+		var sides := {"you": [], "enemy": []}
+		for side in sides:
+			for unit in (army if side == "you" else enemy_army):
+				var copy: Unit = unit.clone()
+				originals[copy] = unit
+				sides[side].append(copy)
+		var everyone: Array = sides["you"] + sides["enemy"]
+		var hp_before := {}
+		for copy in everyone:
+			hp_before[copy] = copy.hp
+		var hps := {"you": player_hp, "enemy": enemy_hp}
+		var heroes_poison := poison.duplicate()
+		begin_fight(sides["you"], sides["enemy"], heroes_poison, [])
+		var side := "you" if you_first else "enemy"
+		var turn := 0
+		while hps["you"] > 0 and hps["enemy"] > 0:
+			var attackers: Array = sides[side]
+			var defenders: Array = sides[other_side(side)]
+			if ready_groups(attackers).is_empty():
+				if ready_groups(defenders).is_empty():
+					break
+				side = other_side(side)
+				continue
+			var choice := ai_choice(attackers, defenders)
+			turn += 1
+			var target: Variant = choice[1]
+			for unit in choice[0]:
+				if target is Unit and not target in defenders:
+					break  # it has fallen: the others weren't needed
+				if not unit in attackers:
+					continue  # died on the way (poison)
+				if attempt == 0 and not order.has(originals[unit]):
+					order[originals[unit]] = turn
+				var foe := other_side(side)
+				var foe_name := boss_name if foe == "enemy" else "you"
+				hps[foe] = unit_turn(unit, attackers, defenders, hps[foe], foe_name, [],
+						heroes_poison, side, target)[0]
+				if hps[foe] <= 0:
+					break
+			side = other_side(side)
+		for copy in everyone:  # damage taken by each unit (a dead one: what it had left)
+			var whose := "enemy" if originals[copy] in army else "you"
+			dealt[whose] += max(0, hp_before[copy] - max(copy.hp, 0))
+		dealt["you"] += enemy_hp - max(hps["enemy"], 0)
+		dealt["enemy"] += player_hp - max(hps["you"], 0)
+	randomize()
+	return {"order": order, "you": dealt["you"] / PREVIEW_TRIES, "enemy": dealt["enemy"] / PREVIEW_TRIES}

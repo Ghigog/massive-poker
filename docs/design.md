@@ -237,6 +237,7 @@ Variants leave the Ability cell blank: they have the same ability as their troop
   - Wheel, Kondor and Harpy groups need no target.
   - Units that weren't needed to finish off the target stay ready for a later turn.
 - The fight ends when every unit has acted.
+- **Battle preview** (buy phase). The next fight is played out on copies of both armies with the Auto picks, several times. Every troop shows a number: the order it would attack in (blank: it would charge, or die first). A line says roughly how much damage each side would deal. It is an estimate, and the tooltip says so: your own picks and luck change it.
 - **Auto** lets the AI pick your attacks for the rest of the fight.
 - **The AI's choice** (the boss, Auto and the sim):
   - Group: the wheel first, then support, then the hardest-hitting group.
@@ -454,3 +455,4 @@ A gamble pile, turned off for now.
 | 2026-12-05 | Troops played since the last fight can be taken back (full refund, card back) or moved to their other row, until the fight starts | Playtest round 2 (#3): players thought they could, and wanted to |
 | 2026-12-05 | Boosting shows its result on every troop before you pick one, and floats the gain after | Playtest round 2 (#2): boosting was unclear |
 | 2026-12-05 | Both troop decks are shown on the board with a cards-left counter; the boss's troop cards in hand show face down | Playtest round 2 (#5, #6): the boss's options were invisible |
+| 2026-12-05 | Battle preview in the buy phase: turn order on every troop and an estimated damage line, from the Auto picks | Playtest round 2 (#4): fights were hard to predict |
