@@ -15,9 +15,16 @@ extends RefCounted
 ## Units.reinforce), an effect card does its trick (D5/D6). A played card is gone for the
 ## rest of that boss fight; unplayed cards stay in your hand. The next boss starts with the
 ## full deck again.
+##
+## Graveyard (part B #1): a troop that dies sends its card to the graveyard (bury). The new
+## troop drawn from it later starts fresh: no fortify or other boosts. When the draw pile is
+## empty, the graveyard is shuffled in as the new draw pile. Once per buy phase you may buy
+## one troop card back from the graveyard into your hand (if it has room) for BUY_BACK_RATE x
+## its mana cost in chips. Effect cards never go to the graveyard: played is played.
 
 const DECK_MIN := 20       # the fewest cards a deck may have (all different, no maximum)
 const HAND_SIZE := 6       # cards in your hand: refilled at the start of every poker game
+const BUY_BACK_RATE := 2   # chips per mana of cost, to buy a troop card back from the graveyard
 # The default deck (the boss's, and yours until you change it): everything but these
 # three effect cards and the third variants (Units.*_VARIANTS_3): 20 cards
 const DEFAULT_LEFT_OUT := ["Chips to Mana", "Earthquake", "Gale"]
@@ -26,6 +33,8 @@ var cards := []         # all the deck's cards
 var draw_pile := []
 var hand := []
 var played := []        # gone for the rest of this boss fight
+var graveyard := []     # troop cards whose troop died (bury)
+var on_field := []      # [card, unit] for each troop summoned from this deck, alive or not
 
 
 func _init(deck_cards: Array) -> void:
@@ -39,12 +48,56 @@ func reset() -> void:
 	draw_pile.shuffle()
 	hand = []
 	played = []
+	graveyard = []
+	on_field = []
 
 
 func refill() -> void:
-	# Draw until the hand holds HAND_SIZE cards (or the draw pile is empty).
-	while hand.size() < HAND_SIZE and not draw_pile.is_empty():
+	# Draw until the hand holds HAND_SIZE cards. An empty draw pile takes the graveyard,
+	# shuffled.
+	while hand.size() < HAND_SIZE:
+		if draw_pile.is_empty() and not graveyard.is_empty():
+			draw_pile = graveyard
+			graveyard = []
+			draw_pile.shuffle()
+		if draw_pile.is_empty():
+			break
 		hand.append(draw_pile.pop_back())
+
+
+func summoned(card: Dictionary, unit: Unit) -> void:
+	# A troop card was played and its troop is on the field.
+	on_field.append([card, unit])
+
+
+func bury(army: Array) -> Array:
+	# Troops that left the army (died) send their card to the graveyard. Returns them.
+	var buried := []
+	for pair in on_field.duplicate():
+		if not pair[1] in army:
+			on_field.erase(pair)
+			played.erase(pair[0])
+			graveyard.append(pair[0])
+			buried.append(pair[0])
+	return buried
+
+
+func can_buy_back(card: Dictionary, chips: int) -> bool:
+	return card in graveyard and hand.size() < HAND_SIZE and chips >= buy_back_price(card)
+
+
+func buy_back(card: Dictionary, chips: int, log: Array) -> int:
+	# A troop card from the graveyard back into the hand, for chips. Returns chips.
+	if not can_buy_back(card, chips):
+		return chips
+	graveyard.erase(card)
+	hand.append(card)
+	log.append("You buy back %s for %d chips." % [card["name"], buy_back_price(card)])
+	return chips - buy_back_price(card)
+
+
+static func buy_back_price(card: Dictionary) -> int:
+	return BUY_BACK_RATE * card["cost"]
 
 
 func play(card: Dictionary) -> void:
@@ -57,6 +110,7 @@ func take_back(card: Dictionary) -> void:
 	# A troop taken back before the fight (Units.take_back): its card returns to the hand.
 	played.erase(card)
 	hand.append(card)
+	on_field = on_field.filter(func(pair): return pair[0] != card)
 
 
 func troops_in_hand() -> Array:

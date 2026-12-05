@@ -95,6 +95,8 @@ var artefacts := []    # your Artefacts, found on the map
 var pending_artefact = null  # an artefact waiting for you to click a troop
 var waiting_card = null    # a card waiting for you to click one of your troops: a troop card
 var preview := {}  # #4: the next fight as Auto would play it (Units.preview_fight), in the buy phase
+var bought_back := false  # B1: one buy-back from the graveyard per buy phase
+var graveyard_button: Button  # B1: in your troop deck panel
 var fresh_troops := {}  # your troops played since the last fight -> their card (#3: take back or move)
                            # on a full field (heal / fortify, C1) or the Health Potion
 var shop_kind := ""    # which shop is open: "hero" or "dwarf"
@@ -375,6 +377,11 @@ func build_layout() -> void:
 	add_spacer(bottom)
 	var your_deck_box := make_panel(bottom, "Your troop deck", SIDE_PANEL_W)
 	troop_piles["you"] = make_troop_pile(your_deck_box, "you")
+	graveyard_button = make_button(your_deck_box, "Buy back...", show_graveyard)
+	graveyard_button.custom_minimum_size = Vector2(SIDE_PANEL_W - 12, 26)
+	graveyard_button.add_theme_font_size_override("font_size", 12)
+	graveyard_button.tooltip_text = "Once per buy phase: buy one troop card back from your graveyard into your hand, for %d chips per mana of its cost." % TroopDeck.BUY_BACK_RATE
+	colour_button(graveyard_button, Color("#5d4037"))
 
 	var controls := make_row(page)
 	new_game_button = make_button(controls, "Menu", show_pause_menu)
@@ -573,7 +580,7 @@ func make_troop_pile(parent: Control, who: String) -> Control:
 	# A side's troop deck in its panel (B3/B4): a pile of card backs and how many cards are
 	# left to draw and played. The boss's also shows its troop cards in hand, face down.
 	var pile := Control.new()
-	pile.custom_minimum_size = Vector2(SIDE_PANEL_W - 12, 90)
+	pile.custom_minimum_size = Vector2(SIDE_PANEL_W - 12, 98 if who == "enemy" else 92)
 	pile.mouse_filter = Control.MOUSE_FILTER_PASS  # for the tooltip
 	pile.draw.connect(func(): draw_troop_pile(pile, who))
 	parent.add_child(pile)
@@ -592,8 +599,8 @@ func draw_troop_pile(pile: Control, who: String) -> void:
 	var card := Vector2(40, 56) if who == "enemy" else Vector2(46, 64)
 	for i in clampi(ceili(left / 5.0), 1, 4):  # a thicker pile for more cards
 		draw_card_back(pile, Rect2(Vector2(2 + i * 3, 10 - i * 3), card), left == 0)
-	var tip := "%s troop deck: %d cards left to draw, %d played." % [
-			"The boss's" if who == "enemy" else "Your", left, deck_of.played.size()]
+	var tip := "%s troop deck: %d cards left to draw, %d played, %d in the graveyard (shuffled in when the deck runs out)." % [
+			"The boss's" if who == "enemy" else "Your", left, deck_of.played.size(), deck_of.graveyard.size()]
 	if who == "enemy":
 		pile.draw_string(font, Vector2(0, 80), "Deck %d" % left, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, white)
 		var troops := deck_of.troops_in_hand().size()
@@ -601,19 +608,21 @@ func draw_troop_pile(pile: Control, who: String) -> void:
 			draw_card_back(pile, Rect2(Vector2(58 + i * 12, 10), Vector2(30, 44)), false)
 		pile.draw_string(font, Vector2(58, 80), "Hand: %d troop%s" % [troops, "" if troops == 1 else "s"],
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 12, white)
+		pile.draw_string(font, Vector2(0, 96), "Graveyard %d" % deck_of.graveyard.size(),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 12, grey)
 		tip += "\nIn its hand, face down: %d troop card(s)." % troops
 	else:
 		var x := 66
-		pile.draw_string(font, Vector2(x, 18), "Deck %d" % left, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, white)
-		pile.draw_string(font, Vector2(x, 38), "Played %d" % deck_of.played.size(),
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 13, grey)
-		pile.draw_string(font, Vector2(x, 56), "Hand %d" % deck_of.hand.size(),
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 13, grey)
+		pile.draw_string(font, Vector2(x, 16), "Deck %d" % left, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, white)
+		pile.draw_string(font, Vector2(x, 33), "Played %d" % deck_of.played.size(),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 12, grey)
+		pile.draw_string(font, Vector2(x, 49), "Hand %d" % deck_of.hand.size(),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 12, grey)
+		pile.draw_string(font, Vector2(x, 65), "Grave %d" % deck_of.graveyard.size(),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 12, grey)
 		if Units.field_full(army):  # C1: troop cards now heal or fortify
-			pile.draw_string(font, Vector2(x, 74), "Field full:", HORIZONTAL_ALIGNMENT_LEFT, -1, 11,
-					Color("#a5d6a7"))
-			pile.draw_string(font, Vector2(x, 86), "cards boost", HORIZONTAL_ALIGNMENT_LEFT, -1, 11,
-					Color("#a5d6a7"))
+			pile.draw_string(font, Vector2(0, 88), "Field full: cards boost", HORIZONTAL_ALIGNMENT_LEFT,
+					-1, 11, Color("#a5d6a7"))
 	pile.tooltip_text = tip
 
 
@@ -1028,6 +1037,7 @@ func start_poker_game() -> void:
 	refresh()
 	await clear_cards()
 	var log := ["--- Poker game %d ---" % game_number]
+	bought_back = false  # B1: a new buy phase comes
 	fresh_troops = {}  # deployed troops stay once the first hand is dealt
 	your_deck.refill()  # back to a hand of 6 (D2)
 	boss_deck.refill()
@@ -1308,6 +1318,7 @@ func summon(card: Dictionary, row: String) -> void:
 	mana = Units.buy_unit(upgraded(card), army, mana, log, "You", row)  # says so if it can't
 	if mana < before:
 		your_deck.play(card)
+		your_deck.summoned(card, army.back())  # B1: its card goes to the graveyard when it dies
 		fresh_troops[army.back()] = card  # can still be taken back or moved before the fight
 		# Each unit has its own sound (recruit_gnome...), with a plain one as a fallback
 		var sound: String = "recruit_" + card.get("base_key", card["key"])
@@ -1508,6 +1519,33 @@ func show_damage(before: Dictionary) -> void:
 		field.float_damage(BattleField.PLAYER_HERO_SPOT, before["you"] - player_hp, speed)
 	if enemy_hp < before["enemy"]:
 		field.float_damage(BattleField.ENEMY_HERO_SPOT, before["enemy"] - enemy_hp, speed)
+
+
+func show_graveyard() -> void:
+	# B1: your dead troops' cards. Buy one back into your hand (once per buy phase).
+	open_popup("Your graveyard: buy one troop back (%d chips per mana)" % TroopDeck.BUY_BACK_RATE)
+	if your_deck.hand.size() >= TroopDeck.HAND_SIZE:
+		make_label(popup_box, 13, false, "Your hand is full (%d cards)." % TroopDeck.HAND_SIZE)
+	for card in TroopDeck.display_order(your_deck.graveyard):
+		var price := TroopDeck.buy_back_price(card)
+		var button := make_button(popup_box, "%s  (%d mana)  ·  %d chips" % [card["name"], card["cost"], price],
+				func():
+					close_popup()
+					buy_back(card))
+		button.custom_minimum_size.x = 380
+		button.disabled = not your_deck.can_buy_back(card, chips["you"] - 1)  # keep 1 chip
+	make_button(popup_box, "Close", close_popup)
+
+
+func buy_back(card: Dictionary) -> void:
+	var log := []
+	var before: int = chips["you"]
+	chips["you"] = your_deck.buy_back(card, chips["you"], log)
+	if chips["you"] < before:
+		bought_back = true
+		sfx.play("chips")
+	write_log(log)
+	refresh()
 
 
 func sell_hp() -> void:
@@ -1864,6 +1902,9 @@ func refresh() -> void:
 			and enemy_bet["street"] == hand.street
 	enemy_pile.show_bet(enemy_bet["size"] if betting_now else "", enemy_bet.get("amount", 0))
 
+	if your_deck != null:  # B1: dead troops' cards go to the graveyard
+		your_deck.bury(army)
+		boss_deck.bury(enemy_army)
 	for pile in troop_piles.values():
 		pile.queue_redraw()
 	update_boss_panel()
@@ -2115,6 +2156,10 @@ func update_buttons() -> void:
 	auto_button.disabled = not (phase == "fighting" and choosing)
 	sell_button.visible = phase in ["build", "buy"] and Rules.can_sell_hp(chips["you"], player_hp)
 	sell_button.disabled = busy
+	graveyard_button.visible = your_deck != null and phase in ["deploy", "dealing", "betting", "build", "buy", "fighting"]
+	graveyard_button.text = "Bought back" if bought_back else "Graveyard: buy back"
+	graveyard_button.disabled = busy or phase != "buy" or bought_back or your_deck == null \
+			or your_deck.graveyard.is_empty()
 	new_game_button.disabled = busy
 	var shopping := phase in ["deploy", "buy"] and not busy
 

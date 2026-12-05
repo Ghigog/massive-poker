@@ -11,6 +11,7 @@ var lens_uses := 0
 var decks_built := 0
 var cards_bought := 0
 var trouble_uses := 0
+var buy_backs := 0
 var walls_raised := 0
 var pickups := 0
 var effects_played := {}
@@ -174,6 +175,15 @@ func _process(_delta):
 
 				return false
 			play_hand()
+			main.refresh()
+			if not main.graveyard_button.disabled and randf() < 0.5:  # B1: buy a troop back
+				var dead: Dictionary = main.your_deck.graveyard[0]
+				var hand_before: int = main.your_deck.hand.size()
+				main.buy_back(dead)
+				if main.bought_back:
+					assert(main.your_deck.hand.size() == hand_before + 1, "bought-back card in hand")
+					assert(main.graveyard_button.disabled, "one buy-back per buy phase")
+					buy_backs += 1
 			main.fight()
 		"fighting":
 			if not main.choosing:
@@ -223,6 +233,8 @@ func _process(_delta):
 						walls_raised, reinforces, main.profile.summary()])
 				print("group attacks picked: %d, auto fights: %d" % [group_attacks, auto_fights])
 				print("effect cards played: ", effects_played)
+				print("buy-backs: %d, cards in graveyards now: %d / %d" % [buy_backs,
+						main.your_deck.graveyard.size(), main.boss_deck.graveyard.size()])
 				print("map pickups: %d, artefacts now: %s" % [pickups, main.artefacts.map(func(a): return a.name)])
 				print("betting rounds played: ", streets_seen.keys())
 				assert(streets_seen.size() == PokerGame.BETTING_ROUNDS, "all 4 betting rounds should come up")

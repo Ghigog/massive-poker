@@ -823,6 +823,7 @@ static func ai_play(hero_key: String, mana: int, deck: TroopDeck, army: Array, o
 					if other["cost"] > card["cost"]:
 						card = other
 			mana = buy_unit(card, army, mana, log, owner)
+			deck.summoned(card, army.back())  # its card goes to the graveyard when it dies
 		deck.play(card)
 		played.append(card)
 	return [mana, played]

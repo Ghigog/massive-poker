@@ -280,7 +280,11 @@ Variants leave the Ability cell blank: they have the same ability as their troop
 - **How the boss plays cards.** It plays the troop it wants most, else the priciest it can afford, and saves up when a wanted troop is nearly affordable.
   - Pietr wants Archers against a Kondor, a Phoenix against Skellies, then Gnomes. From the second boss on, also a Turtle for every few other troops.
   - The Goblin King wants a Kondor once it has an army, Skellies to match your army's size, then Goblins. From the second boss on, also a Harpy for every few Gnomes and Archers you have.
-- **When troops die** they are gone for good; another troop needs another card. A dead Phoenix may rise again instead. Units your troops kill can drop chips (see [Economy](#7-economy)).
+- **Troops between fights.** Within a boss, troops stay on the field from fight to fight and keep their damage. A new boss starts with an empty field and a full deck.
+- **Graveyard.** When a troop dies, its card goes to the graveyard. Whatever boosted that troop (fortify and so on) is lost: if the card comes back, it summons a fresh troop. A dead Phoenix may rise again instead. Effect cards never go to the graveyard.
+- **Reshuffle.** When the draw pile is empty, the graveyard is shuffled in as the new draw pile.
+- **Buy back.** Once per buy phase you can buy one troop card back from the graveyard into your hand, if your hand has room. It's meant to be expensive. The boss doesn't buy back.
+- Units your troops kill can drop chips (see [Economy](#7-economy)).
 
 | Setting | Value |
 |---|---|
@@ -290,6 +294,7 @@ Variants leave the Ability cell blank: they have the same ability as their troop
 | Hand size | 6 |
 | Field cap (per side) | 6 troops |
 | Fortify | +25% max HP |
+| Buy back from the graveyard | 2 chips per mana of the card's cost |
 
 ## 6. Effect cards
 
@@ -315,7 +320,7 @@ There are two currencies. **Chips** are for betting and for shops. **Mana** is f
 | | Chips | Mana |
 |---|---|---|
 | Earned from | winning pots; enemy units your troops kill (a chance per unit); beating a boss; a fresh stake when each new boss appears | scoring hands; the pot bonus; forage; fold consolation; the starting pool at each boss; Chips to Mana |
-| Spent on | bets and blinds; the hero shop and the Dwarf Shop; Chips to Mana | troop cards, reinforcing, effect cards |
+| Spent on | bets and blinds; the hero shop and the Dwarf Shop; buying troops back from the graveyard; Chips to Mana | troop cards, reinforcing, effect cards |
 | Lasts | the whole run | one boss (unspent mana carries between poker games, not between bosses) |
 | Running out | you lose, unless you can sell HP (the last resort); the boss loses if it runs out | nothing happens |
 
@@ -476,3 +481,4 @@ A gamble pile, turned off for now.
 | 2026-12-05 | One-click "Auto-confirm best hand" button for scoring | Part B #5: clicking the cards every time was tedious |
 | 2026-12-05 | New screen layout: betting left of your row (Fold set apart), hand and fight buttons right of your cards; Pouch and troop deck panels at the bottom; boss troop deck panel top left and a boss stats panel top right; the Pouch button is gone | Part B #2-4: the bottom half was cluttered, Fold was easy to misclick, the corners were empty |
 | 2026-12-05 | Skelly nerf: wheel ATK −22% (23 → 18), hits at most 3 troops of a row, Kondor combo 2× → 1.5× | Part B #8: the wheel was too strong (12-18% of the King's damage from one troop type, hitting up to 6 troops) |
+| 2026-12-05 | Graveyard: dead troops' cards go to the graveyard (boosts lost), which is reshuffled into an empty draw pile; buy one back per buy phase for 2× its mana cost in chips | Part B #1: a dead troop was simply gone; buying back should be expensive and painful |

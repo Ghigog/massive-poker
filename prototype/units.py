@@ -874,6 +874,7 @@ def ai_play(hero, mana, deck, army, opponent, log, boss_level=1, fortifies=1):
             wanted = [c for c in affordable if family(c) == wish["name"]]
             card = wanted[0] if wanted else max(affordable, key=lambda c: c["cost"])
             mana = buy_unit(card, army, mana, log, owner)
+            deck.summoned(card, army[-1])  # its card goes to the graveyard when it dies
         deck.play(card)
         played.append(card)
     return mana, played

@@ -107,6 +107,8 @@ def play(hero_key, bet, level):
                             rules.starting_pool(level) + shop.enemy_starting_mana(level))
     dealer, folds, result = "enemy", 0, "timeout"
     for game in range(1, MAX_GAMES + 1):
+        your_deck.bury(army)  # dead troops' cards to the graveyard
+        boss_deck.bury(enemy)
         your_deck.refill()
         boss_deck.refill()
         dealer = poker.OTHER[dealer]

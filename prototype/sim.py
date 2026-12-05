@@ -82,6 +82,8 @@ def play(hero_key, strategy, level):
         cards = rules.make_deck()
         random.shuffle(cards)
         yours, theirs, board = cards[0:2], cards[2:4], cards[4:9]
+        your_deck.bury(army)  # dead troops' cards to the graveyard (reshuffled when the pile is empty)
+        boss_deck.bury(enemy)
         your_deck.refill()  # every poker game: back to a hand of HAND_SIZE
         boss_deck.refill()
         boss_mana += best_score(theirs + board) * rules.BOSS_MANA_RATE // 100
