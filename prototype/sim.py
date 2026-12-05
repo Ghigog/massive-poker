@@ -4,6 +4,7 @@ Run from the prototype folder:
     python sim.py            both heroes against boss 1
     python sim.py 1 3        both heroes against boss 1 and boss 3
     python sim.py tune       try starting pool / mana per hand / Gnome cost (Pietr)
+    python sim.py stats 1 3  per troop: fights survived on average and share of its side's damage
 
 Simplified on purpose: no betting or chips, both sides play their best-scoring hand
 every poker game (the boss gets rules.BOSS_MANA_RATE of its score). Both sides use
@@ -90,8 +91,11 @@ def play(hero_key, strategy, level):
         buys.append(played)
         hp, boss_hp = hps["you"], hps["enemy"]  # Firestorm
         # The side that strikes first alternates every fight (you start)
+        TRACK["seen"].update(army + enemy)
         hp, boss_hp, _ = units.fight_round(army, enemy, hp, boss_hp, [],
                                            you_first=game % 2 == 1, poison=poison)
+        for unit in army + enemy:  # made it through this fight
+            unit.sim_fights = getattr(unit, "sim_fights", 0) + 1
         hps["you"], hps["enemy"] = hp, boss_hp
         if boss_hp <= 0:
             result = "win"
@@ -134,6 +138,69 @@ def line(label, stats):
 
 
 
+# ---------- Troop stats: fights survived and damage share ----------
+# Counted by wrapping the damage functions of units.py (only in stats mode).
+
+TRACK = {"seen": set(), "damage": {}}
+
+
+def credit(unit, amount):
+    if unit.ability == "wall" or amount <= 0:
+        return
+    key = units.family(unit)
+    TRACK["damage"][key] = TRACK["damage"].get(key, 0) + amount
+
+
+def install_tracking():
+    hit, hit_hero, throw = units.hit, units.hit_hero, units.kondor_throw
+
+    def tracked_hit(unit, target, damage, defenders, log):
+        before = target.hp
+        loot = hit(unit, target, damage, defenders, log)
+        credit(unit, before - max(target.hp, 0))  # a reborn Phoenix: counts as 0
+        return loot
+
+    def tracked_hit_hero(unit, army, hero_hp, *args, **kwargs):
+        after = hit_hero(unit, army, hero_hp, *args, **kwargs)
+        credit(unit, hero_hp - after)
+        return after
+
+    def tracked_throw(kondor, army, hero_hp, hero_name, log):
+        after = throw(kondor, army, hero_hp, hero_name, log)
+        credit(kondor, hero_hp - after)
+        return after
+
+    units.hit, units.hit_hero, units.kondor_throw = tracked_hit, tracked_hit_hero, tracked_throw
+
+
+def troop_stats(levels):
+    install_tracking()
+    for level in levels:
+        print(f"--- Boss {level}: per troop, {RUNS} fights per hero ---")
+        fights, damage = {}, {}
+        for hero_key in units.HEROES:
+            TRACK["damage"] = {}
+            for _ in range(RUNS):
+                TRACK["seen"] = set()
+                play(hero_key, smart, level)
+                for unit in TRACK["seen"]:
+                    key = units.family(unit)
+                    fights.setdefault(key, []).append(getattr(unit, "sim_fights", 0))
+            for name, amount in TRACK["damage"].items():
+                damage[name] = damage.get(name, 0) + amount
+        sides = {"pietr": [u["name"] for u in units.PIETR_UNITS[:7]],
+                 "goblin_king": [u["name"] for u in units.GOBLIN_UNITS[:7]]}
+        for side, names in sides.items():
+            total = sum(damage.get(n, 0) for n in names) or 1
+            print(f"  {units.HEROES[side]['name']}'s troops   fights survived (avg)   damage share")
+            for name in names:
+                if name in fights:
+                    print(f"    {name:24} {statistics.mean(fights[name]):5.2f}   ({len(fights[name]):5} units)"
+                          f"   {100 * damage.get(name, 0) / total:5.1f}%")
+            every = [f for n in names for f in fights.get(n, [])]
+            print(f"    {'average':24} {statistics.mean(every):5.2f}")
+
+
 # ---------- Tuning the economy ----------
 
 def tune(level=1):
@@ -155,7 +222,9 @@ def tune(level=1):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["tune"]:
+    if sys.argv[1:2] == ["stats"]:
+        troop_stats([int(level) for level in sys.argv[2:]] or [1])
+    elif sys.argv[1:2] == ["tune"]:
         tune(int(sys.argv[2]) if len(sys.argv) > 2 else 1)
     else:
         for level in sys.argv[1:] or ["1"]:
