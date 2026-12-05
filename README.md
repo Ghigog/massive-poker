@@ -21,6 +21,8 @@ A run is 6 bosses (the 6th is the final boss), then a new, harder biome. Your pr
 
 **Look for Trouble** (hidden for now, `main.TROUBLE_ENABLED`): once every 4 poker games, pick 1 of 3 face-down cards. Highest card: mana, chips and full HP. Anything else: your whole army runs away.
 
+**Hero passives** (the boss has its hero's too). **Goblin King:** any scoring hand with a pair in it (pair, two pair, three or four of a kind, full house) scores double mana. **Pietr:** win the pot at the showdown with an Ace among your 5 winning cards and one of your troops gets a shimmering **barrier** for the next fight: no damage at all. Click the troop you want to shield (otherwise your priciest gets it).
+
 ### Units
 
 **Your deck.** Each hero has 37 cards: 28 troops (below, plus three variants of each) and 9 effect cards (Hail, Storm, Gale, Earthquake, Firestorm, Health Potion, Jungle Juice, Protective Wall, Chips to Mana). Variants 3 and 4 of each troop start **locked** (their names shine blue): after each boss you're offered two of them and may unlock one for chips (100 + 2 × its mana cost). After choosing your hero you pick at least 20 unlocked cards on the deck screen (no maximum; the ready-made deck leaves out the locked variants and three effect cards); the boss has its own deck of 20. Both decks are complete from boss 1.

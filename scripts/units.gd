@@ -332,6 +332,7 @@ static func end_of_fight(army: Array, enemy_army: Array, log := []) -> void:
 			unit.weakened = max(0, unit.weakened - 1)
 			unit.stunned = false
 			unit.berserk = false
+			unit.barrier = false
 			if unit.ability == "wall":
 				units.erase(unit)
 				log.append("The Protective Wall crumbles.")
@@ -439,6 +440,10 @@ static func ai_target(units: Array, attackers: Array, defenders: Array) -> Varia
 	# Others: their favourite, else the priciest unit the group can kill, else the enemy
 	# hero if it can be reached, else the weakest unit (focus fire).
 	var options := targets(units[0], defenders)
+	# A barrier (Pietr's passive) blocks everything: leave that troop alone if possible
+	var unshielded := options.filter(func(t): return not t is Unit or not t.barrier)
+	if not unshielded.is_empty():
+		options = unshielded
 	var troops := options.filter(func(t): return t is Unit)
 	if troops.is_empty():
 		return options[0] if not options.is_empty() else null
@@ -508,6 +513,8 @@ static func unit_turn(unit: Unit, attackers: Array, defenders: Array, hero_hp: i
 		var tick := poison_tick(unit.poison, unit.poison_turns)
 		unit.poison = tick[1]
 		unit.poison_turns = tick[2]
+		if unit.barrier:  # the barrier blocks the poison too
+			tick[0] = 0
 		unit.hp -= tick[0]
 		log.append("Poison burns %s for %d damage.%s" % [unit.name, tick[0],
 				"" if unit.poison else " It wears off."])
@@ -554,6 +561,9 @@ static func pick_target(unit: Unit, defenders: Array):
 	# else its favourite, else the front of the formation, preferring units that already
 	# had their turn this fight (so every unit gets a chance to act).
 	var troops := targets(unit, defenders).filter(func(t): return t is Unit)
+	var unshielded := troops.filter(func(t): return not t.barrier)  # a barrier blocks it anyway
+	if not unshielded.is_empty():
+		troops = unshielded
 	for t in troops:
 		if t.family == unit.prefers:
 			return t
@@ -643,9 +653,10 @@ static func kondor_bite(kondor: Unit, defenders: Array, hero_hp: int, hero_name:
 			return [hero_hp, 0]
 		log.append("%s bites %s for %d damage! Chomp!" % [kondor.name, hero_name, kondor.bite])
 		return [hero_hp - kondor.bite, 0]
-	var target: Unit = defenders[0]
-	for defender in defenders:
-		if defender.cost > target.cost:
+	var target: Unit = null
+	for defender in defenders:  # the priciest, leaving a barrier alone if it can
+		if target == null or (target.barrier and not defender.barrier) \
+				or (defender.barrier == target.barrier and defender.cost > target.cost):
 			target = defender
 	log.append("%s lunges across the battlefield, jaws wide open!" % kondor.name)
 	return [hero_hp, hit(kondor, target, kondor.bite, defenders, log)]
@@ -686,6 +697,9 @@ static func wheel_attack(skelly: Unit, army: Array, defenders: Array, log: Array
 static func hit(unit: Unit, target: Unit, damage: int, defenders: Array, log: Array) -> int:
 	# One unit hits another. Returns the chips the target dropped (if it died), else 0.
 	if is_drunk_miss(unit, log):
+		return 0
+	if target.barrier:
+		log.append("%s's barrier blocks the %s's attack!" % [target.name, unit.name])
 		return 0
 	if unit.ability == "wheel" and target.shell:
 		target.shell = false
@@ -729,8 +743,27 @@ static func fall(target: Unit, defenders: Array, log: Array) -> bool:
 	return true
 
 
+static func give_barrier(unit: Unit, log: Array, owner: String) -> void:
+	# Pietr's passive (Rules.gives_barrier): one troop is shielded from all damage for the
+	# next fight. One at a time: no stacking.
+	unit.barrier = true
+	log.append("%s's Ace! A shimmering barrier shields %s for the next fight." % [owner, unit.name])
+
+
+static func ai_barrier(army: Array) -> Unit:
+	# The AI shields its priciest troop (not the Protective Wall).
+	var best: Unit = null
+	for u in army:
+		if u.ability != "wall" and (best == null or u.cost > best.cost):
+			best = u
+	return best
+
+
 static func harm(target: Unit, damage: int, defenders: Array, log: Array, source: String) -> void:
 	# Damage from an effect card (no attacker, no loot): `source` names it in the log.
+	if target.barrier:
+		log.append("%s's barrier blocks the %s!" % [target.name, source])
+		return
 	target.hp -= damage
 	log.append("%s hits %s for %d damage." % [source, target.name, damage])
 	if target.hp <= 0:

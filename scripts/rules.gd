@@ -11,6 +11,12 @@ const STARTING_POOL := 200    # mana to deploy troops before the first hand of b
 const POOL_GROWTH := 100      # AND the boss, and how many more each later boss (see starting_pool)
 const BOSS_MANA_RATE := 50   # % of its hand score the AI boss gets: the player's edge (sim: ~93% wins at boss 1)
 const MANA_PER_HAND := 10   # guaranteed mana every poker game, even after a fold
+# Hero passives (part B #5), tied to poker; the boss has its hero's passive too.
+# The Goblin King: every scoring hand that contains a pair scores PAIR_MULTIPLIER x mana.
+# Pietr: winning the pot at the showdown with an Ace among the 5 winning cards gives one of
+# his troops a barrier for the next fight (gives_barrier; units.gd).
+const PAIR_HANDS := ["pair", "two pair", "three of a kind", "full house", "four of a kind"]
+const PAIR_MULTIPLIER := 2
 # Last resort (playtest round 2, part B #1): with LAST_RESORT_CHIPS or fewer you may sell
 # SELL_HP of your hero's HP for SELL_HP_CHIPS chips; main.gd does it for you before the
 # fight if you haven't. Never kills you: not offered at SELL_HP HP or less. Player only.
@@ -171,8 +177,9 @@ static func scoring_cards(hand: Array, hand_name: String) -> Array:
 	return result
 
 
-static func score_hand(hand: Array) -> Array:
-	# Returns [hand name, mana] for the picked cards.
+static func score_hand(hand: Array, hero_key := "") -> Array:
+	# Returns [hand name, mana] for the picked cards. hero_key: whose hand it is, for the
+	# Goblin King's passive (pairs x PAIR_MULTIPLIER).
 	var hand_name := hand_type(hand)
 	var base: int = HAND_SCORING[hand_name][0]
 	var mult: int = HAND_SCORING[hand_name][1]
@@ -181,7 +188,15 @@ static func score_hand(hand: Array) -> Array:
 		value += card_value(card)
 	if hand_name == "high card":
 		value = value / 2
-	return [hand_name, (base + value) * mult]
+	var mana := (base + value) * mult
+	if hero_key == "goblin_king" and hand_name in PAIR_HANDS:
+		mana *= PAIR_MULTIPLIER
+	return [hand_name, mana]
+
+
+static func gives_barrier(hero_key: String, winning_cards: Array) -> bool:
+	# Pietr's passive: an Ace among the cards that won the pot.
+	return hero_key == "pietr" and winning_cards.any(func(card): return card.x == 14)
 
 
 # ---------- Comparing ----------
@@ -242,22 +257,23 @@ static func best_hand(cards: Array) -> Array:
 
 # ---------- Enemy scoring ----------
 
-static func best_scoring_hand(cards: Array) -> Array:
-	# The pick of 1 to 5 cards worth the most mana. The enemy uses this.
+static func best_scoring_hand(cards: Array, hero_key := "") -> Array:
+	# The pick of 1 to 5 cards worth the most mana (for hero_key's passive). The enemy uses
+	# this, and your gold glow.
 	var best := []
 	var best_order := []
 	for n in range(1, 6):
 		for option in combinations(cards, n):
-			var order := pick_order(option)
+			var order := pick_order(option, hero_key)
 			if best.is_empty() or compare(order, best_order) > 0:
 				best = option
 				best_order = order
 	return best
 
 
-static func pick_order(hand: Array) -> Array:
+static func pick_order(hand: Array, hero_key := "") -> Array:
 	# Most mana first. On a tie, the higher poker hand, then fewer cards.
-	var scored := score_hand(hand)
+	var scored := score_hand(hand, hero_key)
 	var ranks := ranks_of(scoring_cards(hand, scored[0]))
 	ranks.reverse()
 	return [scored[1], HAND_ORDER.find(scored[0]), ranks, -hand.size()]

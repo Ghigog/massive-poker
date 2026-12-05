@@ -160,7 +160,8 @@ func unit_type_of(unit: Unit) -> Dictionary:
 
 func refresh() -> void:
 	custom_minimum_size.y = field_height()
-	var clickable: bool = reinforcing() or not targets.is_empty() or (game.phase == "fighting" and game.choosing) 			or (game.phase in ["deploy", "buy"] and not game.fresh_troops.is_empty())
+	var clickable: bool = reinforcing() or not targets.is_empty() or (game.phase == "fighting" and game.choosing) 			or (game.phase in ["deploy", "buy"] and not game.fresh_troops.is_empty()) \
+			or (game.phase == "buy" and game.barrier_pending)
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if clickable else Control.CURSOR_ARROW
 	queue_redraw()
 
@@ -339,6 +340,11 @@ func draw_unit(unit: Unit, pos: Vector2) -> void:
 		draw_circle(spot, 9, Color("#fafafa"))
 		draw_arc(spot, 9, 0, TAU, 20, Color("#1565c0") if mine else Color("#c62828"), 2.0)
 		text_centered(spot, str(game.preview["order"][unit]), 11, Color.BLACK)
+	if unit.barrier:  # Pietr's Ace (B5): a shimmering bubble, it takes no damage this fight
+		var shimmer := 0.6 + 0.4 * sin(Time.get_ticks_msec() / 200.0)
+		draw_circle(center, s * 0.58, Color(0.5, 0.9, 1.0, 0.18))
+		draw_arc(center, s * 0.58, 0, TAU, 36, Color(0.6, 0.95, 1.0, shimmer), 2.5)
+		queue_redraw()
 	if unit.taunt:  # Taunt: the enemy must attack it first
 		draw_taunt(pos + Vector2(4, s - 8))
 	if game.phase == "fighting" and unit.acted and unit.ability != "wall":  # done: greyed out

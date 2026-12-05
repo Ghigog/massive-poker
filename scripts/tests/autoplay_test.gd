@@ -13,6 +13,7 @@ var cards_bought := 0
 var trouble_uses := 0
 var buy_backs := 0
 var unlocks := 0
+var barriers := 0
 var shop_buys := 0
 var deck_edits := 0
 var walls_raised := 0
@@ -180,7 +181,7 @@ func _process(_delta):
 				else:
 					main.player_bet("call")
 		"build":
-			main.selected = Rules.best_scoring_hand(main.hand.hole["you"] + main.hand.board)
+			main.selected = Rules.best_scoring_hand(main.hand.hole["you"] + main.hand.board, main.hero_key)
 			main.confirm_hand()
 		"buy":
 			if main.overlay.visible:  # Look for Trouble was played: close it
@@ -194,6 +195,12 @@ func _process(_delta):
 
 
 				return false
+			var troops: Array = main.army.filter(func(u): return u.ability != "wall")
+			if main.barrier_pending and not troops.is_empty():  # B5: Pietr's Ace: shield a troop
+				var shielded: Unit = troops.pick_random()
+				main.click_unit(shielded)
+				assert(shielded.barrier and not main.barrier_pending, "the clicked troop gets the barrier")
+				barriers += 1
 			play_hand()
 			main.refresh()
 			if not main.graveyard_button.disabled and randf() < 0.5:  # B1: buy a troop back
@@ -271,7 +278,7 @@ func _process(_delta):
 						walls_raised, reinforces, main.profile.summary()])
 				print("group attacks picked: %d, auto fights: %d" % [group_attacks, auto_fights])
 				print("effect cards played: ", effects_played)
-				print("shop buys: %d, deck edits: %d, upgrades: %s" % [shop_buys, deck_edits, main.upgrades])
+				print("shop buys: %d, deck edits: %d, barriers given: %d, upgrades: %s" % [shop_buys, deck_edits, barriers, main.upgrades])
 				print("buy-backs: %d, unlocks: %d, cards in graveyards now: %d / %d" % [buy_backs, unlocks,
 						main.your_deck.graveyard.size(), main.boss_deck.graveyard.size()])
 				print("map pickups: %d, artefacts now: %s" % [pickups, main.artefacts.map(func(a): return a.name)])

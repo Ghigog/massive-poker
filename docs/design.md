@@ -143,8 +143,11 @@ After the betting, if nobody folded, you click 1 to 5 cards from your hole cards
 |---|---|---|
 | Army style | Sturdy all-rounders, two favourite-target counters, a shell tank | Cheap drunk swarm, area wheel, a condor that combos with both |
 | Home (map start) | Gnome village | Goblin camp |
+| Passive (poker) | Aces that win the pot shield a troop | Pairs score double mana |
 
-- **Passives: none.** The heroes differ only in their armies.
+- **Passives** are tied to poker. The boss has its hero's passive too.
+  - **The Goblin King:** every scoring hand that contains a pair (pair, two pair, three of a kind, full house, four of a kind) scores double mana. For the boss, this comes before its handicap.
+  - **Pietr:** winning the pot at the showdown with an Ace among the 5 winning cards gives one of his troops a **barrier** for the next fight: it takes no damage at all (hits, area attacks, effects, poison). One barrier at a time, however many Aces. As the player you click the troop (if you don't by the fight, your priciest troop gets it); Pietr as the boss shields its priciest. The AI doesn't waste attacks on a shielded troop when it has other targets.
 - **Your HP** is the same whichever hero you play. Every boss in a biome has the same HP, except the final boss.
 - **Hero retaliation.** Both heroes fight back: a unit that hits a hero takes a little damage in return.
 
@@ -157,6 +160,8 @@ The boss is weaker than you by design:
 | Your HP | 200 |
 | Boss HP (biome 1) | 150 |
 | Hero retaliation | 2 damage |
+| Goblin King pair bonus | ×2 mana |
+| Pietr's barrier | 1 troop, the next fight |
 | Boss deployment pool vs yours | −50 at boss 1, +25 per boss after |
 
 ## 5. Troops
@@ -453,7 +458,6 @@ A gamble pile, turned off for now.
 
 **For part B** (the next playtest change list):
 
-1. **Hero passives.** The heroes have none; they differ only in their armies. Part B designs them.
 
 **Parked:**
 
@@ -519,3 +523,4 @@ A gamble pile, turned off for now.
 | 2026-12-05 | Shop rework: six one-time upgrades (Combat Training +10% mana 300, Healthy Breakfast +40 HP 300, Thick Hides +10% unit HP 600, Sharp Steel +10% unit ATK 600, Magic Mushroom 500, Bigger Camp +1 cap 800 then 1,500); buy as many as you can afford; change your deck at the shop | Part B #3 |
 | 2026-12-05 | Map rework: after each boss three roads (straight on, via a shop, via an oasis; from boss 3 a branch may pass both), meeting at the next boss. The shop is a map stop; the Dwarf Shop is gone; troop upgrades (all 7 troops) are free oasis gifts, as is the artefact; deck changes at shops and oases | Part B #4 |
 | 2026-12-05 | Boss loot grows: 250, 500, 1,000, 1,000, 1,500, 2,000 chips (bosses 1 to 6); the 500-chip stake stays | Part B #4: shop prices and unlocks grew |
+| 2026-12-05 | Hero passives tied to poker (the boss has them too): Goblin King, scoring hands with a pair score ×2 mana; Pietr, an Ace among the cards that win the pot gives one troop (the player picks) a barrier against all damage for the next fight, no stacking | Part B #5. First sim: the Goblin King's pairs are much stronger (boss 6: King 93% vs Pietr 67%); tune in #10/#11 |

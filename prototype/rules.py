@@ -24,6 +24,13 @@ LAST_RESORT_CHIPS = 10
 SELL_HP = 10
 SELL_HP_CHIPS = 100
 
+# Hero passives (part B #5), tied to poker; the boss has its hero's passive too.
+# The Goblin King: every scoring hand that contains a pair scores PAIR_MULTIPLIER x mana.
+# Pietr: winning the pot at the showdown with an Ace among the 5 winning cards gives one of
+# his troops a barrier for the next fight (gives_barrier; units.py).
+PAIR_HANDS = ("pair", "two pair", "three of a kind", "full house", "four of a kind")
+PAIR_MULTIPLIER = 2
+
 # Each hand type gives: (base mana, multiplier).
 # Mana = (base + value of the scoring cards) x multiplier.
 # Only the cards that make the hand score (a pair scores 2 cards, not 5).
@@ -132,14 +139,23 @@ def scoring_cards(hand, name):
     return [card for card in hand if ranks.count(card[0]) >= 2]
 
 
-def score_hand(hand):
-    """Returns (hand name, mana) for the cards the player picked."""
+def score_hand(hand, hero_key=None):
+    """Returns (hand name, mana) for the cards the player picked. hero_key: whose hand it
+    is, for the Goblin King's passive (pairs x PAIR_MULTIPLIER)."""
     name = hand_type(hand)
     base, mult = HAND_SCORING[name]
     value = sum(card_value(card) for card in scoring_cards(hand, name))
     if name == "high card":
         value = value // 2
-    return name, (base + value) * mult
+    mana = (base + value) * mult
+    if hero_key == "goblin_king" and name in PAIR_HANDS:
+        mana *= PAIR_MULTIPLIER
+    return name, mana
+
+
+def gives_barrier(hero_key, winning_cards):
+    """Pietr's passive: an Ace among the cards that won the pot."""
+    return hero_key == "pietr" and any(card[0] == 14 for card in winning_cards)
 
 
 # ---------- Showdown (who wins the pot) ----------
@@ -162,15 +178,16 @@ def best_hand(cards):
 
 # ---------- Enemy scoring ----------
 
-def best_scoring_hand(cards):
-    """The pick of 1 to 5 cards worth the most mana. The enemy uses this."""
+def best_scoring_hand(cards, hero_key=None):
+    """The pick of 1 to 5 cards worth the most mana (for hero_key's passive). The enemy uses
+    this, and your gold glow."""
     options = [list(c) for n in range(1, 6) for c in combinations(cards, n)]
-    return max(options, key=pick_order)
+    return max(options, key=lambda hand: pick_order(hand, hero_key))
 
 
-def pick_order(hand):
+def pick_order(hand, hero_key=None):
     """Most mana first. On a tie (a J and a Q are both worth 10), the higher poker
     hand wins (the Q), and then the pick with fewer cards."""
-    name, mana = score_hand(hand)
+    name, mana = score_hand(hand, hero_key)
     ranks = sorted((card[0] for card in scoring_cards(hand, name)), reverse=True)
     return (mana, HAND_ORDER.index(name), ranks, -len(hand))

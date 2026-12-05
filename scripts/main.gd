@@ -97,6 +97,7 @@ var waiting_card = null    # a card waiting for you to click one of your troops:
 var preview := {}  # #4: the next fight as Auto would play it (Units.preview_fight), in the buy phase
 var bought_back := false  # B1: one buy-back from the graveyard per buy phase
 var graveyard_button: Button  # B1: in your troop deck panel
+var barrier_pending := false  # B5: Pietr won the pot with an Ace: click a troop to shield it
 var fresh_troops := {}  # your troops played since the last fight -> their card (#3: take back or move)
                            # on a full field (heal / fortify, C1) or the Health Potion
 var shop_kind := ""    # which shop is open: "hero" (the Dwarf Shop is gone, part B #4)
@@ -1101,6 +1102,7 @@ func start_poker_game() -> void:
 	refresh()
 	await clear_cards()
 	var log := ["--- Poker game %d ---" % game_number]
+	barrier_pending = false
 	bought_back = false  # B1: a new buy phase comes
 	fresh_troops = {}  # deployed troops stay once the first hand is dealt
 	your_deck.refill()  # back to a hand of 6 (D2)
@@ -1264,6 +1266,9 @@ func after_betting(log: Array) -> void:
 		mana += Rules.FOLD_CONSOLATION
 		log.append("%s folded, so you get +%d mana." % [Units.title(boss_name()), Rules.FOLD_CONSOLATION])
 
+	barrier_pending = winning_ace("you")  # B5: you click the troop to shield (by the fight)
+	if barrier_pending:
+		log.append("Your Ace won the pot! Click one of your troops to give it a barrier for the next fight.")
 	if hand.folded != null:
 		log.append("Folded: no hand scoring this time.")
 		phase = "buy"
@@ -1277,8 +1282,8 @@ func enemy_scores_and_shops(log: Array) -> void:
 		enemy_mana += Rules.FOLD_CONSOLATION
 		log.append("You folded, so %s gets +%d mana." % [boss_name(), Rules.FOLD_CONSOLATION])
 	if hand.folded == null:
-		var cards := Rules.best_scoring_hand(hand.hole["enemy"] + hand.board)
-		var scored := Rules.score_hand(cards)
+		var cards := Rules.best_scoring_hand(hand.hole["enemy"] + hand.board, boss_key)
+		var scored := Rules.score_hand(cards, boss_key)  # its hero's passive too (pairs x2)
 		var score: int = scored[1] * Rules.BOSS_MANA_RATE / 100  # the boss's handicap
 		if hand.winner == "enemy":
 			var bonus := hand.final_pot / 10
@@ -1287,6 +1292,18 @@ func enemy_scores_and_shops(log: Array) -> void:
 		enemy_mana += score
 		log.append("%s scores a %s: +%d mana." % [Units.title(boss_name()), scored[0], score])
 	boss_plays(log)
+	if winning_ace("enemy"):  # Pietr as the boss: a barrier on its priciest troop
+		var unit := Units.ai_barrier(enemy_army)
+		if unit != null:
+			Units.give_barrier(unit, log, Units.title(boss_name()))
+
+
+func winning_ace(who: String) -> bool:
+	# Pietr's passive: who won the pot at the showdown with an Ace among the 5 winning cards
+	if hand == null or hand.folded != null or hand.winner != who:
+		return false
+	var key := hero_key if who == "you" else boss_key
+	return Rules.gives_barrier(key, Rules.best_hand(hand.hole[who] + hand.board))
 
 
 func click_card(view: CardView) -> void:
@@ -1322,7 +1339,7 @@ func pot_bonus() -> int:
 func hand_mana(cards: Array) -> int:
 	# What scoring these cards really gives you: hand score + pot bonus, then the shop's
 	# mana bonus % (#1: the build label showed only the hand score)
-	var score: int = Rules.score_hand(cards)[1] + pot_bonus()
+	var score: int = Rules.score_hand(cards, hero_key)[1] + pot_bonus()  # with your passive
 	return int(score * (100 + upgrades["mana_bonus"]) / 100.0)
 
 
@@ -1481,6 +1498,14 @@ func click_unit(unit: Unit) -> void:
 			var card: Dictionary = waiting_card
 			waiting_card = null
 			play_effect_card(card, unit)  # the Health Potion
+		return
+	if barrier_pending and unit in army and unit.ability != "wall" and phase in ["build", "buy"]:
+		barrier_pending = false  # B5: Pietr's Ace shields the troop you clicked
+		var log := []
+		Units.give_barrier(unit, log, "Pietr")
+		sfx.play("artefact")
+		write_log(log)
+		refresh()
 		return
 	if pending_artefact == null and fresh_troops.has(unit) and phase in ["deploy", "buy"] and not busy:
 		ask_take_back(unit)
@@ -1649,6 +1674,13 @@ func affordable_troops() -> Array:
 func fight() -> void:
 	# Group attacks, the sides taking turns (see Units): on your turn you click one of your
 	# troops (all ready units of that type attack), then its target.
+	if barrier_pending:  # B5: you didn't pick: your priciest troop gets the barrier
+		barrier_pending = false
+		var shielded := Units.ai_barrier(army)
+		if shielded != null:
+			var log := []
+			Units.give_barrier(shielded, log, "Pietr")
+			write_log(log)
 	if Rules.can_sell_hp(chips["you"], player_hp):
 		sell_hp()  # B1: you didn't click it, so the game does (or you'd lose on chips)
 	var you_first := fight_count % 2 == 0  # who strikes first alternates every fight
@@ -2128,7 +2160,7 @@ func clear_cards() -> void:
 
 func update_card_flags() -> void:
 	# Selection, glow and clicking follow the game (the cards themselves don't move here).
-	best_cards = Rules.best_scoring_hand(shown_cards()) if not shown_cards().is_empty() else []
+	best_cards = Rules.best_scoring_hand(shown_cards(), hero_key) if not shown_cards().is_empty() else []
 	var winning_cards := []  # after a showdown: the winner's best 5 cards, outlined in its colour
 	if hand and hand.betting_done and hand.folded == null and hand.winner in ["you", "enemy"]:
 		winning_cards = Rules.best_hand(hand.hole[hand.winner] + hand.board)
@@ -2171,6 +2203,8 @@ func update_hand_label() -> void:
 		text = "%s: click one of your troops. Card again: cancel" % waiting_card["name"]
 	elif waiting_card != null:
 		text = "Field full: click a troop to boost it with %s (green tag: what it gets). Card again: cancel" % 				waiting_card["name"]
+	elif barrier_pending and phase == "buy" and not army.is_empty():
+		text = "Your Ace won the pot: click one of your troops to give it a barrier for the next fight (else your priciest gets it)"
 	elif phase == "deploy":
 		text = "Spend your starting mana on cards from your hand, then Deal hand"
 		if not fresh_troops.is_empty():
@@ -2182,6 +2216,8 @@ func update_hand_label() -> void:
 			var scored := Rules.score_hand(selected)
 			text = "%s: +%d mana" % [scored[0].capitalize(), hand_mana(selected)]
 			var extras := []
+			if hero_key == "goblin_king" and scored[0] in Rules.PAIR_HANDS:
+				extras.append("x%d pairs (Goblin King)" % Rules.PAIR_MULTIPLIER)
 			if pot_bonus() > 0:
 				extras.append("pot bonus +%d" % pot_bonus())
 			if upgrades["mana_bonus"] > 0:

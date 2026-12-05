@@ -41,8 +41,19 @@ STRATEGIES = {"smart": smart}
 
 # ---------- One fight ----------
 
-def best_score(cards):
-    return rules.score_hand(rules.best_scoring_hand(cards))[1]
+def best_score(cards, hero_key=None):
+    """The mana of the best pick (with hero_key's passive: the Goblin King's pairs x2)."""
+    return rules.score_hand(rules.best_scoring_hand(cards, hero_key), hero_key)[1]
+
+
+def shield(hero_key, winner_army, cards):
+    """Pietr's passive: the pot's winner had an Ace among its 5 best cards: a barrier on its
+    priciest troop for the next fight (the sim has no betting: the best hand wins)."""
+    best = rules.best_hand(cards)
+    if rules.gives_barrier(hero_key, best):
+        unit = units.ai_barrier(winner_army)
+        if unit:
+            units.give_barrier(unit, [], hero_key)
 
 
 def play(hero_key, strategy, level):
@@ -86,10 +97,16 @@ def play(hero_key, strategy, level):
         boss_deck.bury(enemy)
         your_deck.refill()  # every poker game: back to a hand of HAND_SIZE
         boss_deck.refill()
-        boss_mana += best_score(theirs + board) * rules.BOSS_MANA_RATE // 100
+        boss_mana += best_score(theirs + board, boss_key) * rules.BOSS_MANA_RATE // 100
         boss_mana = boss_turn(boss_mana)
-        mana += best_score(yours + board) + rules.MANA_PER_HAND
+        mana += best_score(yours + board, hero_key) + rules.MANA_PER_HAND
         mana, played = your_turn(mana)
+        # Who wins the pot (no betting: the better hand); Pietr's Aces give a barrier
+        yours_best, theirs_best = rules.best_hand(yours + board), rules.best_hand(theirs + board)
+        if rules.hand_strength(yours_best) > rules.hand_strength(theirs_best):
+            shield(hero_key, army, yours + board)
+        elif rules.hand_strength(theirs_best) > rules.hand_strength(yours_best):
+            shield(boss_key, enemy, theirs + board)
         buys.append(played)
         hp, boss_hp = hps["you"], hps["enemy"]  # Firestorm
         # The side that strikes first alternates every fight (you start)

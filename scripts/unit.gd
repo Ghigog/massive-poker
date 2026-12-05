@@ -30,6 +30,7 @@ var fortified := 0        # times a card fortified it (+Units.FORTIFY % max HP e
 var stunned := false      # Storm: sits out the next fight
 var berserk := false      # Jungle Juice: melee deals Units.JUICE_BONUS % more next fight
 var turns := 0            # turns it has had (the Frog cures every Units.CURE_EVERY)
+var barrier := false      # Pietr's passive: blocks all damage for the next fight
 
 
 func _init(unit_type: Dictionary, chosen_row := "") -> void:

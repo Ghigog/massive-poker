@@ -36,8 +36,9 @@ RUNS = 300
 MAX_GAMES = 40
 
 
-def best_score(cards):
-    return rules.score_hand(rules.best_scoring_hand(cards))[1]
+def best_score(cards, hero_key=None):
+    """The mana of the best pick (with hero_key's passive: the Goblin King's pairs x2)."""
+    return rules.score_hand(rules.best_scoring_hand(cards, hero_key), hero_key)[1]
 
 
 def strength(hand):
@@ -136,10 +137,16 @@ def play(hero_key, bet, level):
             units.fold_penalty(enemy, [])
         else:
             bonus = hand.final_pot // 10
-            mana += best_score(hand.hole["you"] + hand.board) + (bonus if hand.winner == "you" else 0)
-            boss_mana += (best_score(hand.hole["enemy"] + hand.board) * rules.BOSS_MANA_RATE // 100
+            mana += best_score(hand.hole["you"] + hand.board, hero_key) + (bonus if hand.winner == "you" else 0)
+            boss_mana += (best_score(hand.hole["enemy"] + hand.board, boss_key) * rules.BOSS_MANA_RATE // 100
                           + (bonus if hand.winner == "enemy" else 0))
         mana, boss_mana = turns(mana, boss_mana)
+        if hand.folded is None and hand.winner in ("you", "enemy"):  # Pietr's Aces: a barrier
+            key = hero_key if hand.winner == "you" else boss_key
+            if rules.gives_barrier(key, rules.best_hand(hand.hole[hand.winner] + hand.board)):
+                unit = units.ai_barrier(armies[hand.winner])
+                if unit:
+                    units.give_barrier(unit, [], key)
         chips["you"], hps["you"] = rules.sell_hp(chips["you"], hps["you"], [])  # the last resort
         hps["you"], hps["enemy"], _ = units.fight_round(army, enemy, hps["you"], hps["enemy"], [],
                                                         you_first=game % 2 == 1, poison=poison)

@@ -262,6 +262,7 @@ class Unit:
         self.stunned = False   # Storm: sits out the next fight
         self.berserk = False   # Jungle Juice: melee deals JUICE_BONUS % more next fight
         self.turns = 0        # turns it has had (the Frog cures every CURE_EVERY)
+        self.barrier = False  # Pietr's passive: blocks all damage for the next fight
 
 
 
@@ -405,7 +406,7 @@ def end_of_fight(*armies, log=None):
     for army in armies:
         for unit in list(army):
             unit.weakened = max(0, unit.weakened - 1)
-            unit.stunned = unit.berserk = False
+            unit.stunned = unit.berserk = unit.barrier = False
             if unit.ability == "wall":
                 army.remove(unit)
                 if log is not None:
@@ -521,6 +522,8 @@ def ai_target(units, attackers, defenders):
     Others: their favourite, else the priciest unit the group can kill, else the enemy
     hero if it can be reached, else the weakest unit (focus fire)."""
     options = targets(units[0], defenders)
+    # A barrier (Pietr's passive) blocks everything: leave that troop alone if possible
+    options = [t for t in options if t == HERO or not t.barrier] or options
     troops = [t for t in options if t != HERO]
     if not troops:
         return options[0] if options else None
@@ -597,6 +600,7 @@ def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log, poison=None, 
     unit.turns += 1
     if unit.poison:
         damage, unit.poison, unit.poison_turns = poison_tick(unit.poison, unit.poison_turns)
+        damage = 0 if unit.barrier else damage  # the barrier blocks the poison too
         unit.hp -= damage
         log.append(f"Poison burns {unit.name} for {damage} damage."
                    + ("" if unit.poison else " It wears off."))
@@ -639,6 +643,7 @@ def pick_target(unit, defenders):
     one, else its favourite, else the front of the formation, preferring units that
     already had their turn this fight (so every unit gets a chance to act)."""
     troops = [t for t in targets(unit, defenders) if t != HERO]
+    troops = [t for t in troops if not t.barrier] or troops  # a barrier blocks it anyway
     favourites = [d for d in troops if d.family == unit.prefers]
     if favourites:
         return favourites[0]
@@ -720,7 +725,7 @@ def kondor_bite(kondor, defenders, hero_hp, hero_name, log, poison=None, side="e
             return hero_hp, 0
         log.append(f"{kondor.name} bites {hero_name} for {kondor.bite} damage! Chomp!")
         return hero_hp - kondor.bite, 0
-    target = max(defenders, key=lambda unit: unit.cost)
+    target = max([d for d in defenders if not d.barrier] or defenders, key=lambda unit: unit.cost)
     log.append(f"{kondor.name} lunges across the battlefield, jaws wide open!")
     return hero_hp, hit(kondor, target, kondor.bite, defenders, log)
 
@@ -760,6 +765,9 @@ def wheel_attack(skelly, army, defenders, log):
 def hit(unit, target, damage, defenders, log):
     """One unit hits another. Returns the chips the target dropped (if it died), else 0."""
     if is_drunk_miss(unit, log):
+        return 0
+    if target.barrier:
+        log.append(f"{target.name}'s barrier blocks the {unit.name}'s attack!")
         return 0
     if unit.ability == "wheel" and target.shell:
         target.shell = False
@@ -806,10 +814,26 @@ def fall(target, defenders, log):
 
 def harm(target, damage, defenders, log, source):
     """Damage from an effect card (no attacker, no loot): `source` names it in the log."""
+    if target.barrier:
+        log.append(f"{target.name}'s barrier blocks the {source}!")
+        return
     target.hp -= damage
     log.append(f"{source} hits {target.name} for {damage} damage.")
     if target.hp <= 0:
         fall(target, defenders, log)
+
+
+def give_barrier(unit, log, owner):
+    """Pietr's passive (rules.gives_barrier): one troop is shielded from all damage for the
+    next fight. One at a time: no stacking."""
+    unit.barrier = True
+    log.append(f"{owner}'s Ace! A shimmering barrier shields {unit.name} for the next fight.")
+
+
+def ai_barrier(army):
+    """The AI shields its priciest troop (not the Protective Wall)."""
+    troops = [u for u in army if u.ability != "wall"]
+    return max(troops, key=lambda u: u.cost) if troops else None
 
 
 def berserk_damage(unit, damage):
