@@ -16,7 +16,7 @@ Massive Poker is a silly, Munchkin-style card battler. You play Pietr (gnomes, e
 2. **Build your deck** once, from your hero's collection (see [Troop deck](#the-troop-deck)).
 3. **World map.** Walk to the next boss: straight on, or by way of a shop or an oasis. Bosses come in biomes; the last boss of a biome is the final boss.
 4. **Fight the boss** (below) until one side loses.
-5. **After a boss falls:** its loot, the boss reward (unlock a variant), then back to the map.
+5. **After a boss falls:** a victory screen away from the battlefield (its loot, poker games played, your HP, troops still standing), the boss reward (unlock a variant), then back to the map.
 6. The run ends when you lose. The biomes don't end: after the final boss comes a new, harder biome.
 
 ### A boss
@@ -563,3 +563,4 @@ A gamble pile, turned off for now.
 | 2026-12-05 | At the showdown only the cards that make the winning hand are outlined (a pair: the two cards) | Playtest: the 3 kickers were outlined too |
 | 2026-12-05 | The troop count and cap of each side are always shown on the field | Playtest: the limit wasn't visible |
 | 2026-12-05 | Boost tags read "Heal +8" / "+4 max HP" and are drawn on top of every troop | Playtest: "+4 max" was cut off and unclear |
+| 2026-12-05 | A victory screen after each boss, off the battlefield | Playtest: the win just went on to the next screen |

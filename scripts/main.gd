@@ -76,6 +76,7 @@ var enemy_mana := 0
 var army := []
 var enemy_army := []
 var game_number := 0
+var boss_first_game := 0  # C5: game_number when this boss began (for the victory screen)
 var upgrades := {}
 var dealer := "enemy"
 var fight_token := 0   # changes on New game, so an unfinished fight stops
@@ -1081,6 +1082,7 @@ func start_deployment() -> void:
 	refresh()
 	await clear_cards()
 	hand = null
+	boss_first_game = game_number  # C5: the victory screen counts this boss's poker games
 	var pool := Rules.starting_pool(boss_level)
 	mana += pool
 	sfx.play("boss_appear")
@@ -1967,6 +1969,35 @@ func boss_defeated(log: Array) -> void:
 	write_log(log)
 	sfx.play("boss_defeated")
 	sfx.play("essence", 1.2)
+	show_victory(loot)
+
+
+func show_victory(loot: int) -> void:
+	# C5: a victory screen, away from the battlefield: what you won and how it went. Then the
+	# boss reward (unlock a variant) and the map.
+	phase = "victory"
+	open_popup("")
+	var title := make_label(popup_box, 44, true, "VICTORY!")
+	title.add_theme_color_override("font_color", Color.GOLD)
+	title.add_theme_color_override("font_outline_color", Color("#5d4037"))
+	title.add_theme_constant_override("outline_size", 8)
+	var who := "The FINAL boss, %s," % Units.title(boss_name()) if Shop.is_final_boss(boss_level) \
+			else "%s (boss %d of %d)" % [Units.title(boss_name()), Shop.boss_in_biome(boss_level), Shop.BOSSES_PER_BIOME]
+	make_label(popup_box, 18, true, "%s is defeated!" % who)
+	if Shop.is_final_boss(boss_level):
+		make_label(popup_box, 16, false, "You win biome %d!" % Shop.biome(boss_level))
+	var loot_label := make_label(popup_box, 22, true, "Loot: +%d chips" % loot)
+	loot_label.add_theme_color_override("font_color", Color("#ffca28"))
+	var standing := Units.troop_count(army)
+	make_label(popup_box, 15, false, "Poker games: %d   ·   Your HP: %d / %d   ·   Troops still standing: %d" % [
+			game_number - boss_first_game, player_hp, Rules.PLAYER_HP + upgrades["max_hp"], standing])
+	var go := make_button(popup_box, "Continue", after_victory)
+	go.custom_minimum_size = Vector2(220, 44)
+	refresh()
+
+
+func after_victory() -> void:
+	close_popup()
 	show_unlock_reward()
 
 
@@ -2036,7 +2067,7 @@ func finish(log: Array) -> void:
 # ---------- Drawing ----------
 
 func refresh() -> void:
-	menu_background.visible = phase in ["menu", "choose", "deckbuild", "oasis"]
+	menu_background.visible = phase in ["menu", "choose", "deckbuild", "oasis", "victory", "reward"]
 	shop_background.visible = phase == "shop"
 	overlay.color.a = 0.2 if menu_background.visible or shop_background.visible else 0.6  # let the scene show
 	var phase_text: String = {"menu": "Main menu", "choose": "Choose your hero", "map": "World map",
@@ -2045,7 +2076,7 @@ func refresh() -> void:
 		"dealing": "Dealing...", "betting": hand.street_name().capitalize() if hand else "",
 		"build": "Build your hand", "buy": "Play cards, then Fight!",
 		"fighting": fight_hint(),
-		"shop": "Visit the Shop", "oasis": "Oasis", "reward": "Boss reward", "over": "Game over"}[phase]
+		"shop": "Visit the Shop", "oasis": "Oasis", "reward": "Boss reward", "victory": "Victory!", "over": "Game over"}[phase]
 	var boss_text := "FINAL BOSS" if Shop.is_final_boss(boss_level) else \
 			"Boss %d/%d" % [Shop.boss_in_biome(boss_level), Shop.BOSSES_PER_BIOME]
 	status_label.text = "Biome %d   ·   %s   ·   Hand %d   ·   %s" % [Shop.biome(boss_level),

@@ -15,6 +15,7 @@ var buy_backs := 0
 var unlocks := 0
 var barriers := 0
 var drinks := 0
+var victories := 0
 var shop_buys := 0
 var deck_edits := 0
 var walls_raised := 0
@@ -246,6 +247,10 @@ func _process(_delta):
 					main.choose_target(target)
 				assert(main.chosen_group.is_empty(), "the group should have attacked")
 			group_attacks += 1
+		"victory":  # C5: the victory screen, then the boss reward
+			assert(main.overlay.visible, "the victory screen shows")
+			victories += 1
+			main.after_victory()
 		"reward":  # part B #2: unlock one of the two offered variants (if affordable) or skip
 			assert(main.reward_offer.size() == TroopDeck.UNLOCK_CHOICES or main.reward_offer.size() > 0, "two variants offered")
 			var pick: Dictionary = main.reward_offer.pick_random()
@@ -286,7 +291,7 @@ func _process(_delta):
 						walls_raised, reinforces, main.profile.summary()])
 				print("group attacks picked: %d, auto fights: %d" % [group_attacks, auto_fights])
 				print("effect cards played: ", effects_played)
-				print("shop buys: %d, deck edits: %d, barriers given: %d, drinks: %d, upgrades: %s" % [shop_buys, deck_edits, barriers, drinks, main.upgrades])
+				print("shop buys: %d, deck edits: %d, barriers given: %d, drinks: %d, victories: %d, upgrades: %s" % [shop_buys, deck_edits, barriers, drinks, victories, main.upgrades])
 				print("buy-backs: %d, unlocks: %d, cards in graveyards now: %d / %d" % [buy_backs, unlocks,
 						main.your_deck.graveyard.size(), main.boss_deck.graveyard.size()])
 				print("map pickups: %d, artefacts now: %s" % [pickups, main.artefacts.map(func(a): return a.name)])
