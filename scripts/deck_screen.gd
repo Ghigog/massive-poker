@@ -16,6 +16,7 @@ var unlocked := []     # part B #2: names of the variants unlocked this run (the
 var chosen := []       # the cards in your deck now
 var buttons := {}      # card name -> its Button
 var counter: Label
+var info: RichTextLabel  # part B #9: the hovered card: its ABILITY (boxed) and its flavour (grey italics)
 var done_button: Button
 
 
@@ -75,6 +76,23 @@ func build() -> void:
 	add_block(page, "Troops", troop_sections)
 	page.add_child(HSeparator.new())
 	add_block(page, "Effects", ["effect"])
+	var info_panel := PanelContainer.new()
+	var info_style := StyleBoxFlat.new()
+	info_style.bg_color = Color("#1e272e")
+	info_style.set_corner_radius_all(6)
+	info_style.set_content_margin_all(8)
+	info_panel.add_theme_stylebox_override("panel", info_style)
+	page.add_child(info_panel)
+	info = RichTextLabel.new()
+	info.bbcode_enabled = true
+	info.fit_content = true
+	info.scroll_active = false
+	info.custom_minimum_size = Vector2(0, 44)
+	info.add_theme_font_size_override("normal_font_size", 13)
+	info.add_theme_font_size_override("bold_font_size", 13)
+	info.add_theme_font_size_override("italics_font_size", 13)
+	info_panel.add_child(info)
+	show_info({})
 	var bottom := HBoxContainer.new()
 	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
 	bottom.add_theme_constant_override("separation", 16)
@@ -131,6 +149,7 @@ func make_card(card: Dictionary) -> Button:
 	button.custom_minimum_size = CARD_SIZE
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(func(): toggle(card))
+	button.mouse_entered.connect(func(): show_info(card))
 	button.tooltip_text = card_text(card, true)
 	var picture := Control.new()
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -174,6 +193,19 @@ func make_card(card: Dictionary) -> Button:
 		button.tooltip_text = "Locked. After each boss you may unlock one of two offered variants, for chips.\n\n" + button.tooltip_text
 	buttons[card["name"]] = button
 	return button
+
+
+func show_info(card: Dictionary) -> void:
+	# Part B #9: the ability in a labelled box (with its numbers), the flavour in grey italics
+	if card.is_empty():
+		info.text = "[color=#90a4ae]Hover a card to see what it does.[/color]"
+		return
+	if not TroopDeck.is_troop(card):
+		info.text = "[b]%s[/b]  ·  %d mana\n[bgcolor=#37474f][color=#e1bee7][b] ABILITY [/b][/color][/bgcolor]  %s" % [
+				card["name"], card["cost"], card["description"]]
+		return
+	info.text = "[b]%s[/b]  ·  %d mana  ·  ATK %d  ·  HP %d\n[bgcolor=#37474f][color=#e1bee7][b] ABILITY [/b][/color][/bgcolor]  %s\n[i][color=#9e9e9e]%s[/color][/i]" % [
+			card["name"], card["cost"], card["attack"], card["hp"], Compendium.ability(card), Compendium.flavour(card)]
 
 
 static func shine(label: Label, card: Dictionary) -> void:

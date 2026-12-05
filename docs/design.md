@@ -131,6 +131,10 @@ After the betting, if nobody folded, you click 1 to 5 cards from your hole cards
 | Your row, right | Confirm hand, Auto-confirm best hand, Fight!, Auto, Deal hand, Sell HP |
 | Bottom | The Pouch panel (artefacts), your hand, your troop deck panel |
 
+### Unit texts
+
+Every unit has two texts, kept apart: its **ability** (what it does, with that card's numbers) in a box labelled ABILITY, and its **flavour** (a joke) in grey italics. The compendium shows both for every unit; on the deck screen, hover a card to see them in the strip under the cards.
+
 ### Feedback
 
 - **Folds:** a big red FOLD stamp appears, and the folded cards turn grey.
@@ -538,3 +542,4 @@ A gamble pile, turned off for now.
 | 2026-12-05 | Hero passives tied to poker (the boss has them too): Goblin King, scoring hands with a pair score ×2 mana; Pietr, an Ace among the cards that win the pot gives one troop (the player picks) a barrier against all damage for the next fight, no stacking | Part B #5. First sim: the Goblin King's pairs are much stronger (boss 6: King 93% vs Pietr 67%); tune in #10/#11 |
 | 2026-12-05 | Phoenix: in the front row it attacks every fight (ATK 132 every 3 fights → 44 every fight); in the back row it breathes fire every 3 fights instead, 25% of the old attack (33) on every enemy troop; new oasis upgrade Hotter Breath, Phoenix Flames +12 → +4 | Part B #6 |
 | 2026-12-05 | Goblins drink by choice: before a fight, +50% damage and 30% misses (instead of 10%) for that fight; the boss drinks when it's behind on HP | Part B #7: drinking becomes a decision |
+| 2026-12-05 | Unit texts split in two: the ability (what it does, with that card's numbers) in a labelled ABILITY box, the flavour (a joke) in grey italics; on the compendium and in the deck screen's info strip (hover a card) | Part B #9: abilities were lost among the jokes |

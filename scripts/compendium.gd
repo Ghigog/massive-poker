@@ -8,7 +8,7 @@ extends Control
 ## describe() and unit_tooltip() also give the hover text for the buy buttons and the field.
 
 const BOOK_SIZE := Vector2(1140, 1000)
-const ENTRY_HEIGHT := 122
+const ENTRY_HEIGHT := 200  # picture, name, stats, the ABILITY box, the flavour line
 const INK := Color("#3e2723")
 const FADED_INK := Color("#6d4c41")
 # Stat colours, the same in every entry
@@ -23,47 +23,104 @@ var game              # the main scene, for your upgrades
 var spread := 0       # which spread is open: FAMILIES_PER_PAGE troops a page (tab at the bottom)
 var font := ThemeDB.fallback_font
 var bold := SystemFont.new()
+var italic := FontVariation.new()  # the flavour text (part B #9): the font, slanted
 
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	bold.font_weight = 700
+	italic.base_font = font
+	italic.variation_transform = Transform2D(Vector2(1, 0), Vector2(0.22, 1), Vector2.ZERO)
 	hide()
 
 
 # ---------- Unit texts (also used for tooltips) ----------
 
-static func describe(unit_name: String) -> String:
-	# What each unit does, in plain words, from no one's side ("the enemy", "its side").
-	# The numbers come from units.gd.
-	var texts := {
-		"Gnome": "Cheap and cheerful front-liner. Short, but there are lots of them.",
-		"Elven Archer": "Stays safe in the back row and fires heavy single arrows. Double damage against the Bulbous Kondor.",
-		"Phoenix": "Front row: attacks every fight. Back row: breathes fire instead, every %d fights, over every enemy troop (Taunt or not). When it falls it has a %d%% chance to rise again with half its HP. Double damage against Mr Skelly." % [Units.FIRE_COOLDOWN, Units.REBIRTH_CHANCE],
-		"Turtle": "A monocled gentleman tank with a thick shell: it shrugs off the first wheel hit (then the shell cracks). Hits softly, but has a big HP pool.",
-		"Mini Battle Frog": "A tiny frog in a tiny helmet, ready for war. Cheap front-liner. Every %d turns it croaks a healing song that cures the poison of its whole side, hero included." % Units.CURE_EVERY,
-		"Piranha Plant": "Snaps at anything that comes near its flower pot. Sturdy for a plant.",
-		"Giant Mechanical Bear": "Clanking, steaming, enormous. A heavy front-line tank that hits hard.",
-		"Inebriated Goblin": "Very cheap front-liner. %d%% chance to miss (hic!). A Kondor on its side may throw it straight at the enemy hero for %dx damage." % [Units.DRUNK_MISS, Units.THROW_MULTIPLIER],
-		"Mr Skelly": "Back row. Rolls his wheel over the enemy front row, hitting up to %d troops. With a Kondor on his side, the wheel rolls down its back into the enemy back row for %d%% damage." % [Units.WHEEL_TARGETS, Units.WHEEL_COMBO],
-		"Bulbous Kondor": "Big, bulbous tank. Doesn't attack: it throws its own Goblins at the enemy hero, and every %d rounds bites the priciest enemy troop (or the enemy hero) for %d." % [Units.KONDOR["bite_cooldown"], Units.KONDOR["bite"]],
-		"Harpy": "Support. Insults every enemy Gnome and Elven Archer: double damage taken this fight and the next %d. Then pecks one of them (or the nearest troop)." % Units.WEAKENED_FIGHTS,
-		"Swarm of Bees": "Angry, buzzing and cheap. Front-liners. Every sting adds 1 poison, to troops and heroes alike: a troop takes its poison at the start of each turn, a hero at the end of each fight. More stings stack it up; %d ticks after the last sting it wears off (or a Frog cures it)." % Units.POISON_TURNS,
-		"Helicopter": "Whirrs over the back row and shoots it up. Where did the goblins even get this?",
-		"Headless Horseman": "Charges in with a joust, head tucked under his arm. A heavy front-line hitter.",
-	}
-	texts["Protective Wall"] = "Raised by the Protective Wall card (%d mana). Doesn't attack. Crumbles after the fight." % Effects.WALL["cost"]
+# Part B #9: every unit has two texts, kept apart on screen: its ABILITY (what it does, with
+# that card's numbers, in a labelled box) and its flavour (a joke, in grey italics).
+
+const FLAVOUR := {
+	"Gnome": "Cheap and cheerful. Short, but there are lots of them.",
+	"Elven Archer": "Elegant, aloof, and never misses a chance to say so.",
+	"Phoenix": "A bird made of fire and bad decisions. It keeps coming back.",
+	"Turtle": "A monocled gentleman tank. Terribly polite, terribly sturdy.",
+	"Mini Battle Frog": "A tiny frog in a tiny helmet, ready for war.",
+	"Piranha Plant": "Snaps at anything that comes near its flower pot. Sturdy, for a plant.",
+	"Giant Mechanical Bear": "Clanking, steaming, enormous. Nobody knows who winds it up.",
+	"Inebriated Goblin": "Brave, mostly because it can't see straight. Hic.",
+	"Mr Skelly": "A gentleman skeleton with a top hat and a very large wheel.",
+	"Bulbous Kondor": "Big, bulbous and always hungry. Goblins are not safe either.",
+	"Harpy": "Has an opinion about everyone, especially Gnomes.",
+	"Swarm of Bees": "Angry, buzzing and cheap. Do not poke.",
+	"Helicopter": "Whirrs and shoots. Where did the goblins even get this?",
+	"Headless Horseman": "Charges in with a joust, head tucked under his arm.",
+	"Protective Wall": "Bricks. Stacked. Very effective.",
+}
+
+
+static func card_of(unit_name: String) -> Dictionary:
+	# The unit type (troop card) with this name, or the Protective Wall
+	if unit_name == Units.PROTECTIVE_WALL["name"]:
+		return Units.PROTECTIVE_WALL
+	for hero in Units.HEROES.values():
+		for t in hero["units"]:
+			if t["name"] == unit_name:
+				return t
+	return {}
+
+
+static func flavour(card: Dictionary) -> String:
+	# The joke (grey italics). A variant: the same troop in other colours.
+	if card.has("base"):
+		return "A %s in other colours: %s." % [card["base"], variant_difference(card)]
+	return FLAVOUR.get(card.get("name", ""), "")
+
+
+static func ability(card: Dictionary) -> String:
+	# What the unit does, with this card's numbers (the ABILITY box).
+	var family: String = card.get("base", card.get("name", ""))
 	var text := ""
-	var variant := UnitArt.variant_of(unit_name)
-	if texts.has(unit_name):
-		text = texts[unit_name]
-	elif not variant.is_empty():
-		text = "%s variant: %s. %s" % [variant["base"], variant_difference(variant),
-				texts.get(variant["base"], "")]
-	if has_taunt(unit_name):
+	match family:
+		"Elven Archer":
+			text = "Back row. Double damage against the Bulbous Kondor."
+		"Phoenix":
+			text = "Front row: attacks every fight (ATK %d). Back row: breathes fire every %d fights instead: %d damage to every enemy troop, Taunt or not. When it falls: %d%% chance to rise again with half its HP. Double damage against Mr Skelly." % [
+					card["attack"], Units.FIRE_COOLDOWN, card.get("fire", 0), Units.REBIRTH_CHANCE]
+		"Turtle":
+			text = "Its shell blocks the first wheel hit, then cracks."
+		"Mini Battle Frog":
+			text = "Every %d of its turns it cures all poison on its side, hero included, and still attacks." % Units.CURE_EVERY
+		"Inebriated Goblin":
+			text = "%d%% chance to miss. Drinking: +%d%% damage, %d%% misses for a fight. A Kondor may throw it at the enemy hero for %dx its ATK." % [
+					Units.DRUNK_MISS, Units.DRINK_BONUS, Units.DRINK_MISS, Units.THROW_MULTIPLIER]
+		"Mr Skelly":
+			text = "Back row. Its wheel hits up to %d front-row troops for %d each. With a Kondor on its side, the wheel rolls into the back row for %d%%." % [
+					Units.WHEEL_TARGETS, card["attack"], Units.WHEEL_COMBO]
+		"Bulbous Kondor":
+			text = "No attack. Every %d fights it throws one of its Goblins at the enemy hero; every %d of its turns it bites the priciest enemy troop (or the hero) for %d." % [
+					card["cooldown"], card.get("bite_cooldown", 0), card.get("bite", 0)]
+		"Harpy":
+			text = "Insults every enemy Gnome and Elven Archer: double damage taken this fight and the next %d. Then pecks one for %d." % [
+					Units.WEAKENED_FIGHTS, card["attack"]]
+		"Swarm of Bees":
+			text = "Every hit adds 1 poison, to troops and heroes alike. It wears off %d ticks after the last sting." % Units.POISON_TURNS
+		"Protective Wall":
+			text = "From the Protective Wall card. Doesn't attack. Crumbles after the fight."
+		_:
+			text = "%s, %s row. No special ability." % [card.get("role", "melee").capitalize(),
+					" or ".join(PackedStringArray(card.get("rows", ["front"])))]
+	if card.get("taunt", false):
 		text = "TAUNT: enemies must attack it first. " + text
 	return text
+
+
+static func describe(unit_name: String) -> String:
+	# Plain text for tooltips: the ability, then the flavour.
+	var card := card_of(unit_name)
+	if card.is_empty():
+		return ""
+	return "ABILITY: %s\n%s" % [ability(card), flavour(card)]
 
 
 static func short_text(card: Dictionary) -> String:
@@ -261,14 +318,10 @@ func draw_entry(pos: Vector2, width: float, unit_type: Dictionary, yours: bool) 
 	var rows := " or ".join(PackedStringArray(unit_type["rows"])) + " row"
 	var name_width := bold.get_string_size(unit_type["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
 	var where := "· %s · %s" % [unit_type.get("role", "melee"), rows]
-	var text := describe(unit_type["name"])
-	if unit_type.has("base"):  # the base troop is right above it: just the difference
-		text = "%s variant: %s." % [unit_type["base"], variant_difference(unit_type)]
-		if has_taunt(unit_type["name"]):
-			text = "TAUNT. " + text
+	var joke := flavour(unit_type)
 	if yours and game and not game.your_cards.is_empty():
-		text += " In your deck." if unit_type["name"] in game.your_cards.map(func(c): return c["name"]) \
-				else " Not in your deck."
+		joke += "  In your deck." if unit_type["name"] in game.your_cards.map(func(c): return c["name"]) \
+				else "  Not in your deck."
 	draw_string(font, Vector2(x + name_width + 12, pos.y + 24), where, HORIZONTAL_ALIGNMENT_LEFT,
 			-1, 15, ROW_COLOUR)
 	# Stats, each in its own colour
@@ -279,8 +332,16 @@ func draw_entry(pos: Vector2, width: float, unit_type: Dictionary, yours: bool) 
 	for part in parts:
 		draw_string(bold, Vector2(sx, pos.y + 46), part[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, part[1])
 		sx += bold.get_string_size(part[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 16
-	draw_multiline_string(font, Vector2(x, pos.y + 68), text,
-			HORIZONTAL_ALIGNMENT_LEFT, width - 104, 14, 3, INK)
+	# The ABILITY box: what it does, with the numbers (part B #9)
+	var box := Rect2(Vector2(x, pos.y + 56), Vector2(width - 104, 86))
+	draw_rect(box, Color("#e9dcbc"))
+	draw_rect(box, Color("#a1887f"), false, 1.5)
+	draw_string(bold, box.position + Vector2(8, 16), "ABILITY", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#6a1b9a"))
+	draw_multiline_string(font, box.position + Vector2(8, 34), ability(unit_type),
+			HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 16, 14, 4, INK)
+	# The flavour: a joke, in grey italics
+	draw_multiline_string(italic, Vector2(x, pos.y + 162), joke, HORIZONTAL_ALIGNMENT_LEFT,
+			width - 104, 14, 2, Color("#8d8073"))
 	draw_line(Vector2(pos.x, pos.y + ENTRY_HEIGHT - 8), Vector2(pos.x + width, pos.y + ENTRY_HEIGHT - 8),
 			Color(FADED_INK, 0.3), 1)
 
