@@ -17,7 +17,8 @@ const FOLD_DAMAGE := 10       # folding hurts the folder's units a little
 
 const DRUNK_MISS := 10        # % chance an Inebriated Goblin misses
 const THROW_MULTIPLIER := 3   # a thrown Goblin hits your hero for 3x its attack (and dies)
-const WHEEL_COMBO := 2        # the wheel rolled down a Kondor's back hits 2x harder
+const WHEEL_COMBO := 150      # % damage when the wheel rolls down a Kondor's back (was 2x)
+const WHEEL_TARGETS := 3      # the wheel hits at most this many troops of the row (part B #8)
 const WEAKENED_MULTIPLIER := 2  # an insulted (weakened) unit takes double damage...
 const WEAKENED_FIGHTS := 2      # ...for the rest of this fight and the next 2
 const LOOT_CHIPS := 25        # chips a unit drops when your units kill it (chance: "loot")
@@ -104,7 +105,7 @@ const PIETR_UNITS := [GNOME, ARCHER, PHOENIX, TURTLE, FROG, PIRANHA, BEAR,
 
 const GOBLIN := {"name": "Inebriated Goblin", "role": "melee", "key": "goblin", "cost": 20, "attack": 31, "hp": 10, "cooldown": 1,
 	"rows": ["front"], "ability": "drunk", "loot": 5}
-const SKELLY := {"name": "Mr Skelly", "role": "ranged", "key": "skelly", "cost": 60, "attack": 23, "hp": 18, "cooldown": 3,
+const SKELLY := {"name": "Mr Skelly", "role": "ranged", "key": "skelly", "cost": 60, "attack": 18, "hp": 18, "cooldown": 3,
 	"rows": ["back"], "ability": "wheel", "loot": 10}
 const KONDOR := {"name": "Bulbous Kondor", "role": "tank", "key": "kondor", "cost": 100, "attack": 0, "hp": 65, "cooldown": 2,
 	"rows": ["front"], "ability": "support", "bite": 140, "bite_cooldown": 4, "loot": 15, "taunt": true}
@@ -117,14 +118,14 @@ const HELICOPTER := {"name": "Helicopter", "role": "ranged", "key": "helicopter"
 const HORSEMAN := {"name": "Headless Horseman", "role": "melee", "key": "horseman", "cost": 130, "attack": 140, "hp": 73,
 	"cooldown": 2, "rows": ["front"], "loot": 15}
 const HUNGOVER_GOBLIN := {"name": "Hungover Goblin", "role": "melee", "key": "hungover_goblin", "cost": 20, "attack": 23, "hp": 13, "cooldown": 1, "rows": ["front"], "ability": "drunk", "loot": 5, "base": "Inebriated Goblin", "base_key": "goblin", "hue": 0.6}
-const MRS_SKELLY := {"name": "Mrs Skelly", "role": "ranged", "key": "mrs_skelly", "cost": 60, "attack": 31, "hp": 16, "cooldown": 3, "rows": ["back"], "ability": "wheel", "loot": 10, "base": "Mr Skelly", "base_key": "skelly", "hue": 0.8}
+const MRS_SKELLY := {"name": "Mrs Skelly", "role": "ranged", "key": "mrs_skelly", "cost": 60, "attack": 24, "hp": 16, "cooldown": 3, "rows": ["back"], "ability": "wheel", "loot": 10, "base": "Mr Skelly", "base_key": "skelly", "hue": 0.8}
 const BALD_KONDOR := {"name": "Bald Kondor", "role": "tank", "key": "bald_kondor", "cost": 100, "attack": 0, "hp": 55, "cooldown": 2, "rows": ["front"], "ability": "support", "bite": 172, "bite_cooldown": 4, "loot": 15, "base": "Bulbous Kondor", "base_key": "kondor", "hue": 0.5, "taunt": true}
 const SHRIEKING_HARPY := {"name": "Shrieking Harpy", "role": "support", "key": "shrieking_harpy", "cost": 40, "attack": 16, "hp": 17, "cooldown": 2, "rows": ["back"], "ability": "insult", "loot": 10, "base": "Harpy", "base_key": "harpy", "hue": 0.4}
 const WASPS := {"name": "Swarm of Wasps", "role": "melee", "key": "wasps", "cost": 25, "attack": 39, "hp": 9, "cooldown": 1, "rows": ["front"], "ability": "poison", "loot": 5, "base": "Swarm of Bees", "base_key": "bees", "hue": 0.9}
 const GYROCOPTER := {"name": "Gyrocopter", "role": "ranged", "key": "gyrocopter", "cost": 70, "attack": 62, "hp": 32, "cooldown": 2, "rows": ["back"], "loot": 10, "base": "Helicopter", "base_key": "helicopter", "hue": 0.5}
 const HORSEWOMAN := {"name": "Headless Horsewoman", "role": "melee", "key": "horsewoman", "cost": 130, "attack": 164, "hp": 62, "cooldown": 2, "rows": ["front"], "loot": 15, "base": "Headless Horseman", "base_key": "horseman", "hue": 0.75}
 const ROWDY_GOBLIN := {"name": "Rowdy Goblin", "role": "melee", "key": "rowdy_goblin", "cost": 20, "attack": 38, "hp": 8, "cooldown": 1, "rows": ["front"], "ability": "drunk", "loot": 5, "base": "Inebriated Goblin", "base_key": "goblin", "hue": 0.25}
-const SKELLY_JR := {"name": "Skelly Jr", "role": "ranged", "key": "skelly_jr", "cost": 60, "attack": 19, "hp": 24, "cooldown": 3, "rows": ["back"], "ability": "wheel", "loot": 10, "base": "Mr Skelly", "base_key": "skelly", "hue": 0.3}
+const SKELLY_JR := {"name": "Skelly Jr", "role": "ranged", "key": "skelly_jr", "cost": 60, "attack": 15, "hp": 24, "cooldown": 3, "rows": ["back"], "ability": "wheel", "loot": 10, "base": "Mr Skelly", "base_key": "skelly", "hue": 0.3}
 const PLUMP_KONDOR := {"name": "Plump Kondor", "role": "tank", "key": "plump_kondor", "cost": 100, "attack": 0, "hp": 78, "cooldown": 2, "rows": ["front"], "ability": "support", "bite": 115, "bite_cooldown": 4, "loot": 15, "taunt": true, "base": "Bulbous Kondor", "base_key": "kondor", "hue": 0.15}
 const OLD_HARPY := {"name": "Old Harpy", "role": "support", "key": "old_harpy", "cost": 40, "attack": 29, "hp": 10, "cooldown": 2, "rows": ["back"], "ability": "insult", "loot": 10, "base": "Harpy", "base_key": "harpy", "hue": 0.75}
 const HORNETS := {"name": "Swarm of Hornets", "role": "melee", "key": "hornets", "cost": 25, "attack": 25, "hp": 15, "cooldown": 1, "rows": ["front"], "ability": "poison", "loot": 5, "base": "Swarm of Bees", "base_key": "bees", "hue": 0.5}
@@ -627,18 +628,17 @@ static func insult(harpy: Unit, defenders: Array, log: Array):
 
 
 static func wheel_attack(skelly: Unit, army: Array, defenders: Array, log: Array) -> int:
-	# Hits every unit in the front row. With a Kondor around, the wheel rolls down its
-	# back, over the front row and into the back row, much harder.
+	# Hits the front row (at most WHEEL_TARGETS troops, from the middle out). With a Kondor
+	# around, the wheel rolls down its back, over the front row and into the back row, harder.
 	var damage := skelly.attack
-	var targets := row_of(defenders, "front")
-	if targets.is_empty():
-		targets = row_of(defenders, "back")
+	var row := "front" if not row_of(defenders, "front").is_empty() else "back"
 	if has_kondor(army) and not row_of(defenders, "back").is_empty():
-		damage *= WHEEL_COMBO
-		targets = row_of(defenders, "back")
+		damage = damage * WHEEL_COMBO / 100
+		row = "back"
 		log.append("%s rolls the wheel down the Kondor's back!" % skelly.name)
-	elif not targets.is_empty():
+	elif not defenders.is_empty():
 		log.append("%s launches the wheel!" % skelly.name)
+	var targets := formation(defenders, row).slice(0, WHEEL_TARGETS)
 	var loot := 0
 	for target in targets:
 		loot += hit(skelly, target, damage, defenders, log)

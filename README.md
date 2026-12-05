@@ -42,7 +42,7 @@ A run is 6 bosses (the 6th is the final boss), then a new, harder biome. Your pr
 | Pietr's | | The Goblin King's | |
 |---|---|---|---|
 | **Gnome** | Cheap front line | **Inebriated Goblin** | Super cheap, sometimes too drunk to hit |
-| **Elven Archer** | Back row, hard hitter, x2 vs Kondor | **Mr Skelly with the Wheel** | Rolls a wheel over your whole front row |
+| **Elven Archer** | Back row, hard hitter, x2 vs Kondor | **Mr Skelly with the Wheel** | Rolls a wheel over up to 3 of your front-row troops |
 | **Phoenix** | Front or back, may rise from the ashes, x2 vs Skelly | **Bulbous Kondor** | Tank that throws Goblins at your face, powers up the wheel and bites your priciest unit |
 | **Turtle** | Monocled tank, shell blocks one wheel hit | **Harpy** | Insults every Gnome and Archer (double damage taken for a while), then pecks one |
 | *Mini Battle Frog* | Cheap front-liner, cures poison every 3 turns | *Swarm of Bees* | Cheap front-liner, poison stings that stack (heroes too) and wear off after 3 ticks |

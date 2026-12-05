@@ -209,10 +209,10 @@ The boss is weaker than you by design:
 | Inebriated Goblin | — | melee | 20 | 31 | 10 | 1 | 10% chance to miss (drunk) |
 | Inebriated Goblin | Hungover Goblin | melee | 20 | 23 | 13 | 1 | |
 | Inebriated Goblin | Rowdy Goblin | melee | 20 | 38 | 8 | 1 | |
-| Mr Skelly | — | ranged | 60 | 23 | 18 | 3 | Back row. The wheel hits the whole enemy front row (or the back row if the front is empty) |
-| Mr Skelly | Mrs Skelly | ranged | 60 | 31 | 16 | 3 | |
-| Mr Skelly | Skelly Jr | ranged | 60 | 19 | 24 | 3 | |
-| Bulbous Kondor | — | tank | 100 | 0 (bite 140) | 65 | 2 | Taunt. Throws a Goblin at the enemy hero for 3× the Goblin's ATK (the Goblin dies). While it lives, the wheel rolls into the enemy back row at 2× damage. Every 4th turn it bites the priciest enemy unit (or the hero if there are none) |
+| Mr Skelly | — | ranged | 60 | 18 | 18 | 3 | Back row. The wheel hits up to 3 troops of the enemy front row, from the middle out (or the back row if the front is empty) |
+| Mr Skelly | Mrs Skelly | ranged | 60 | 24 | 16 | 3 | |
+| Mr Skelly | Skelly Jr | ranged | 60 | 15 | 24 | 3 | |
+| Bulbous Kondor | — | tank | 100 | 0 (bite 140) | 65 | 2 | Taunt. Throws a Goblin at the enemy hero for 3× the Goblin's ATK (the Goblin dies). While it lives, the wheel rolls into the enemy back row at 1.5× damage. Every 4th turn it bites the priciest enemy unit (or the hero if there are none) |
 | Bulbous Kondor | Bald Kondor | tank | 100 | 0 (bite 172) | 55 | 2 | |
 | Bulbous Kondor | Plump Kondor | tank | 100 | 0 (bite 115) | 78 | 2 | |
 | Harpy | — | support | 40 | 23 | 13 | 2 | Insults every enemy Gnome and Elven Archer (variants too): they take 2× damage for this fight and the next 2. Then it pecks one |
@@ -365,7 +365,7 @@ There are two currencies. **Chips** are for betting and for shops. **Mana** is f
 | Pointier Hats | 100 | +6 Gnome ATK | Stronger Grog | 100 | +6 Goblin ATK |
 | Gnome Beards | 150 | +3 Gnome HP | Iron Helmets | 150 | +3 Goblin HP |
 | Leaf Armour | 150 | +4 Archer HP | Spare Bones | 150 | +4 Skelly HP |
-| Fancier Arrows | 200 | +12 Archer ATK | Heavier Wheel | 200 | +6 wheel damage |
+| Fancier Arrows | 200 | +12 Archer ATK | Heavier Wheel | 200 | +5 wheel damage |
 | Phoenix Flames | 200 | +12 Phoenix ATK | Kondor Snacks | 150 | +10 Kondor HP |
 | Phoenix Ashes | 250 | +10% rebirth chance | Sharper Beak | 200 | +24 Kondor bite |
 | Polished Shell | 100 | +10 Turtle HP | Ruder Words | 100 | +5 Harpy HP |
@@ -475,3 +475,4 @@ A gamble pile, turned off for now.
 | 2026-12-05 | Last resort: almost out of chips, sell 10 HP for 100 chips (automatic before the fight; never kills you; player only) | Part B #1: losing the run on one unlucky all-in felt bad |
 | 2026-12-05 | One-click "Auto-confirm best hand" button for scoring | Part B #5: clicking the cards every time was tedious |
 | 2026-12-05 | New screen layout: betting left of your row (Fold set apart), hand and fight buttons right of your cards; Pouch and troop deck panels at the bottom; boss troop deck panel top left and a boss stats panel top right; the Pouch button is gone | Part B #2-4: the bottom half was cluttered, Fold was easy to misclick, the corners were empty |
+| 2026-12-05 | Skelly nerf: wheel ATK −22% (23 → 18), hits at most 3 troops of a row, Kondor combo 2× → 1.5× | Part B #8: the wheel was too strong (12-18% of the King's damage from one troop type, hitting up to 6 troops) |

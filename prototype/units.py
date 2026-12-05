@@ -38,8 +38,10 @@ FOLD_DAMAGE = 10       # every troop of the folder takes this: stops permafoldin
 
 DRUNK_MISS = 10        # % chance an Inebriated Goblin misses
 THROW_MULTIPLIER = 3   # a thrown Goblin hits your hero for 3x its attack (and dies)
-WHEEL_COMBO = 2        # the wheel rolled down a Kondor's back hits 2x harder (3x was too
-                       # strong once armies got big: it hits a whole row)
+WHEEL_COMBO = 150      # % damage when the wheel rolls down a Kondor's back (was 2x, before
+                       # that 3x: too strong once armies got big)
+WHEEL_TARGETS = 3      # the wheel hits at most this many troops of the row (part B #8: it
+                       # hit the whole row, up to 6)
 WEAKENED_MULTIPLIER = 2  # an insulted (weakened) unit takes double damage...
 WEAKENED_FIGHTS = 2      # ...for the rest of this fight and the next 2
 LOOT_CHIPS = 25         # chips a unit drops when your units kill it (chance: "loot")
@@ -116,7 +118,7 @@ GNOME, ARCHER, PHOENIX, TURTLE, FROG, PIRANHA, BEAR = PIETR_UNITS
 GOBLIN_UNITS = [
     {"name": "Inebriated Goblin", "role": "melee", "key": "goblin", "cost": 20, "attack": 31, "hp": 10, "cooldown": 1,
      "rows": ["front"], "ability": "drunk", "loot": 5},
-    {"name": "Mr Skelly", "role": "ranged", "key": "skelly", "cost": 60, "attack": 23, "hp": 18, "cooldown": 3,
+    {"name": "Mr Skelly", "role": "ranged", "key": "skelly", "cost": 60, "attack": 18, "hp": 18, "cooldown": 3,
      "rows": ["back"], "ability": "wheel", "loot": 10},
     {"name": "Bulbous Kondor", "role": "tank", "key": "kondor", "cost": 100, "attack": 0, "hp": 65, "cooldown": 2,
      "rows": ["front"], "ability": "support", "bite": 140, "bite_cooldown": 4, "loot": 15, "taunt": True},
@@ -158,7 +160,7 @@ PIETR_VARIANTS = [
 ]
 GOBLIN_VARIANTS = [
     variant(GOBLIN, "Hungover Goblin", "hungover_goblin", 0.6, attack=23, hp=13),
-    variant(SKELLY, "Mrs Skelly", "mrs_skelly", 0.8, attack=31, hp=16),
+    variant(SKELLY, "Mrs Skelly", "mrs_skelly", 0.8, attack=24, hp=16),
     variant(KONDOR, "Bald Kondor", "bald_kondor", 0.5, hp=55, bite=172),
     variant(HARPY, "Shrieking Harpy", "shrieking_harpy", 0.4, attack=16, hp=17),
     variant(BEES, "Swarm of Wasps", "wasps", 0.9, attack=39, hp=9),
@@ -178,7 +180,7 @@ PIETR_VARIANTS_3 = [
 ]
 GOBLIN_VARIANTS_3 = [
     variant(GOBLIN, "Rowdy Goblin", "rowdy_goblin", 0.25, attack=38, hp=8),
-    variant(SKELLY, "Skelly Jr", "skelly_jr", 0.3, attack=19, hp=24),
+    variant(SKELLY, "Skelly Jr", "skelly_jr", 0.3, attack=15, hp=24),
     variant(KONDOR, "Plump Kondor", "plump_kondor", 0.15, hp=78, bite=115),
     variant(HARPY, "Old Harpy", "old_harpy", 0.75, attack=29, hp=10),
     variant(BEES, "Swarm of Hornets", "hornets", 0.5, attack=25, hp=15),
@@ -693,16 +695,17 @@ def insult(harpy, defenders, log):
 
 
 def wheel_attack(skelly, army, defenders, log):
-    """Hits every unit in the front row. With a Kondor around, the wheel rolls down its
-    back, over the front row and into the back row, much harder."""
+    """Hits the front row (at most WHEEL_TARGETS troops, from the middle out). With a Kondor
+    around, the wheel rolls down its back, over the front row and into the back row, harder."""
     damage = skelly.attack
-    targets = row_of(defenders, "front") or row_of(defenders, "back")
+    row = "front" if row_of(defenders, "front") else "back"
     if has_kondor(army) and row_of(defenders, "back"):
-        damage *= WHEEL_COMBO
-        targets = row_of(defenders, "back")
+        damage = damage * WHEEL_COMBO // 100
+        row = "back"
         log.append(f"{skelly.name} rolls the wheel down the Kondor's back!")
-    elif targets:
+    elif defenders:
         log.append(f"{skelly.name} launches the wheel!")
+    targets = formation(defenders, row)[:WHEEL_TARGETS]
     loot = 0
     for target in targets:
         loot += hit(skelly, target, damage, defenders, log)

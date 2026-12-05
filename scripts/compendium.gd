@@ -46,7 +46,7 @@ static func describe(unit_name: String) -> String:
 		"Piranha Plant": "Snaps at anything that comes near its flower pot. Sturdy for a plant.",
 		"Giant Mechanical Bear": "Clanking, steaming, enormous. A heavy front-line tank that hits hard.",
 		"Inebriated Goblin": "Very cheap front-liner. %d%% chance to miss (hic!). A Kondor on its side may throw it straight at the enemy hero for %dx damage." % [Units.DRUNK_MISS, Units.THROW_MULTIPLIER],
-		"Mr Skelly": "Back row. Rolls his wheel over the whole enemy front row. With a Kondor on his side, the wheel rolls down its back into the enemy back row for %dx damage." % Units.WHEEL_COMBO,
+		"Mr Skelly": "Back row. Rolls his wheel over the enemy front row, hitting up to %d troops. With a Kondor on his side, the wheel rolls down its back into the enemy back row for %d%% damage." % [Units.WHEEL_TARGETS, Units.WHEEL_COMBO],
 		"Bulbous Kondor": "Big, bulbous tank. Doesn't attack: it throws its own Goblins at the enemy hero, and every %d rounds bites the priciest enemy troop (or the enemy hero) for %d." % [Units.KONDOR["bite_cooldown"], Units.KONDOR["bite"]],
 		"Harpy": "Support. Insults every enemy Gnome and Elven Archer: double damage taken this fight and the next %d. Then pecks one of them (or the nearest troop)." % Units.WEAKENED_FIGHTS,
 		"Swarm of Bees": "Angry, buzzing and cheap. Front-liners. Every sting adds 1 poison, to troops and heroes alike: a troop takes its poison at the start of each turn, a hero at the end of each fight. More stings stack it up; %d ticks after the last sting it wears off (or a Frog cures it)." % Units.POISON_TURNS,
@@ -73,7 +73,7 @@ static func short_text(card: Dictionary) -> String:
 	var tricks := {
 		"rebirth": "May rise again with half HP.",
 		"drunk": "May miss (hic!).",
-		"wheel": "Wheel hits the whole front row.",
+		"wheel": "Wheel hits up to 3 front-row troops.",
 		"support": "Throws Goblins. Bites every %d rounds." % card.get("bite_cooldown", 0),
 		"shell": "Shell blocks one wheel hit.",
 		"insult": "Insults Gnomes and Archers.",
