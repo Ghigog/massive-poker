@@ -1,3 +1,4 @@
+Every commit that changes how the game works or plays must also update docs/design.md (plus its decision log), README.md (player-facing rules) and CLAUDE.md (mechanics and file notes) where they apply.
 # Card game prototype
 
 ## What this is
