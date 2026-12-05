@@ -79,7 +79,7 @@ Massive Poker is a silly, Munchkin-style card battler. You play Pietr (gnomes, e
 
 After the betting, if nobody folded, you click 1 to 5 cards from your hole cards and the table. Only the cards that make the hand count: a pair scores 2 cards, high card scores 1.
 
-**Mana = (base + value of the scoring cards) × mult.** High card's value is halved, so it buys almost nothing. Your best possible pick glows gold.
+**Mana = (base + value of the scoring cards) × mult.** High card's value is halved, so it buys almost nothing. Your best possible pick glows gold, and one button picks and confirms it for you.
 
 | Hand | Base | Mult |
 |---|---|---|
@@ -460,3 +460,4 @@ A gamble pile, turned off for now.
 | 2026-12-05 | Both troop decks are shown on the board with a cards-left counter; the boss's troop cards in hand show face down | Playtest round 2 (#5, #6): the boss's options were invisible |
 | 2026-12-05 | Battle preview in the buy phase: turn order on every troop and an estimated damage line, from the Auto picks | Playtest round 2 (#4): fights were hard to predict |
 | 2026-12-05 | Last resort: almost out of chips, sell 10 HP for 100 chips (automatic before the fight; never kills you; player only) | Part B #1: losing the run on one unlucky all-in felt bad |
+| 2026-12-05 | One-click "Auto-confirm best hand" button for scoring | Part B #5: clicking the cards every time was tedious |

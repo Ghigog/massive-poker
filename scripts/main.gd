@@ -130,6 +130,7 @@ var raise_slider: HSlider
 var raise_button: Button
 var fight_button: Button
 var auto_button: Button
+var best_button: Button  # B5: picks and confirms your best scoring hand in one click
 var sell_button: Button  # B1: the last resort, sell HP for chips
 var pouch_button: Button  # A2: the artefact pouch, during a fight
 var new_game_button: Button
@@ -315,6 +316,10 @@ func build_layout() -> void:
 		bet_buttons[option] = button
 	confirm_button = make_button(actions, "Confirm hand", confirm_hand)
 	colour_button(confirm_button, GO_COLOUR)
+	best_button = make_button(actions, "Auto-confirm
+best hand", confirm_best_hand)
+	best_button.tooltip_text = "Picks your best scoring hand (the cards glowing gold) and confirms it."
+	colour_button(best_button, GO_COLOUR)
 	deal_button = make_button(actions, "Deal hand", start_poker_game)
 	colour_button(deal_button, GO_COLOUR)
 	fight_button = make_button(actions, "Fight!", try_fight)
@@ -1115,6 +1120,14 @@ func toggle_card(card: Vector2i) -> void:
 		selected.append(card)
 		sfx.play("card_select")
 	refresh()
+
+
+func confirm_best_hand() -> void:
+	# B5: for the lazy: the best scoring hand (what glows gold), confirmed at once.
+	if phase != "build" or busy or best_cards.is_empty():
+		return
+	selected = best_cards.duplicate()
+	confirm_hand()
 
 
 func pot_bonus() -> int:
@@ -1986,6 +1999,7 @@ func update_buttons() -> void:
 	fold_button.disabled = not your_turn
 	call_button.disabled = not your_turn
 	confirm_button.disabled = busy or not (phase == "build" and not selected.is_empty())
+	best_button.disabled = busy or phase != "build" or best_cards.is_empty()
 	deal_button.visible = phase == "deploy"  # gone once the boss fight is under way
 	deal_button.disabled = busy
 	fight_button.disabled = busy or phase != "buy"
