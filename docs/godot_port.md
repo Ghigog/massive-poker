@@ -9,9 +9,9 @@ Lives in the root Godot project: `scenes/main.tscn` (main scene) and `scripts/`.
 |---|---|---|
 | scripts/rules.gd | rules.py | cards, hand scoring, showdown |
 | scripts/unit.gd + units.gd | units.py | unit stats, fighting, heroes, AI buying |
-| scripts/troop_deck.gd | deck.py | troop decks: starting cards, drawing, unlock tiers and the shop offer, the boss's deck |
+| scripts/troop_deck.gd | deck.py | decks: the 30-card collection, the default deck, drawing, the boss's deck, display order |
 | scripts/trouble.gd | trouble.py | Look for Trouble (the gamble pile) |
-| scripts/profile.gd | (new) | profiles saved in user://profiles (heroes, stats; card unlocks last one run) |
+| scripts/profile.gd | (new) | profiles saved in user://profiles (heroes, stats; no card unlocks) |
 | scripts/menu_background.gd | (new) | crude backdrop for the main menu and hero choice |
 | scripts/shop_background.gd | (new) | crude shop interior behind the shops |
 | scripts/shop.gd | shop.py | hero shop and Dwarf Shop upgrades (chips), boss scaling |

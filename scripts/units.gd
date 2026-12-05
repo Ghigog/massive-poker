@@ -69,7 +69,7 @@ const PHOENIX := {"name": "Phoenix", "role": "melee", "key": "phoenix", "cost": 
 	"rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15}
 const TURTLE := {"name": "Turtle", "role": "tank", "key": "turtle", "cost": 50, "attack": 18, "hp": 40, "cooldown": 1,
 	"rows": ["front"], "ability": "shell", "loot": 10, "taunt": true}
-# Unlockable cards: plain stats for now (tricks later). Tuned with python sim.py cards
+# Newer troops: plain stats for now (tricks later). Tuned with python sim.py cards
 const FROG := {"name": "Mini Battle Frog", "role": "melee", "key": "frog", "cost": 30, "attack": 24, "hp": 12, "cooldown": 1,
 	"rows": ["front"], "ability": "cure", "loot": 5}
 const PIRANHA := {"name": "Piranha Plant", "role": "melee", "key": "piranha", "cost": 60, "attack": 48, "hp": 30, "cooldown": 2,
@@ -722,7 +722,7 @@ static func pietr_wish(army: Array, opponent: Array, boss_level := 1) -> Diction
 	if count_named(opponent, "Mr Skelly") >= 2 and count_named(army, "Phoenix") == 0:
 		return PHOENIX
 	var turtles := count_named(army, "Turtle")
-	if turtles < (army.size() - turtles + 2) / 3:
+	if boss_level >= 2 and turtles < (army.size() - turtles + 2) / 3:
 		return TURTLE
 	return GNOME
 
@@ -736,7 +736,7 @@ static func goblin_wish(army: Array, opponent: Array, boss_level := 1) -> Dictio
 	if count_named(army, "Mr Skelly") < max(1, opponent.size() / 3):
 		return SKELLY
 	# From boss 2: a Harpy for every 3 Gnomes and Archers you have
-	if count_named(army, "Harpy") < insultable / 3:
+	if boss_level >= 2 and count_named(army, "Harpy") < insultable / 3:
 		return HARPY
 	return GOBLIN
 

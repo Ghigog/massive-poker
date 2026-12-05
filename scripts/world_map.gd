@@ -104,7 +104,8 @@ func make_steps(count: int) -> void:
 			var pos := Vector2(FIRST_X + n * STEP_GAP + rng.randf_range(-20, 20), y + rng.randf_range(-35, 35))
 			step.append({"name": names[i], "kind": plan["kind"], "level": plan["level"], "pos": pos,
 					"step": n})
-		# A1: the first fork of each biome holds an artefact on one branch (the Lens of Truth)
+		# A1: the first fork of each biome holds the Lens of Truth on one branch, hidden once you
+		# own it: one Lens per run
 		if step.size() == 2 and not pickup_placed:
 			step[1]["artefact"] = Artefact.LENS_OF_TRUTH
 			pickup_placed = true

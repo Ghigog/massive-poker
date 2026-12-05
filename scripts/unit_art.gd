@@ -300,7 +300,7 @@ static func turtle_cracks(ci: CanvasItem, c: Vector2, k: float) -> void:
 	line(ci, c, k, [5, 3], [1, 8], Color.BLACK, 1.3)
 
 
-# ---------- Unlockable cards (Pietr: frog, plant, bear; Goblin King: bees, helicopter, horseman) ----------
+# ---------- More troops (Pietr: frog, plant, bear; Goblin King: bees, helicopter, horseman) ----------
 
 static func frog(ci: CanvasItem, c: Vector2, k: float) -> void:
 	# A tiny frog in a tiny helmet, with a tiny sword.

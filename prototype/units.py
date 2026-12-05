@@ -101,7 +101,7 @@ PIETR_UNITS = [
      "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15},
     {"name": "Turtle", "role": "tank", "key": "turtle", "cost": 50, "attack": 18, "hp": 40, "cooldown": 1,
      "rows": ["front"], "ability": "shell", "loot": 10, "taunt": True},
-    # Unlockable cards: plain stats for now (tricks later). Tuned with python sim.py cards:
+    # Newer troops: plain stats for now (tricks later). Tuned with python sim.py cards:
     # each is about as good as 2 more of the starting card of the same price (boss 2-3).
     {"name": "Mini Battle Frog", "role": "melee", "key": "frog", "cost": 30, "attack": 24, "hp": 12, "cooldown": 1,
      "rows": ["front"], "ability": "cure", "loot": 5},
@@ -122,7 +122,7 @@ GOBLIN_UNITS = [
      "rows": ["front"], "ability": "support", "bite": 140, "bite_cooldown": 4, "loot": 15, "taunt": True},
     {"name": "Harpy", "role": "support", "key": "harpy", "cost": 40, "attack": 23, "hp": 13, "cooldown": 2,
      "rows": ["back"], "ability": "insult", "loot": 10},
-    # Unlockable cards: plain stats for now. Tuned with python sim.py cards. Cheap cards
+    # Newer troops: plain stats for now. Tuned with python sim.py cards. Cheap cards
     # that are too weak make your draws worse (3/9 Bees did), so they hit a bit harder.
     {"name": "Swarm of Bees", "role": "melee", "key": "bees", "cost": 25, "attack": 31, "hp": 12, "cooldown": 1,
      "rows": ["front"], "ability": "poison", "loot": 5},
@@ -772,7 +772,7 @@ def pietr_wish(army, opponent, boss_level=1):
     if count(opponent, "Mr Skelly") >= 2 and not count(army, "Phoenix"):
         return PHOENIX
     others = len(army) - count(army, "Turtle")
-    if count(army, "Turtle") < (others + 2) // 3:
+    if boss_level >= 2 and count(army, "Turtle") < (others + 2) // 3:
         return TURTLE
     return GNOME
 
@@ -788,7 +788,7 @@ def goblin_wish(army, opponent, boss_level=1):
     if names.count("Mr Skelly") < max(1, len(opponent) // 3):
         return SKELLY
     # From boss 2: a Harpy for every 3 Gnomes and Archers you have
-    if names.count("Harpy") < insultable // 3:
+    if boss_level >= 2 and names.count("Harpy") < insultable // 3:
         return HARPY
     return GOBLIN
 

@@ -259,7 +259,7 @@ func turtle() -> PackedFloat32Array:
 	return out
 
 
-# ---------- Unlockable cards and the Goblin King's troops ----------
+# ---------- More troops and the Goblin King's troops ----------
 
 func knock(freq: float, decay := 14.0) -> PackedFloat32Array:
 	# A short hollow knock: a damped pluck plus a thump of muffled noise.

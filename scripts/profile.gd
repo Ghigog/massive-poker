@@ -2,7 +2,7 @@ class_name Profile
 extends RefCounted
 ## A player profile, saved between runs (Godot only: it's about saving, not the rules).
 ## What carries over from run to run: the heroes you can play and some stats. (Card
-## unlocks last one run; profile unlocks come later.) Saved as JSON in user://profiles/<name>.json
+## unlocks don't exist; profile unlocks come later.) Saved as JSON in user://profiles/<name>.json
 ## (on Windows: %APPDATA%/Godot/app_userdata/<project name>/profiles).
 
 const DIR := "user://profiles/"

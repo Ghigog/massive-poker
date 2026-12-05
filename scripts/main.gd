@@ -605,7 +605,7 @@ func show_main_menu() -> void:
 
 
 func show_pause_menu() -> void:
-	# The Menu button (or Esc) during a run. Your profile (unlocks, stats) is saved all the
+	# The Menu button (or Esc) during a run. Your profile (heroes, stats) is saved all the
 	# time; a run in progress isn't, so leaving it ends it.
 	if phase == "over":
 		show_main_menu()  # the run is over anyway
@@ -620,7 +620,7 @@ func show_pause_menu() -> void:
 	colour_button(resume, GO_COLOUR)
 	make_button(popup_box, "Main menu (ends this run)", show_main_menu)
 	make_button(popup_box, "Save and quit game (ends this run)", save_and_quit)
-	make_label(popup_box, 12, false, "Your unlocks and stats are saved; the run in progress isn't.")
+	make_label(popup_box, 12, false, "Your heroes and stats are saved; the run in progress isn't.")
 
 
 func save_and_quit() -> void:

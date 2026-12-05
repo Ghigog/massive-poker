@@ -259,6 +259,9 @@ Variants leave the Ability cell blank: they have the same ability as their troop
   - If it's unhurt, it is fortified: its max HP grows.
   - Either way it costs the card's mana.
   - The boss heals its hurt troops, and fortifies at most once per poker game.
+- **How the boss plays cards.** It plays the troop it wants most, else the priciest it can afford, and saves up when a wanted troop is nearly affordable.
+  - Pietr wants Archers against a Kondor, a Phoenix against Skellies, then Gnomes. From the second boss on, also a Turtle for every few other troops.
+  - The Goblin King wants a Kondor once it has an army, Skellies to match your army's size, then Goblins. From the second boss on, also a Harpy for every few Gnomes and Archers you have.
 - **When troops die** they are gone for good; another troop needs another card. A dead Phoenix may rise again instead. Units your troops kill can drop chips (see [Economy](#7-economy)).
 
 | Setting | Value |
@@ -360,7 +363,7 @@ There are two currencies. **Chips** are for betting and for shops. **Mana** is f
 
 | Artefact | Effect | Where |
 |---|---|---|
-| Lens of Truth | During the betting, shows the table cards still to come | One branch of the first fork of each biome (skipped if you already have it) |
+| Lens of Truth | During the betting, shows the table cards still to come | One branch of the first fork of each biome, until you have it: one per run |
 
 ### Look for Trouble (hidden)
 
@@ -388,35 +391,25 @@ A gamble pile, turned off for now.
 
 ## 10. Open questions
 
-**Conflicts between the code and the docs** (the code is described above):
+**For part B** (the next playtest change list):
 
-1. **Hero passives.** The design brief asks for hero passives; the code has none. The heroes differ only in their armies (and the shared hero retaliation).
-2. **"Unlockable" troops.** CLAUDE.md (Units) still calls the Frog, Piranha Plant, Bear, Bees, Helicopter and Horseman "unlockable", and code comments say the same. All troops are in the collection from the start, and unlocks were removed.
-3. **"More units join at later bosses."** The README says this; the code has every card available from boss 1.
-4. **Fight length.**
-   - The README says a boss takes "about 10 poker games at most".
-   - The plan's target is ~5 minutes or ~6 poker games.
-   - The latest sim gives 3–6.
-5. **Attack scaling.** CLAUDE.md explains the attack ×6 and HP numbers "with the 4-troop cap". The cap is now 6, and the stats weren't retuned.
-6. **Collection and deck size.** The meeting set 20 troops + 10 effects = 30, from a merged pool of 10 troop types. The code has 21 per-hero troops + 9 effects = 30, with a minimum deck of 20 and no maximum. The plan overruled the merged pool. Is the 10th effect card still wanted?
-7. **Hand size.** The meeting and plan say draw 5. The code has 6 (playtest #4).
-8. **Field cap.** The meeting and plan say 4. The code has 6 (playtest #4).
-9. **Artefacts in fights.** The meeting says artefacts are usable during the fight. In the code the Pouch only lists them; the Lens works during the betting.
-10. **Look for Trouble.** The meeting describes a risky move with big payoffs (swap troops, wipe out the enemy, end the game). The hidden code version is a 1-in-3 card pick that gives mana, chips and HP.
-11. **AI wishes "from boss 2".** The boss AI's comments say it only wants Turtles (Pietr) or Harpies (Goblin King) from boss 2. The code ignores the boss level.
-12. **Hero shop size.** Shops "show 3 random items per visit", but the hero shop has only 2 items, so it always shows both.
-13. **Dwarf Shop coverage.** It only upgrades the four starting troops of each hero. The Frog, Piranha Plant, Bear, Bees, Helicopter and Horseman have no upgrades.
-14. **Profile.** A code comment in the profile says card unlocks "last one run". There are no card unlocks.
-15. **Lens of Truth per biome.** The map says the first fork of each biome holds a Lens, but it's skipped once you have one, so there is only ever one per run.
+1. **Hero passives.** The heroes have none; they differ only in their armies. Part B designs them.
+2. **Hero shop size.** Shops show a few random items per visit, but the hero shop has only 2 items, so it always shows both. Part B adds more.
+3. **Troop upgrades.** The Dwarf Shop only upgrades each hero's four starting troops. Part B moves troop upgrades onto the map, and they must cover all 7 troops of each hero.
 
-**Still undecided** (from the meeting and plan):
+**Parked:**
 
-16. Whether the troop cards' unique tricks come later for the newer troops.
-17. The gamble pile / Look for Trouble redesign.
-18. More artefacts.
-19. Permanent profile unlocks.
-20. Shopkeeper details.
-21. Who Pietr is (lore).
+4. **Retune for the 6-troop cap.** The attack ×6 and HP numbers were set for a 4-troop cap. Retune them with the sim after part B, against the target of about 6 poker games (~5 minutes) per boss.
+5. **Artefacts in fights.** Artefacts work only where they work now (the Lens during the betting); the Pouch just lists them. Using artefacts mid-fight is parked.
+6. **Look for Trouble.** It stays hidden. The meeting's version (a risky move with big payoffs: swap troops, wipe out the enemy, end the game) is parked. What should it be?
+
+**Still undecided:**
+
+7. Unique tricks for the newer troops (Frog, Piranha Plant, Bear, Bees, Helicopter, Horseman).
+8. More artefacts.
+9. Permanent profile unlocks.
+10. Shopkeeper details.
+11. Who Pietr is (lore).
 
 ## 11. Decision log
 
@@ -447,3 +440,11 @@ A gamble pile, turned off for now.
 | 2026-12-05 | Ready-made and boss decks: base troops, first variants and 6 effects (20 cards) | Playtest feedback #3 |
 | 2026-12-05 | Cards grouped by type (melee, ranged, tank, support, effect) with a border colour per type | Playtest feedback #2 |
 | 2026-12-05 | docs/design.md is the source of truth for the design; meeting notes and plans are history | One place to look |
+| 2026-12-05 | Every troop and effect card is in the collection from boss 1; no card unlocks | Resolving doc conflicts: the code was right |
+| 2026-12-05 | No 10th effect card for now | Resolving doc conflicts |
+| 2026-12-05 | Target fight length: about 6 poker games (~5 minutes) per boss | Resolving doc conflicts (the README said up to 10) |
+| 2026-12-05 | Keep the current attack and HP numbers; retune with the sim after part B | One retune once part B lands |
+| 2026-12-05 | Artefacts are used only where they work now; the Pouch just lists them; mid-fight use is parked | Resolving doc conflicts |
+| 2026-12-05 | Look for Trouble stays hidden; the meeting's version is parked | Not designed yet |
+| 2026-12-05 | The boss AI only wants Turtles (Pietr) or Harpies (Goblin King) from boss 2 | As the AI was meant to work: easier first boss |
+| 2026-12-05 | One Lens of Truth per run | Resolving doc conflicts |
