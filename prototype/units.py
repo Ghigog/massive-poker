@@ -272,16 +272,17 @@ def troop_count(army):
     return sum(1 for unit in army if unit.ability != "wall")
 
 
-def field_full(army):
-    return troop_count(army) >= MAX_TROOPS
+def field_full(army, cap=MAX_TROOPS):
+    """cap: this side's troop cap (MAX_TROOPS + Bigger Camp, shop.py; the boss: its bonuses)."""
+    return troop_count(army) >= cap
 
 
-def buy_unit(unit_type, army, mana, log, owner, row=None):
+def buy_unit(unit_type, army, mana, log, owner, row=None, cap=MAX_TROOPS):
     if mana < unit_type["cost"]:
         log.append("Not enough mana.")
         return mana
-    if field_full(army):
-        log.append(f"The field is full ({MAX_TROOPS} troops): reinforce a troop instead.")
+    if field_full(army, cap):
+        log.append(f"The field is full ({cap} troops): reinforce a troop instead.")
         return mana
     unit = Unit(unit_type, row)
     army.append(unit)
@@ -411,10 +412,22 @@ def end_of_fight(*armies, log=None):
                     log.append("The Protective Wall crumbles.")
 
 
-def new_poison():
-    """The heroes' poison: {"you": damage per fight, "enemy": ..., "you_turns": fights
-    left before it wears off, "enemy_turns": ...}. Kept across fights."""
-    return {"you": 0, "enemy": 0, "you_turns": 0, "enemy_turns": 0}
+def new_poison(you_mushroom=False, enemy_mushroom=False):
+    """The heroes' state in fights, kept across the fights of a boss: their poison ("you":
+    damage per fight, "enemy": ..., "you_turns": fights left before it wears off,
+    "enemy_turns": ...) and the Magic Mushroom ("you_mushroom", "enemy_mushroom": it blocks
+    the next attack on that hero, once per boss; shop.py)."""
+    return {"you": 0, "enemy": 0, "you_turns": 0, "enemy_turns": 0,
+            "you_mushroom": you_mushroom, "enemy_mushroom": enemy_mushroom}
+
+
+def mushroom_blocks(poison, hero_side, attacker, log):
+    """The Magic Mushroom: blocks this attack on the hero of hero_side, then it's gone."""
+    if poison is None or not poison.get(hero_side + "_mushroom"):
+        return False
+    poison[hero_side + "_mushroom"] = False
+    log.append(f"A Magic Mushroom pops up and blocks the {attacker}'s attack!")
+    return True
 
 
 def poison_tick(amount, turns):
@@ -594,14 +607,14 @@ def unit_turn(unit, attackers, defenders, hero_hp, hero_name, log, poison=None, 
     if unit.ability == "cure" and unit.turns % CURE_EVERY == 0:
         cure(unit, attackers, poison, side, log)
     if unit.bite:
-        hero_hp, loot = kondor_bite(unit, defenders, hero_hp, hero_name, log)
+        hero_hp, loot = kondor_bite(unit, defenders, hero_hp, hero_name, log, poison, side)
     unit.charge += 1
     if unit.charge < unit.cooldown:
         return hero_hp, loot
     unit.charge = 0
 
     if unit.ability == "support":
-        hero_hp = kondor_throw(unit, attackers, hero_hp, hero_name, log)
+        hero_hp = kondor_throw(unit, attackers, hero_hp, hero_name, log, poison, side)
     elif unit.ability == "wheel":
         loot += wheel_attack(unit, attackers, defenders, log)
     elif unit.ability == "insult":
@@ -661,6 +674,8 @@ def hit_hero(unit, army, hero_hp, hero_name, log, poison=None, side="you"):
     """side: whose unit is hitting; the other hero gets poisoned by Bees."""
     if is_drunk_miss(unit, log):
         return hero_hp
+    if mushroom_blocks(poison, other_side(side), unit.name, log):
+        return hero_hp
     damage = berserk_damage(unit, unit.attack)
     hero_hp -= damage
     log.append(f"{unit.name} hits {hero_name} for {damage} damage!")
@@ -678,7 +693,7 @@ def hit_hero(unit, army, hero_hp, hero_name, log, poison=None, side="you"):
     return hero_hp
 
 
-def kondor_throw(kondor, army, hero_hp, hero_name, log):
+def kondor_throw(kondor, army, hero_hp, hero_name, log, poison=None, side="enemy"):
     """The Kondor hurls one Goblin over the battle, straight at the hero. Goodbye, Goblin."""
     goblins = [u for u in army if u.ability == "drunk"]
     if not goblins:
@@ -686,12 +701,14 @@ def kondor_throw(kondor, army, hero_hp, hero_name, log):
     goblin = goblins[0]
     damage = goblin.attack * THROW_MULTIPLIER
     army.remove(goblin)
+    if mushroom_blocks(poison, other_side(side), f"thrown {goblin.name}", log):
+        return hero_hp
     log.append(f"{kondor.name} throws an {goblin.name} at {hero_name} for {damage} damage! "
                f"The Goblin did not survive.")
     return hero_hp - damage
 
 
-def kondor_bite(kondor, defenders, hero_hp, hero_name, log):
+def kondor_bite(kondor, defenders, hero_hp, hero_name, log, poison=None, side="enemy"):
     """Every few rounds the Kondor bites the juiciest target: your priciest unit
     in any row, or you if you have no units. Returns (hero hp, loot dropped)."""
     kondor.bite_charge += 1
@@ -699,6 +716,8 @@ def kondor_bite(kondor, defenders, hero_hp, hero_name, log):
         return hero_hp, 0
     kondor.bite_charge = 0
     if not defenders:
+        if mushroom_blocks(poison, other_side(side), kondor.name, log):
+            return hero_hp, 0
         log.append(f"{kondor.name} bites {hero_name} for {kondor.bite} damage! Chomp!")
         return hero_hp - kondor.bite, 0
     target = max(defenders, key=lambda unit: unit.cost)
@@ -870,7 +889,7 @@ def title(name):
 
 # ---------- AI shopping ----------
 
-def ai_play(hero, mana, deck, army, opponent, log, boss_level=1, fortifies=1):
+def ai_play(hero, mana, deck, army, opponent, log, boss_level=1, fortifies=1, cap=MAX_TROOPS):
     """An AI side plays troop cards from its hand (deck.hand; deck.py) before a fight: the
     troop it wants most, otherwise the priciest it can afford. It saves up if a wanted
     troop is in its hand and nearly affordable. With a full field it heals its hurt troops
@@ -882,7 +901,7 @@ def ai_play(hero, mana, deck, army, opponent, log, boss_level=1, fortifies=1):
     fortified = 0
     while True:
         troops = [c for c in deck.hand if c.get("kind") != "effect"]
-        if field_full(army):  # the cap: reinforce instead (heal the hurt, fortify once)
+        if field_full(army, cap):  # the cap: reinforce instead (heal the hurt, fortify once)
             healing = any(u.hp < u.max_hp for u in army if u.ability != "wall")
             mana, card = ai_reinforce(mana, troops, army, log, owner, fortified < fortifies)
             if card is None:
@@ -899,7 +918,7 @@ def ai_play(hero, mana, deck, army, opponent, log, boss_level=1, fortifies=1):
                 break
             wanted = [c for c in affordable if family(c) == wish["name"]]
             card = wanted[0] if wanted else max(affordable, key=lambda c: c["cost"])
-            mana = buy_unit(card, army, mana, log, owner)
+            mana = buy_unit(card, army, mana, log, owner, cap=cap)
             deck.summoned(card, army[-1])  # its card goes to the graveyard when it dies
         deck.play(card)
         played.append(card)

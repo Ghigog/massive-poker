@@ -13,6 +13,8 @@ var cards_bought := 0
 var trouble_uses := 0
 var buy_backs := 0
 var unlocks := 0
+var shop_buys := 0
+var deck_edits := 0
 var walls_raised := 0
 var pickups := 0
 var effects_played := {}
@@ -33,7 +35,7 @@ func play_hand():
 	for card in deck.troops_in_hand():
 		if main.mana < card["cost"] or randf() < 0.2:
 			continue
-		if Units.field_full(main.army):  # the card heals a hurt troop or fortifies an unhurt one
+		if Units.field_full(main.army, main.your_cap()):  # the card heals a hurt troop or fortifies an unhurt one
 			var troop: Unit = main.army.filter(func(u): return u.ability != "wall").pick_random()
 			var hurt: bool = troop.hp < troop.max_hp
 			var max_before: int = troop.max_hp
@@ -77,8 +79,8 @@ func play_hand():
 
 func check_cap():
 	# C1: never more than MAX_TROOPS troops a side (walls don't count)
-	assert(Units.troop_count(main.army) <= Units.MAX_TROOPS, "too many troops on your side")
-	assert(Units.troop_count(main.enemy_army) <= Units.MAX_TROOPS, "too many troops on the boss's side")
+	assert(Units.troop_count(main.army) <= main.your_cap(), "too many troops on your side")
+	assert(Units.troop_count(main.enemy_army) <= main.boss_cap(), "too many troops on the boss's side")
 
 
 func _process(_delta):
@@ -94,6 +96,16 @@ func _process(_delta):
 			if main.profile == null:  # a throwaway profile, deleted at the end
 				main.profile = Profile.create("autotest_bot")
 			main.new_game()
+		"deckbuild" when main.deck_edit_return.is_valid():  # part B #3: changing the deck mid-run
+			var screen: DeckScreen = main.deck_screen
+			var new_cards: Array = screen.collection.filter(func(c): return not c in screen.chosen \
+					and not TroopDeck.is_locked(c, main.unlocked))
+			if not new_cards.is_empty():
+				screen.toggle(new_cards.pick_random())
+			screen.finish()
+			assert(TroopDeck.valid_deck(main.your_cards, main.hero_key, main.unlocked), "the edited deck should be valid")
+			assert(main.phase == "shop", "back in the shop after changing the deck")
+			deck_edits += 1
 		"deckbuild":  # D1: swap a card or two, then Done (exactly 20 different cards)
 			var screen: DeckScreen = main.deck_screen
 			assert(screen.visible, "the deck screen should be open")
@@ -228,10 +240,17 @@ func _process(_delta):
 		"shop":
 
 			var dwarf: bool = main.shop_kind == "dwarf"
-			assert(main.shop_offer.size() <= Shop.SHOP_OFFER, "too many shop items")
-			for item in main.shop_offer:
-				if main.chips["you"] > item["cost"] + 300:
+			var items: Array = main.shop_offer if dwarf else Shop.HERO_ITEMS
+			for item in items:
+				if Shop.can_buy(item, main.upgrades) and main.chips["you"] > Shop.price(item, main.upgrades) + 300:
 					main.buy_upgrade(item, func(): pass)
+					if not dwarf:
+						assert(Shop.can_buy(item, main.upgrades) == (item["key"] == "troop_cap" and main.upgrades["troop_cap"] < 2), "shop items are one-time (Bigger Camp twice)")
+						shop_buys += 1
+			if not dwarf and randf() < 0.5 and main.deck_edit_return.is_null():
+				main.close_popup()
+				main.edit_deck(main.show_shop)  # part B #3: the deck screen, back to the shop
+				return false
 			if dwarf:
 				dwarf_visits += 1
 				main.leave_dwarf_shop()
@@ -247,6 +266,7 @@ func _process(_delta):
 						walls_raised, reinforces, main.profile.summary()])
 				print("group attacks picked: %d, auto fights: %d" % [group_attacks, auto_fights])
 				print("effect cards played: ", effects_played)
+				print("shop buys: %d, deck edits: %d, upgrades: %s" % [shop_buys, deck_edits, main.upgrades])
 				print("buy-backs: %d, unlocks: %d, cards in graveyards now: %d / %d" % [buy_backs, unlocks,
 						main.your_deck.graveyard.size(), main.boss_deck.graveyard.size()])
 				print("map pickups: %d, artefacts now: %s" % [pickups, main.artefacts.map(func(a): return a.name)])

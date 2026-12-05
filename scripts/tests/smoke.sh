@@ -10,7 +10,7 @@ start=$(date +%s)
 timeout 300 "$GODOT" --headless --path . --script res://scripts/tests/autoplay_test.gd > "$OUT" 2>&1
 echo "took $(( $(date +%s) - start ))s"
 grep -E "run [0-9] over" "$OUT" | cut -c1-90
-grep -E "decks built:|artefacts used|trouble:|group attacks|betting rounds|effect cards|buy-backs|map pickups|frame limit" "$OUT" | cut -c1-160
+grep -E "decks built:|artefacts used|trouble:|group attacks|betting rounds|effect cards|buy-backs|shop buys|map pickups|frame limit" "$OUT" | cut -c1-160
 if grep -qE "SCRIPT ERROR|Parse Error|Assertion failed|frame limit" "$OUT"; then
 	grep -m 8 -E -A2 "SCRIPT ERROR|Parse Error|Assertion failed" "$OUT"
 	echo "SMOKE TEST FAILED (full log: $OUT)"

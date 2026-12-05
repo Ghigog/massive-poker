@@ -16,7 +16,7 @@ Massive Poker is a silly, Munchkin-style card battler. You play Pietr (gnomes, e
 2. **Build your deck** once, from your hero's collection (see [Troop deck](#the-troop-deck)).
 3. **World map.** Walk to the next boss. Bosses come in biomes; the last boss of a biome is the final boss.
 4. **Fight the boss** (below) until one side loses.
-5. **After a boss falls:** the hero shop. From the second boss on, a Dwarf Shop also stands on the road before each boss. Then back to the map.
+5. **After a boss falls:** the boss reward (unlock a variant), then the shop. From the second boss on, a Dwarf Shop also stands on the road before each boss. Then back to the map.
 6. The run ends when you lose. The biomes don't end: after the final boss comes a new, harder biome.
 
 ### A boss
@@ -102,7 +102,7 @@ After the betting, if nobody folded, you click 1 to 5 cards from your hole cards
 ### Other mana sources
 
 - **Pot bonus.** The winner of the pot gets bonus mana for winning it.
-- **Mana upgrade.** Your hand score, plus the pot bonus, is raised by the hero shop's mana upgrade.
+- **Mana upgrade.** Your hand score, plus the pot bonus, is raised by the shop's mana upgrade.
 - **Boss handicap.** The boss scores its own best hand, but gets only part of the mana. This is the player's main edge.
 - **Forage.** You get a guaranteed amount of mana every poker game, even after a fold.
 - **Folding.**
@@ -345,7 +345,7 @@ There are two currencies. **Chips** are for betting and for shops. **Mana** is f
 | | Chips | Mana |
 |---|---|---|
 | Earned from | winning pots; enemy units your troops kill (a chance per unit); beating a boss; a fresh stake when each new boss appears | scoring hands; the pot bonus; forage; fold consolation; the starting pool at each boss; Chips to Mana |
-| Spent on | bets and blinds; the hero shop and the Dwarf Shop; buying troops back from the graveyard; Chips to Mana | troop cards, reinforcing, effect cards |
+| Spent on | bets and blinds; the shop and the Dwarf Shop; unlocking variants; buying troops back from the graveyard; Chips to Mana | troop cards, reinforcing, effect cards |
 | Lasts | the whole run | one boss (unspent mana carries between poker games, not between bosses) |
 | Running out | you lose, unless you can sell HP (the last resort); the boss loses if it runs out | nothing happens |
 
@@ -381,14 +381,19 @@ There are two currencies. **Chips** are for betting and for shops. **Mana** is f
 
 ### Shops
 
-- Both shops cost chips. They show a few random items per visit, and a dwarf shopkeeper greets you with a random line.
-- **Hero shop**, after every boss.
-- **Dwarf Shop**, before each boss from the second boss on. It sells upgrades for your hero's four starting troops. An upgrade also applies to that troop's variants.
+- Both shops cost chips, and a dwarf shopkeeper greets you with a random line.
+- **Shop**, after every boss. It sells general upgrades. Each can be bought once (Bigger Camp twice, dearer the second time), and you can buy as many as you can afford. You can also **change your deck** here: add unlocked cards, take others out (at least the deck minimum).
+- **Dwarf Shop**, before each boss from the second boss on. It shows a few random upgrades for your hero's four starting troops. An upgrade also applies to that troop's variants.
+- **Magic Mushroom**: it blocks the next attack by a unit on your hero (a hit, a thrown Goblin, a Kondor bite), once per boss fight; it grows back at the next boss. It shows as a red mushroom next to the hero.
 
-| Hero shop item | Cost | Effect |
+| Shop item | Cost | Effect |
 |---|---|---|
-| Combat Training | 50 | +5% mana from scoring hands |
-| Healthy Breakfast | 100 | +40 max HP |
+| Combat Training | 300 | +10% mana from scoring hands |
+| Healthy Breakfast | 300 | +40 max HP |
+| Thick Hides | 600 | +10% HP for all your units |
+| Sharp Steel | 600 | +10% ATK for all your units (bites too) |
+| Magic Mushroom | 500 | Blocks the next attack on your hero, once per boss fight |
+| Bigger Camp | 800, then 1,500 | +1 troop cap (at most twice) |
 
 | Dwarf Shop (Pietr) | Cost | Effect | Dwarf Shop (Goblin King) | Cost | Effect |
 |---|---|---|---|---|---|
@@ -402,7 +407,7 @@ There are two currencies. **Chips** are for betting and for shops. **Mana** is f
 
 | Setting | Value |
 |---|---|
-| Items shown per visit | 3 |
+| Dwarf Shop items shown per visit | 3 |
 | Dwarf Shop from | boss 2 |
 
 ### Artefacts
@@ -444,7 +449,6 @@ A gamble pile, turned off for now.
 **For part B** (the next playtest change list):
 
 1. **Hero passives.** The heroes have none; they differ only in their armies. Part B designs them.
-2. **Hero shop size.** Shops show a few random items per visit, but the hero shop has only 2 items, so it always shows both. Part B adds more.
 3. **Troop upgrades.** The Dwarf Shop only upgrades each hero's four starting troops. Part B moves troop upgrades onto the map, and they must cover all 7 troops of each hero.
 
 **Parked:**
@@ -508,3 +512,4 @@ A gamble pile, turned off for now.
 | 2026-12-05 | Skelly nerf: wheel ATK −22% (23 → 18), hits at most 3 troops of a row, Kondor combo 2× → 1.5× | Part B #8: the wheel was too strong (12-18% of the King's damage from one troop type, hitting up to 6 troops) |
 | 2026-12-05 | Graveyard: dead troops' cards go to the graveyard (boosts lost), which is reshuffled into an empty draw pile; buy one back per buy phase for 2× its mana cost in chips | Part B #1: a dead troop was simply gone; buying back should be expensive and painful |
 | 2026-12-05 | A 4th variant per troop; variants 3 and 4 slightly stronger, locked at the start of a run; after each boss unlock 1 of 2 offered for 100 + 2× mana cost chips; blue shine on their names | Part B #2: something to chase within a run |
+| 2026-12-05 | Shop rework: six one-time upgrades (Combat Training +10% mana 300, Healthy Breakfast +40 HP 300, Thick Hides +10% unit HP 600, Sharp Steel +10% unit ATK 600, Magic Mushroom 500, Bigger Camp +1 cap 800 then 1,500); buy as many as you can afford; change your deck at the shop | Part B #3 |

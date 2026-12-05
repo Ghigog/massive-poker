@@ -192,6 +192,11 @@ func _draw() -> void:
 	else:
 		draw_king(Vector2(5, 30 + HERO_Y), YOUR_COLOUR, "YOU", 1)
 		draw_pietr(Vector2(FIELD_W - 105, 40 + HERO_Y), boss_colour(), "PIETR")
+	# The Magic Mushroom (shop): it blocks the next attack on that hero, once per boss
+	if game.poison.get("you_mushroom", false):
+		draw_mushroom(PLAYER_HERO_SPOT + Vector2(UNIT_SIZE + 8, 40))
+	if game.poison.get("enemy_mushroom", false):
+		draw_mushroom(ENEMY_HERO_SPOT + Vector2(-10, 40))
 	# Poisoned heroes (Bees): a green drop with the damage they take at the end of a fight
 	if game.poison["you"]:
 		draw_poison(PLAYER_HERO_SPOT + Vector2(UNIT_SIZE + 6, 4), game.poison["you"])
@@ -433,6 +438,15 @@ func draw_poison(at: Vector2, amount: int) -> void:
 	draw_circle(at, 9, Color("#2e7d32"))
 	draw_arc(at, 9, 0, TAU, 16, Color("#b9f6ca"), 1.2)
 	text_centered(at, str(amount), 11, Color.WHITE)
+
+
+func draw_mushroom(at: Vector2) -> void:
+	# A little red-capped Magic Mushroom with white spots
+	draw_rect(Rect2(at + Vector2(-4, -2), Vector2(8, 12)), Color("#f5f0e1"))
+	draw_circle(at + Vector2(0, -3), 11, Color("#d32f2f"))
+	draw_rect(Rect2(at + Vector2(-12, -3), Vector2(24, 4)), Color("#f5f0e1"))
+	for spot in [Vector2(-5, -8), Vector2(4, -10), Vector2(0, -4)]:
+		draw_circle(at + spot, 2.2, Color.WHITE)
 
 
 func draw_pietr(p: Vector2, colour: Color, label: String) -> void:

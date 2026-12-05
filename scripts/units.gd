@@ -176,17 +176,18 @@ static func troop_count(army: Array) -> int:
 	return army.filter(func(u): return u.ability != "wall").size()
 
 
-static func field_full(army: Array) -> bool:
-	return troop_count(army) >= MAX_TROOPS
+static func field_full(army: Array, cap := MAX_TROOPS) -> bool:
+	# cap: this side's troop cap (MAX_TROOPS + Bigger Camp, shop.gd; the boss: its bonuses)
+	return troop_count(army) >= cap
 
 
 static func buy_unit(unit_type: Dictionary, army: Array, mana: int, log: Array,
-		owner: String, row := "") -> int:
+		owner: String, row := "", cap := MAX_TROOPS) -> int:
 	if mana < unit_type["cost"]:
 		log.append("Not enough mana.")
 		return mana
-	if field_full(army):
-		log.append("The field is full (%d troops): reinforce a troop instead." % MAX_TROOPS)
+	if field_full(army, cap):
+		log.append("The field is full (%d troops): reinforce a troop instead." % cap)
 		return mana
 	var unit := Unit.new(unit_type, row)
 	army.append(unit)
@@ -336,10 +337,22 @@ static func end_of_fight(army: Array, enemy_army: Array, log := []) -> void:
 				log.append("The Protective Wall crumbles.")
 
 
-static func new_poison() -> Dictionary:
-	# The heroes' poison: {"you": damage per fight, "enemy": ..., "you_turns": fights left
-	# before it wears off, "enemy_turns": ...}. Kept across fights.
-	return {"you": 0, "enemy": 0, "you_turns": 0, "enemy_turns": 0}
+static func new_poison(you_mushroom := false, enemy_mushroom := false) -> Dictionary:
+	# The heroes' state in fights, kept across the fights of a boss: their poison ("you":
+	# damage per fight, "enemy": ..., "you_turns": fights left before it wears off,
+	# "enemy_turns": ...) and the Magic Mushroom ("you_mushroom", "enemy_mushroom": it blocks
+	# the next attack on that hero, once per boss; shop.gd).
+	return {"you": 0, "enemy": 0, "you_turns": 0, "enemy_turns": 0,
+		"you_mushroom": you_mushroom, "enemy_mushroom": enemy_mushroom}
+
+
+static func mushroom_blocks(poison: Dictionary, hero_side: String, attacker: String, log: Array) -> bool:
+	# The Magic Mushroom: blocks this attack on the hero of hero_side, then it's gone.
+	if not poison.get(hero_side + "_mushroom", false):
+		return false
+	poison[hero_side + "_mushroom"] = false
+	log.append("A Magic Mushroom pops up and blocks the %s's attack!" % attacker)
+	return true
 
 
 static func poison_tick(amount: int, turns: int) -> Array:
@@ -505,7 +518,7 @@ static func unit_turn(unit: Unit, attackers: Array, defenders: Array, hero_hp: i
 	if unit.ability == "cure" and unit.turns % CURE_EVERY == 0:
 		cure(unit, attackers, poison, side, log)
 	if unit.bite:
-		var bitten := kondor_bite(unit, defenders, hero_hp, hero_name, log)
+		var bitten := kondor_bite(unit, defenders, hero_hp, hero_name, log, poison, side)
 		hero_hp = bitten[0]
 		loot = bitten[1]
 	unit.charge += 1
@@ -514,7 +527,7 @@ static func unit_turn(unit: Unit, attackers: Array, defenders: Array, hero_hp: i
 	unit.charge = 0
 
 	if unit.ability == "support":
-		hero_hp = kondor_throw(unit, attackers, hero_hp, hero_name, log)
+		hero_hp = kondor_throw(unit, attackers, hero_hp, hero_name, log, poison, side)
 	elif unit.ability == "wheel":
 		loot += wheel_attack(unit, attackers, defenders, log)
 	elif unit.ability == "insult":
@@ -582,6 +595,8 @@ static func hit_hero(unit: Unit, army: Array, hero_hp: int, hero_name: String, l
 	# side: whose unit is hitting; the other hero gets poisoned by Bees.
 	if is_drunk_miss(unit, log):
 		return hero_hp
+	if mushroom_blocks(poison, other_side(side), unit.name, log):
+		return hero_hp
 	var damage := berserk_damage(unit, unit.attack)
 	hero_hp -= damage
 	log.append("%s hits %s for %d damage!" % [unit.name, hero_name, damage])
@@ -599,7 +614,8 @@ static func hit_hero(unit: Unit, army: Array, hero_hp: int, hero_name: String, l
 	return hero_hp
 
 
-static func kondor_throw(kondor: Unit, army: Array, hero_hp: int, hero_name: String, log: Array) -> int:
+static func kondor_throw(kondor: Unit, army: Array, hero_hp: int, hero_name: String, log: Array,
+		poison := {}, side := "enemy") -> int:
 	# The Kondor hurls one Goblin over the battle, straight at the hero. Goodbye, Goblin.
 	var goblins := army.filter(func(unit): return unit.ability == "drunk")
 	if goblins.is_empty():
@@ -607,13 +623,15 @@ static func kondor_throw(kondor: Unit, army: Array, hero_hp: int, hero_name: Str
 	var goblin: Unit = goblins[0]
 	var damage := goblin.attack * THROW_MULTIPLIER
 	army.erase(goblin)
+	if mushroom_blocks(poison, other_side(side), "thrown " + goblin.name, log):
+		return hero_hp
 	log.append("%s throws an %s at %s for %d damage! The Goblin did not survive."
 			% [kondor.name, goblin.name, hero_name, damage])
 	return hero_hp - damage
 
 
 static func kondor_bite(kondor: Unit, defenders: Array, hero_hp: int, hero_name: String,
-		log: Array) -> Array:
+		log: Array, poison := {}, side := "enemy") -> Array:
 	# Every few rounds the Kondor bites your priciest unit (any row), or you if you
 	# have no units. Returns [hero hp, loot dropped].
 	kondor.bite_charge += 1
@@ -621,6 +639,8 @@ static func kondor_bite(kondor: Unit, defenders: Array, hero_hp: int, hero_name:
 		return [hero_hp, 0]
 	kondor.bite_charge = 0
 	if defenders.is_empty():
+		if mushroom_blocks(poison, other_side(side), kondor.name, log):
+			return [hero_hp, 0]
 		log.append("%s bites %s for %d damage! Chomp!" % [kondor.name, hero_name, kondor.bite])
 		return [hero_hp - kondor.bite, 0]
 	var target: Unit = defenders[0]
@@ -801,7 +821,7 @@ static func goblin_wish(army: Array, opponent: Array, boss_level := 1) -> Dictio
 # ---------- AI shopping ----------
 
 static func ai_play(hero_key: String, mana: int, deck: TroopDeck, army: Array, opponent: Array,
-		log: Array, boss_level := 1, fortifies := 1) -> Array:
+		log: Array, boss_level := 1, fortifies := 1, cap := MAX_TROOPS) -> Array:
 	# An AI side plays troop cards from its hand (deck.hand; troop_deck.gd) before a fight:
 	# the troop it wants most, otherwise the priciest it can afford. It saves up if a wanted
 	# troop is in its hand and nearly affordable. With a full field it heals its hurt troops
@@ -814,7 +834,7 @@ static func ai_play(hero_key: String, mana: int, deck: TroopDeck, army: Array, o
 	while true:
 		var troops := deck.hand.filter(func(c): return c.get("kind", "troop") != "effect")
 		var card: Dictionary
-		if field_full(army):  # the cap: reinforce instead (heal the hurt, fortify once)
+		if field_full(army, cap):  # the cap: reinforce instead (heal the hurt, fortify once)
 			var healing := army.any(func(u): return u.ability != "wall" and u.hp < u.max_hp)
 			var result := ai_reinforce(mana, troops, army, log, owner, fortified < fortifies)
 			if result[1] == null:
@@ -840,7 +860,7 @@ static func ai_play(hero_key: String, mana: int, deck: TroopDeck, army: Array, o
 				for other in affordable:
 					if other["cost"] > card["cost"]:
 						card = other
-			mana = buy_unit(card, army, mana, log, owner)
+			mana = buy_unit(card, army, mana, log, owner, "", cap)
 			deck.summoned(card, army.back())  # its card goes to the graveyard when it dies
 		deck.play(card)
 		played.append(card)

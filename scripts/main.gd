@@ -104,6 +104,7 @@ var hero_key := "pietr"         # the hero you play (Units.HEROES)
 var boss_key := "goblin_king"   # the other one: the boss
 var shop_offer := []   # the items the hero shop or Dwarf Shop shows this visit (Shop.offer)
 var reward_offer := []  # part B #2: the locked variants offered after this boss
+var deck_edit_return := Callable()  # where the deck screen goes back to mid-run (shop, oasis)
 var unlocked := []     # part B #2: variants (tiers 3-4) unlocked this run, by name
 var your_cards := []   # the 20 cards you picked on the deck screen (whole run)
 var your_deck: TroopDeck
@@ -622,7 +623,7 @@ func draw_troop_pile(pile: Control, who: String) -> void:
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 12, grey)
 		pile.draw_string(font, Vector2(x, 65), "Grave %d" % deck_of.graveyard.size(),
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 12, grey)
-		if Units.field_full(army):  # C1: troop cards now heal or fortify
+		if Units.field_full(army, your_cap()):  # C1: troop cards now heal or fortify
 			pile.draw_string(font, Vector2(0, 88), "Field full: cards boost", HORIZONTAL_ALIGNMENT_LEFT,
 					-1, 11, Color("#a5d6a7"))
 	pile.tooltip_text = tip
@@ -711,14 +712,36 @@ func toggle_sound() -> void:
 
 # ---------- Shop ----------
 
+func your_cap() -> int:
+	# Your troop cap: MAX_TROOPS + Bigger Camp (part B #3)
+	return Shop.troop_cap(upgrades)
+
+
+func boss_cap() -> int:
+	return Units.MAX_TROOPS
+
+
 func show_shop() -> void:
-	# The hero shop, after every boss: upgrades for you, the hero. Paid with chips.
+	# The shop (part B #3): every general upgrade, each bought once (Bigger Camp twice), as
+	# many as you can afford; and you can change your deck here. Paid with chips.
 	phase = "shop"
 	shop_kind = "hero"
-	open_popup("Hero Shop - you have %d chips" % chips["you"])
-	add_shop_items(shop_offer, show_shop)
+	open_popup("Shop - you have %d chips" % chips["you"])
+	add_shop_items(Shop.HERO_ITEMS, show_shop)
+	make_button(popup_box, "Change your deck (%d cards)" % your_cards.size(), func():
+		close_popup()
+		edit_deck(show_shop))
 	make_button(popup_box, "Continue", leave_shop)
 	refresh()
+
+
+func edit_deck(back: Callable) -> void:
+	# The deck screen again, in the middle of a run (shop, oasis): add unlocked cards, take
+	# others out. At least DECK_MIN cards. Back to where you were when you're done.
+	deck_edit_return = back
+	phase = "deckbuild"
+	refresh()
+	deck_screen.open(TroopDeck.collection(hero_key), your_cards, unlocked)
 
 
 func show_dwarf_shop() -> void:
@@ -734,10 +757,13 @@ func show_dwarf_shop() -> void:
 
 func add_shop_items(items: Array, reopen: Callable) -> void:
 	for item in items:
-		var text := "%s (%d chips)\n%s" % [item["name"], item["cost"], item["description"]]
+		var cost := Shop.price(item, upgrades)
+		var text := "%s (%d chips)\n%s" % [item["name"], cost, item["description"]]
+		if not Shop.can_buy(item, upgrades):
+			text = "%s (bought)\n%s" % [item["name"], item["description"]]
 		var button := make_button(popup_box, text, func(): buy_upgrade(item, reopen))
 		button.custom_minimum_size.x = 380
-		button.disabled = chips["you"] <= item["cost"]
+		button.disabled = chips["you"] <= cost or not Shop.can_buy(item, upgrades)
 
 
 func buy_upgrade(item: Dictionary, reopen: Callable) -> void:
@@ -954,6 +980,11 @@ func show_deck_screen() -> void:
 func deck_chosen(cards: Array) -> void:
 	your_cards = cards
 	write_log(["Your deck: %d cards." % cards.size()])
+	if deck_edit_return.is_valid():  # changed in the middle of a run: back to the shop or oasis
+		var back := deck_edit_return
+		deck_edit_return = Callable()
+		back.call()
+		return
 	show_map()
 
 
@@ -999,7 +1030,8 @@ func on_waypoint_chosen(waypoint: Dictionary) -> void:
 func start_deployment() -> void:
 	# Before the first hand of each boss: a pool of mana for both sides. The boss buys its
 	# army now, you buy yours from your whole deck, then Deal hand starts the first game.
-	poison = Units.new_poison()  # a new boss: the heroes' poison is gone
+	# A new boss: the heroes' poison is gone, the Magic Mushroom (shop) grows back
+	poison = Units.new_poison(upgrades.get("mushroom", 0) > 0)
 	busy = true
 	phase = "deploy"
 	selected = []
@@ -1291,7 +1323,7 @@ func play_card(card: Dictionary) -> void:
 		elif Effects.can_play(card, mana, "you", armies(), chips):
 			play_effect_card(card)
 		return
-	if Units.field_full(army):
+	if Units.field_full(army, your_cap()):
 		waiting_card = null if waiting_card == card else card  # click again: cancel
 		pending_artefact = null
 		refresh()
@@ -1318,7 +1350,7 @@ func summon(card: Dictionary, row: String) -> void:
 	# Play a troop card: one troop on the field; the card is gone for this boss fight.
 	var log := []
 	var before := mana
-	mana = Units.buy_unit(upgraded(card), army, mana, log, "You", row)  # says so if it can't
+	mana = Units.buy_unit(upgraded(card), army, mana, log, "You", row, your_cap())  # says so if it can't
 	if mana < before:
 		your_deck.play(card)
 		your_deck.summoned(card, army.back())  # B1: its card goes to the graveyard when it dies
@@ -1474,7 +1506,7 @@ func boss_plays(log: Array) -> void:
 	# The boss plays cards from its hand of 6: troops first, then effects (they're gone for
 	# this boss fight).
 	var before := hp_snapshot()
-	enemy_mana = Units.ai_play(boss_key, enemy_mana, boss_deck, enemy_army, army, log, boss_level)[0]
+	enemy_mana = Units.ai_play(boss_key, enemy_mana, boss_deck, enemy_army, army, log, boss_level, 1, boss_cap())[0]
 	var hps := {"you": player_hp, "enemy": enemy_hp}
 	enemy_mana = Effects.ai_play_effects(boss_deck, enemy_mana, "enemy", armies(), chips, hps, log,
 			Units.title(boss_name()))
@@ -1580,7 +1612,7 @@ func try_fight() -> void:
 
 func affordable_troops() -> Array:
 	# The troop cards in your hand you could still summon now (the field has room)
-	if not phase in ["deploy", "buy"] or Units.field_full(army) or your_deck == null:
+	if not phase in ["deploy", "buy"] or Units.field_full(army, your_cap()) or your_deck == null:
 		return []
 	return your_deck.troops_in_hand().filter(func(c): return mana >= c["cost"])
 
@@ -1965,7 +1997,7 @@ func update_boss_panel() -> void:
 	lines.append("Biome %d" % Shop.biome(boss_level))
 	lines.append("Max HP %d" % Shop.boss_hp(boss_level))
 	lines.append("Hand mana: %d%%" % Rules.BOSS_MANA_RATE)
-	lines.append("Troops %d / %d" % [Units.troop_count(enemy_army), Units.MAX_TROOPS])
+	lines.append("Troops %d / %d" % [Units.troop_count(enemy_army), boss_cap()])
 	lines.append("Bonuses: none")
 	boss_stats_label.text = "\n".join(PackedStringArray(lines))
 
@@ -2264,7 +2296,7 @@ func update_unit_row() -> void:
 	var shopping := phase in ["deploy", "buy"] and not busy
 	var cards: Array = TroopDeck.display_order(your_deck.hand) if your_deck != null else []
 	var key := "%s|%s|%d|%s|%s|%s" % [phase, shopping, mana, cards.map(func(c): return c["name"]),
-			Units.field_full(army), waiting_card != null]
+			Units.field_full(army, your_cap()), waiting_card != null]
 	if your_deck != null:
 		key += "|%d|%d" % [your_deck.draw_pile.size(), your_deck.played.size()]
 	if key == unit_row_key:
@@ -2315,7 +2347,7 @@ func make_hand_card(card: Dictionary, shopping: bool) -> Button:
 		button.modulate.a = 0.45
 	if card == waiting_card:
 		button.modulate = Color(1.4, 1.2, 0.5)  # waiting for you to click a troop
-	elif not button.disabled and not Units.field_full(army):
+	elif not button.disabled and not Units.field_full(army, your_cap()):
 		# F8: troops you can still summon glow, so you don't forget
 		var glow := button.create_tween().set_loops()
 		glow.tween_property(button, "self_modulate", Color(1.5, 1.35, 0.7), 0.6)

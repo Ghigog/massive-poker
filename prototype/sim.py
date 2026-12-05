@@ -167,8 +167,8 @@ def install_tracking():
         credit(unit, hero_hp - after)
         return after
 
-    def tracked_throw(kondor, army, hero_hp, hero_name, log):
-        after = throw(kondor, army, hero_hp, hero_name, log)
+    def tracked_throw(kondor, army, hero_hp, hero_name, log, *args):
+        after = throw(kondor, army, hero_hp, hero_name, log, *args)
         credit(kondor, hero_hp - after)
         return after
 

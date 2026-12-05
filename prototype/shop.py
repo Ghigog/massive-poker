@@ -12,12 +12,22 @@ NEW_BOSS_CHIPS = 500    # chips you get when each boss after the first appears (
 BOSS_CHIPS = 800        # the first boss's chips...
 BOSS_CHIPS_GROWTH = 100 # ...and how many more each later boss brings (was 200: too many)
 
-# Costs are in chips (50 to 250). The hero shop opens after every boss: upgrades for you.
+# The shop (part B #3): general upgrades, each bought once (Bigger Camp up to twice, dearer
+# the second time: "prices"). You can buy as many different ones as you can afford.
+# Costs are in chips. upgrades[key] adds up "value" for every purchase.
 HERO_ITEMS = [
-    {"name": "Combat Training", "cost": 50, "key": "mana_bonus", "value": 5,
-     "description": "+5% mana from scoring hands"},
-    {"name": "Healthy Breakfast", "cost": 100, "key": "max_hp", "value": 40,
+    {"name": "Combat Training", "cost": 300, "key": "mana_bonus", "value": 10,
+     "description": "+10% mana from scoring hands"},
+    {"name": "Healthy Breakfast", "cost": 300, "key": "max_hp", "value": 40,
      "description": "+40 maximum HP"},
+    {"name": "Thick Hides", "cost": 600, "key": "unit_hp_pct", "value": 10,
+     "description": "+10% HP for all your units"},
+    {"name": "Sharp Steel", "cost": 600, "key": "unit_atk_pct", "value": 10,
+     "description": "+10% ATK for all your units"},
+    {"name": "Magic Mushroom", "cost": 500, "key": "mushroom", "value": 1,
+     "description": "Blocks the next attack on your hero, once per boss fight"},
+    {"name": "Bigger Camp", "cost": 800, "prices": [800, 1500], "limit": 2, "key": "troop_cap",
+     "value": 1, "description": "+1 troop on the field"},
 ]
 
 # The Dwarf Shop is a stop on the road after every boss from boss 2: upgrades for your units.
@@ -69,12 +79,15 @@ SHOP_ITEMS = HERO_ITEMS + PIETR_DWARF_ITEMS + GOBLIN_DWARF_ITEMS
 
 
 def upgraded(unit_type, upgrades):
-    """A copy of a unit type with your shop upgrades added (e.g. gnome_attack)."""
+    """A copy of a unit type with your upgrades added: its own (e.g. gnome_attack), then the
+    shop's percentages for all units (unit_atk_pct, unit_hp_pct)."""
     boosted = dict(unit_type)
     key = unit_type.get("base_key", unit_type.get("key", ""))  # variants share upgrades
     for stat in ("attack", "hp", "bite"):
         if stat in boosted:
             boosted[stat] += upgrades.get(f"{key}_{stat}", 0)
+            pct = upgrades.get("unit_hp_pct" if stat == "hp" else "unit_atk_pct", 0)
+            boosted[stat] = boosted[stat] * (100 + pct) // 100
     if unit_type.get("ability") == "rebirth":
         boosted["rebirth"] = units.REBIRTH_CHANCE + upgrades.get(f"{key}_rebirth", 0)
     return boosted
@@ -128,11 +141,36 @@ def boss_chips(level):
     return BOSS_CHIPS + (level - 1) * BOSS_CHIPS_GROWTH
 
 
+def times_bought(item, upgrades):
+    return upgrades.get(item["key"], 0) // item["value"]
+
+
+def can_buy(item, upgrades):
+    """Shop items are one-time ("limit": 1, Bigger Camp 2); Dwarf Shop items repeat."""
+    limit = item.get("limit", 1 if item in HERO_ITEMS else 99)
+    return times_bought(item, upgrades) < limit
+
+
+def price(item, upgrades):
+    """What the item costs now: Bigger Camp costs more the second time."""
+    if "prices" in item:
+        return item["prices"][min(times_bought(item, upgrades), len(item["prices"]) - 1)]
+    return item["cost"]
+
+
+def troop_cap(upgrades):
+    return units.MAX_TROOPS + upgrades.get("troop_cap", 0)
+
+
 def buy_upgrade(item, chips, upgrades, log):
     """Pay chips for an upgrade. You must keep at least 1 chip. Returns chips left."""
-    if chips <= item["cost"]:
+    if not can_buy(item, upgrades):
+        log.append(f"You already have {item['name']}.")
+        return chips
+    cost = price(item, upgrades)
+    if chips <= cost:
         log.append("Not enough chips (you need to keep at least 1 chip).")
         return chips
-    upgrades[item["key"]] += item["value"]
+    upgrades[item["key"]] = upgrades.get(item["key"], 0) + item["value"]
     log.append(f"Bought {item['name']} ({item['description']})")
-    return chips - item["cost"]
+    return chips - cost
