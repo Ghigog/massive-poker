@@ -11,6 +11,12 @@ const STARTING_POOL := 200    # mana to deploy troops before the first hand of b
 const POOL_GROWTH := 100      # AND the boss, and how many more each later boss (see starting_pool)
 const BOSS_MANA_RATE := 50   # % of its hand score the AI boss gets: the player's edge (sim: ~93% wins at boss 1)
 const MANA_PER_HAND := 10   # guaranteed mana every poker game, even after a fold
+# Last resort (playtest round 2, part B #1): with LAST_RESORT_CHIPS or fewer you may sell
+# SELL_HP of your hero's HP for SELL_HP_CHIPS chips; main.gd does it for you before the
+# fight if you haven't. Never kills you: not offered at SELL_HP HP or less. Player only.
+const LAST_RESORT_CHIPS := 10
+const SELL_HP := 10
+const SELL_HP_CHIPS := 100
 
 # Each hand type gives [base mana, multiplier].
 # Mana = (base + value of the scoring cards) x multiplier.
@@ -36,6 +42,19 @@ const RANK_NAMES := {11: "J", 12: "Q", 13: "K", 14: "A"}
 
 # ---------- Cards ----------
 # A card is a Vector2i: x = rank (2..14, 14 is the ace), y = suit index into SUITS.
+
+static func can_sell_hp(chips: int, hp: int) -> bool:
+	# The last resort: almost out of chips, and enough HP to sell without dying.
+	return chips <= LAST_RESORT_CHIPS and hp > SELL_HP
+
+
+static func sell_hp(chips: int, hp: int, log: Array) -> Array:
+	# Sell SELL_HP of your HP for SELL_HP_CHIPS chips (if allowed). Returns [chips, hp].
+	if not can_sell_hp(chips, hp):
+		return [chips, hp]
+	log.append("Last resort: you sell %d HP for %d chips." % [SELL_HP, SELL_HP_CHIPS])
+	return [chips + SELL_HP_CHIPS, hp - SELL_HP]
+
 
 static func starting_pool(boss_level: int) -> int:
 	# Mana to deploy troops with before the first hand of a boss (you and the boss).

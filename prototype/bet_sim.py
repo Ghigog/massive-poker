@@ -138,6 +138,7 @@ def play(hero_key, bet, level):
             boss_mana += (best_score(hand.hole["enemy"] + hand.board) * rules.BOSS_MANA_RATE // 100
                           + (bonus if hand.winner == "enemy" else 0))
         mana, boss_mana = turns(mana, boss_mana)
+        chips["you"], hps["you"] = rules.sell_hp(chips["you"], hps["you"], [])  # the last resort
         hps["you"], hps["enemy"], _ = units.fight_round(army, enemy, hps["you"], hps["enemy"], [],
                                                         you_first=game % 2 == 1, poison=poison)
         if chips["you"] == 0 or hps["you"] <= 0:

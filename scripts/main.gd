@@ -130,6 +130,7 @@ var raise_slider: HSlider
 var raise_button: Button
 var fight_button: Button
 var auto_button: Button
+var sell_button: Button  # B1: the last resort, sell HP for chips
 var pouch_button: Button  # A2: the artefact pouch, during a fight
 var new_game_button: Button
 var trouble_button: Button
@@ -321,6 +322,13 @@ func build_layout() -> void:
 	auto_button = make_button(actions, "Auto", fight_automatically)
 	auto_button.tooltip_text = "Let your troops pick their own targets for the rest of this fight."
 	colour_button(auto_button, FIGHT_COLOUR)
+	sell_button = make_button(actions, "Sell %d HP
++%d chips" % [Rules.SELL_HP, Rules.SELL_HP_CHIPS],
+			func(): sell_hp())
+	sell_button.tooltip_text = "Last resort: you're almost out of chips. Sell %d of your HP for %d chips.
+If you don't, it happens by itself when the fight starts (never below %d HP)." % [
+			Rules.SELL_HP, Rules.SELL_HP_CHIPS, Rules.SELL_HP + 1]
+	colour_button(sell_button, Color("#ad1457"))
 	pouch_button = make_button(actions, "Pouch", show_pouch)  # A2: your artefacts in a fight
 	pouch_button.tooltip_text = "Your artefacts (found on the map): use them from here during a fight."
 	colour_button(pouch_button, Color("#00838f"))
@@ -1394,6 +1402,19 @@ func show_damage(before: Dictionary) -> void:
 		field.float_damage(BattleField.ENEMY_HERO_SPOT, before["enemy"] - enemy_hp, speed)
 
 
+func sell_hp() -> void:
+	# B1: the last resort. Almost out of chips: sell some HP for chips (see Rules.sell_hp).
+	var log := []
+	var result := Rules.sell_hp(chips["you"], player_hp, log)
+	if result[1] < player_hp:
+		field.float_damage(BattleField.PLAYER_HERO_SPOT, player_hp - result[1], speed)
+		sfx.play("chips_big")
+	chips["you"] = result[0]
+	player_hp = result[1]
+	write_log(log)
+	refresh()
+
+
 func try_fight() -> void:
 	# The Fight! button (F8): if you can still summon troops, ask first.
 	var affordable := affordable_troops()
@@ -1418,6 +1439,8 @@ func affordable_troops() -> Array:
 func fight() -> void:
 	# Group attacks, the sides taking turns (see Units): on your turn you click one of your
 	# troops (all ready units of that type attack), then its target.
+	if Rules.can_sell_hp(chips["you"], player_hp):
+		sell_hp()  # B1: you didn't click it, so the game does (or you'd lose on chips)
 	var you_first := fight_count % 2 == 0  # who strikes first alternates every fight
 	fight_count += 1
 
@@ -1968,6 +1991,8 @@ func update_buttons() -> void:
 	fight_button.disabled = busy or phase != "buy"
 	auto_button.disabled = not (phase == "fighting" and choosing)
 	pouch_button.visible = phase == "fighting"
+	sell_button.visible = phase in ["build", "buy"] and Rules.can_sell_hp(chips["you"], player_hp)
+	sell_button.disabled = busy
 	new_game_button.disabled = busy
 	var shopping := phase in ["deploy", "buy"] and not busy
 

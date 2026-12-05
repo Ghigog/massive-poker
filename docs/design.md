@@ -31,6 +31,7 @@ Massive Poker is a silly, Munchkin-style card battler. You play Pietr (gnomes, e
    6. **End of fight.** Heroes take their poison, insults wear off a little, and Storm, Jungle Juice and the Protective Wall end.
 3. **Win:** the boss reaches 0 HP or runs out of chips.
 4. **Lose:** you reach 0 HP or run out of chips. Running out of chips loses even if the boss fell in the same fight.
+5. **Last resort.** When your chips are almost gone, you can sell some of your hero's HP for chips. If you haven't done it when the fight starts, the game does it for you. It never kills you: with too little HP it isn't offered, and running out of chips ends the run as before. Only the player has it.
 
 ### What resets at each new boss
 
@@ -303,7 +304,7 @@ There are two currencies. **Chips** are for betting and for shops. **Mana** is f
 | Earned from | winning pots; enemy units your troops kill (a chance per unit); beating a boss; a fresh stake when each new boss appears | scoring hands; the pot bonus; forage; fold consolation; the starting pool at each boss; Chips to Mana |
 | Spent on | bets and blinds; the hero shop and the Dwarf Shop; Chips to Mana | troop cards, reinforcing, effect cards |
 | Lasts | the whole run | one boss (unspent mana carries between poker games, not between bosses) |
-| Running out | you lose (and the boss loses if it runs out) | nothing happens |
+| Running out | you lose, unless you can sell HP (the last resort); the boss loses if it runs out | nothing happens |
 
 - **Shops.** You must keep at least 1 chip after a purchase, so every upgrade shrinks your betting stack.
 - **No chip drops** from fold damage or hero retaliation.
@@ -316,6 +317,8 @@ There are two currencies. **Chips** are for betting and for shops. **Mana** is f
 | Drop chance per unit | 5% (cheap), 10% (mid), 15% (expensive) |
 | Boss loot | 250 chips (final boss 750) |
 | Fresh stake at each new boss (from boss 2) | 500 chips |
+| Last resort: offered at | 10 chips or fewer, more than 10 HP |
+| Last resort: trade | 10 HP → 100 chips |
 | Boss chips | 800 at boss 1, +100 per boss |
 
 ## 8. Map, shops and artefacts
@@ -456,3 +459,4 @@ A gamble pile, turned off for now.
 | 2026-12-05 | Boosting shows its result on every troop before you pick one, and floats the gain after | Playtest round 2 (#2): boosting was unclear |
 | 2026-12-05 | Both troop decks are shown on the board with a cards-left counter; the boss's troop cards in hand show face down | Playtest round 2 (#5, #6): the boss's options were invisible |
 | 2026-12-05 | Battle preview in the buy phase: turn order on every troop and an estimated damage line, from the Auto picks | Playtest round 2 (#4): fights were hard to predict |
+| 2026-12-05 | Last resort: almost out of chips, sell 10 HP for 100 chips (automatic before the fight; never kills you; player only) | Part B #1: losing the run on one unlucky all-in felt bad |

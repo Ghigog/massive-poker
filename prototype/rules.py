@@ -16,6 +16,13 @@ POOL_GROWTH = 100           # AND the boss, and how many more each later boss (s
 BOSS_MANA_RATE = 50        # % of its hand score the AI boss gets: the player's edge. The armies
                             # are even, so this decides the difficulty (sim: 50 -> ~93% wins at boss 1)
 MANA_PER_HAND = 10        # guaranteed mana every poker game, even after a fold (sim: python sim.py tune)
+# Last resort (playtest round 2, part B #1): losing every chip on one hand (even with a full
+# house, against a better one) ended the run. With LAST_RESORT_CHIPS or fewer you may sell
+# SELL_HP of your hero's HP for SELL_HP_CHIPS chips; the game does it for you before the
+# fight if you haven't. Never kills you: not offered at SELL_HP HP or less. Player only.
+LAST_RESORT_CHIPS = 10
+SELL_HP = 10
+SELL_HP_CHIPS = 100
 
 # Each hand type gives: (base mana, multiplier).
 # Mana = (base + value of the scoring cards) x multiplier.
@@ -37,6 +44,19 @@ HAND_ORDER = list(HAND_SCORING)  # ["high card", "pair", ...]
 SUITS = ["S", "H", "D", "C"]  # spades, hearts, diamonds, clubs
 SUIT_SYMBOLS = {"S": "♠", "H": "♥", "D": "♦", "C": "♣"}
 RANK_NAMES = {11: "J", 12: "Q", 13: "K", 14: "A"}
+
+
+def can_sell_hp(chips, hp):
+    """The last resort: almost out of chips, and enough HP to sell without dying."""
+    return chips <= LAST_RESORT_CHIPS and hp > SELL_HP
+
+
+def sell_hp(chips, hp, log):
+    """Sell SELL_HP of your HP for SELL_HP_CHIPS chips (if allowed). Returns (chips, hp)."""
+    if not can_sell_hp(chips, hp):
+        return chips, hp
+    log.append(f"Last resort: you sell {SELL_HP} HP for {SELL_HP_CHIPS} chips.")
+    return chips + SELL_HP_CHIPS, hp - SELL_HP
 
 
 def starting_pool(boss_level):
