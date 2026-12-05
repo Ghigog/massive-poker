@@ -17,7 +17,7 @@ const ATTACK_COLOUR := Color("#c62828")
 const HP_COLOUR := Color("#2e7d32")
 const SPEED_COLOUR := Color("#1565c0")
 const ROW_COLOUR := Color("#5d4037")
-const FAMILIES_PER_PAGE := 2   # each troop with its two variants: 6 entries a page
+const FAMILIES_PER_PAGE := 1   # each troop with its three variants: 4 entries a page
 
 var game              # the main scene, for your upgrades
 var spread := 0       # which spread is open: FAMILIES_PER_PAGE troops a page (tab at the bottom)
@@ -252,7 +252,11 @@ func draw_entry(pos: Vector2, width: float, unit_type: Dictionary, yours: bool) 
 				Color(FADED_INK, 0.3), 1)
 		return
 	UnitArt.draw(self, unit_type["name"], frame.get_center() - Vector2(0, 2), 68)
-	draw_string(bold, Vector2(x, pos.y + 24), unit_type["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, INK)
+	if unit_type.get("tier", 0) >= 3:  # the unlockable variants: a blue shine (part B #2)
+		draw_string_outline(bold, Vector2(x, pos.y + 24), unit_type["name"], HORIZONTAL_ALIGNMENT_LEFT,
+				-1, 21, 5, Color(0.3, 0.65, 1.0, 0.45))
+	draw_string(bold, Vector2(x, pos.y + 24), unit_type["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 21,
+			Color("#1565c0") if unit_type.get("tier", 0) >= 3 else INK)
 	# Its role and where it stands, next to the name
 	var rows := " or ".join(PackedStringArray(unit_type["rows"])) + " row"
 	var name_width := bold.get_string_size(unit_type["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x

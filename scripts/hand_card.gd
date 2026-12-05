@@ -43,6 +43,7 @@ func build() -> void:
 	add_child(face)
 	var title := label(face, card["name"], 13)
 	title.custom_minimum_size.y = 17
+	DeckScreen.shine(title, card)  # unlockable variants: blue shine (part B #2)
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	# The picture, in a little frame: a placeholder until Paolo's art arrives
 	var picture := Control.new()

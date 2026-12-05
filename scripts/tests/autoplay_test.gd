@@ -12,6 +12,7 @@ var decks_built := 0
 var cards_bought := 0
 var trouble_uses := 0
 var buy_backs := 0
+var unlocks := 0
 var walls_raised := 0
 var pickups := 0
 var effects_played := {}
@@ -97,7 +98,11 @@ func _process(_delta):
 			var screen: DeckScreen = main.deck_screen
 			assert(screen.visible, "the deck screen should be open")
 			assert(screen.chosen.size() == TroopDeck.DECK_MIN, "the default deck has DECK_MIN cards")
-			var outside: Array = screen.collection.filter(func(c): return not c in screen.chosen)
+			var outside: Array = screen.collection.filter(func(c): return not c in screen.chosen 					and not TroopDeck.is_locked(c, main.unlocked))
+			var locked: Array = screen.collection.filter(func(c): return TroopDeck.is_locked(c, main.unlocked))
+			assert(locked.size() == 14, "variants 3 and 4 start locked")
+			screen.toggle(locked[0])  # part B #2: a locked card can't be taken
+			assert(not locked[0] in screen.chosen, "locked cards stay out")
 			if randf() < 0.7 and not outside.is_empty():
 				screen.toggle(screen.chosen.pick_random())
 				assert(screen.done_button.disabled, "Done needs exactly 20 cards")
@@ -211,6 +216,15 @@ func _process(_delta):
 					main.choose_target(target)
 				assert(main.chosen_group.is_empty(), "the group should have attacked")
 			group_attacks += 1
+		"reward":  # part B #2: unlock one of the two offered variants (if affordable) or skip
+			assert(main.reward_offer.size() == TroopDeck.UNLOCK_CHOICES or main.reward_offer.size() > 0, "two variants offered")
+			var pick: Dictionary = main.reward_offer.pick_random()
+			main.close_popup()
+			if main.chips["you"] > TroopDeck.unlock_price(pick) + 300:
+				main.chips["you"] = TroopDeck.unlock(pick, main.chips["you"], main.unlocked, [])
+				assert(not TroopDeck.is_locked(pick, main.unlocked), "unlocked")
+				unlocks += 1
+			main.show_shop()
 		"shop":
 
 			var dwarf: bool = main.shop_kind == "dwarf"
@@ -233,7 +247,7 @@ func _process(_delta):
 						walls_raised, reinforces, main.profile.summary()])
 				print("group attacks picked: %d, auto fights: %d" % [group_attacks, auto_fights])
 				print("effect cards played: ", effects_played)
-				print("buy-backs: %d, cards in graveyards now: %d / %d" % [buy_backs,
+				print("buy-backs: %d, unlocks: %d, cards in graveyards now: %d / %d" % [buy_backs, unlocks,
 						main.your_deck.graveyard.size(), main.boss_deck.graveyard.size()])
 				print("map pickups: %d, artefacts now: %s" % [pickups, main.artefacts.map(func(a): return a.name)])
 				print("betting rounds played: ", streets_seen.keys())

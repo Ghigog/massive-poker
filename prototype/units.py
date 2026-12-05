@@ -167,28 +167,54 @@ GOBLIN_VARIANTS = [
     variant(HELICOPTER, "Gyrocopter", "gyrocopter", 0.5, attack=62, hp=32),
     variant(HORSEMAN, "Headless Horsewoman", "horsewoman", 0.75, attack=164, hp=62),
 ]
-# Third variants (playtest #3): mostly the other way round, more HP and less attack.
-# They're not in the default deck (deck.DEFAULT_LEFT_OUT): extras you can add to yours.
+# Variants 3 and 4 (part B #2): slightly stronger than the base troop and the first variant,
+# and LOCKED: each run starts without them, and after each boss you may unlock one of two
+# offered (deck.unlock_offer, for deck.unlock_price chips). Their names shine blue.
+# tier: 3 or 4 (deck.is_locked_tier). V3 keeps its old shape (mostly more HP) x1.1; V4 is the
+# base troop x1.12.
+def locked(card, tier):
+    card["tier"] = tier
+    return card
+
+
 PIETR_VARIANTS_3 = [
-    variant(GNOME, "Gnome Shieldbearer", "shieldbearer", 0.7, attack=13, hp=19),
-    variant(ARCHER, "Elven Scout", "elven_scout", 0.2, attack=45, hp=22),
-    variant(PHOENIX, "Ember Phoenix", "ember_phoenix", 0.85, attack=156, hp=30),
-    variant(TURTLE, "Giant Tortoise", "tortoise", 0.3, attack=14, hp=52),
-    variant(FROG, "Tree Frog", "tree_frog", 0.2, attack=29, hp=10),
-    variant(PIRANHA, "Strangler Vine", "strangler_vine", 0.8, attack=40, hp=36),
-    variant(BEAR, "Clockwork Polar Bear", "polar_bear", 0.2, attack=120, hp=60),
+    locked(variant(GNOME, "Gnome Shieldbearer", "shieldbearer", 0.7, attack=14, hp=21), 3),
+    locked(variant(ARCHER, "Elven Scout", "elven_scout", 0.2, attack=50, hp=24), 3),
+    locked(variant(PHOENIX, "Ember Phoenix", "ember_phoenix", 0.85, attack=172, hp=33), 3),
+    locked(variant(TURTLE, "Giant Tortoise", "tortoise", 0.3, attack=15, hp=57), 3),
+    locked(variant(FROG, "Tree Frog", "tree_frog", 0.2, attack=32, hp=11), 3),
+    locked(variant(PIRANHA, "Strangler Vine", "strangler_vine", 0.8, attack=44, hp=40), 3),
+    locked(variant(BEAR, "Clockwork Polar Bear", "polar_bear", 0.2, attack=132, hp=66), 3),
+]
+PIETR_VARIANTS_4 = [
+    locked(variant(GNOME, "Gnome Veteran", "gnome_veteran", 0.12, attack=20, hp=16), 4),
+    locked(variant(ARCHER, "Elven Ranger", "elven_ranger", 0.85, attack=60, hp=20), 4),
+    locked(variant(PHOENIX, "Golden Phoenix", "golden_phoenix", 0.15, attack=148, hp=39), 4),
+    locked(variant(TURTLE, "Iron Turtle", "iron_turtle", 0.6, attack=20, hp=45), 4),
+    locked(variant(FROG, "Royal Battle Frog", "royal_frog", 0.9, attack=27, hp=13), 4),
+    locked(variant(PIRANHA, "King Piranha", "king_piranha", 0.65, attack=54, hp=34), 4),
+    locked(variant(BEAR, "Steam Bear", "steam_bear", 0.08, attack=114, hp=78), 4),
 ]
 GOBLIN_VARIANTS_3 = [
-    variant(GOBLIN, "Rowdy Goblin", "rowdy_goblin", 0.25, attack=38, hp=8),
-    variant(SKELLY, "Skelly Jr", "skelly_jr", 0.3, attack=15, hp=24),
-    variant(KONDOR, "Plump Kondor", "plump_kondor", 0.15, hp=78, bite=115),
-    variant(HARPY, "Old Harpy", "old_harpy", 0.75, attack=29, hp=10),
-    variant(BEES, "Swarm of Hornets", "hornets", 0.5, attack=25, hp=15),
-    variant(HELICOPTER, "War Blimp", "war_blimp", 0.2, attack=52, hp=38),
-    variant(HORSEMAN, "Headless Knight", "headless_knight", 0.3, attack=120, hp=85),
+    locked(variant(GOBLIN, "Rowdy Goblin", "rowdy_goblin", 0.25, attack=42, hp=9), 3),
+    locked(variant(SKELLY, "Skelly Jr", "skelly_jr", 0.3, attack=17, hp=26), 3),
+    locked(variant(KONDOR, "Plump Kondor", "plump_kondor", 0.15, hp=86, bite=127), 3),
+    locked(variant(HARPY, "Old Harpy", "old_harpy", 0.75, attack=32, hp=11), 3),
+    locked(variant(BEES, "Swarm of Hornets", "hornets", 0.5, attack=28, hp=16), 3),
+    locked(variant(HELICOPTER, "War Blimp", "war_blimp", 0.2, attack=57, hp=42), 3),
+    locked(variant(HORSEMAN, "Headless Knight", "headless_knight", 0.3, attack=132, hp=94), 3),
 ]
-PIETR_UNITS += PIETR_VARIANTS + PIETR_VARIANTS_3
-GOBLIN_UNITS += GOBLIN_VARIANTS + GOBLIN_VARIANTS_3
+GOBLIN_VARIANTS_4 = [
+    locked(variant(GOBLIN, "Sozzled Goblin", "sozzled_goblin", 0.45, attack=35, hp=11), 4),
+    locked(variant(SKELLY, "Sir Skelly", "sir_skelly", 0.6, attack=20, hp=20), 4),
+    locked(variant(KONDOR, "Royal Kondor", "royal_kondor", 0.7, hp=73, bite=157), 4),
+    locked(variant(HARPY, "Harpy Queen", "harpy_queen", 0.2, attack=26, hp=15), 4),
+    locked(variant(BEES, "Killer Bees", "killer_bees", 0.15, attack=35, hp=13), 4),
+    locked(variant(HELICOPTER, "Battle Copter", "battle_copter", 0.85, attack=87, hp=29), 4),
+    locked(variant(HORSEMAN, "Headless Duke", "headless_duke", 0.6, attack=157, hp=82), 4),
+]
+PIETR_UNITS += PIETR_VARIANTS + PIETR_VARIANTS_3 + PIETR_VARIANTS_4
+GOBLIN_UNITS += GOBLIN_VARIANTS + GOBLIN_VARIANTS_3 + GOBLIN_VARIANTS_4
 
 
 def family(unit):

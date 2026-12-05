@@ -103,6 +103,8 @@ var shop_kind := ""    # which shop is open: "hero" or "dwarf"
 var hero_key := "pietr"         # the hero you play (Units.HEROES)
 var boss_key := "goblin_king"   # the other one: the boss
 var shop_offer := []   # the items the hero shop or Dwarf Shop shows this visit (Shop.offer)
+var reward_offer := []  # part B #2: the locked variants offered after this boss
+var unlocked := []     # part B #2: variants (tiers 3-4) unlocked this run, by name
 var your_cards := []   # the 20 cards you picked on the deck screen (whole run)
 var your_deck: TroopDeck
 var boss_deck: TroopDeck
@@ -894,6 +896,7 @@ func reset_run() -> void:
 	poison = Units.new_poison()
 	artefacts = []  # found on the map (A1)
 	your_cards = []
+	unlocked = []
 
 	trouble_wait = 0
 	world_map.biome = 1
@@ -945,7 +948,7 @@ func show_deck_screen() -> void:
 	phase = "deckbuild"
 	discover(TroopDeck.collection(hero_key).map(func(c): return c["name"]))
 	refresh()
-	deck_screen.open(TroopDeck.collection(hero_key), TroopDeck.default_deck(hero_key))
+	deck_screen.open(TroopDeck.collection(hero_key), TroopDeck.default_deck(hero_key), unlocked)
 
 
 func deck_chosen(cards: Array) -> void:
@@ -1842,7 +1845,38 @@ func boss_defeated(log: Array) -> void:
 	sfx.play("boss_defeated")
 	sfx.play("essence", 1.2)
 	shop_offer = Shop.offer(Shop.HERO_ITEMS)  # a few items per visit
-	show_shop()
+	show_unlock_reward()
+
+
+func show_unlock_reward() -> void:
+	# Part B #2: the boss reward: unlock one of two locked variants for chips, or skip. Then
+	# on to the shop.
+	reward_offer = TroopDeck.unlock_offer(hero_key, unlocked)
+	var offer := reward_offer
+	if offer.is_empty():
+		show_shop()
+		return
+	phase = "reward"
+	refresh()
+	open_popup("Boss reward: unlock one variant (for this run)")
+	make_label(popup_box, 13, false, "It goes into your collection: add it to your deck at a shop or an oasis.")
+	for card in offer:
+		var price := TroopDeck.unlock_price(card)
+		var button := make_button(popup_box, "%s  (%s variant)\nATK %d  ·  HP %d  ·  %d mana  ·  unlock: %d chips" % [
+				card["name"], card["base"], card.get("bite", card["attack"]), card["hp"], card["cost"], price],
+				func():
+					close_popup()
+					var log := []
+					chips["you"] = TroopDeck.unlock(card, chips["you"], unlocked, log)
+					write_log(log)
+					sfx.play("chips")
+					show_shop())
+		button.custom_minimum_size.x = 440
+		DeckScreen.shine_button(button, card)
+		button.disabled = chips["you"] <= price
+	make_button(popup_box, "No thanks", func():
+		close_popup()
+		show_shop())
 
 
 func start_next_boss() -> void:
@@ -1885,7 +1919,7 @@ func refresh() -> void:
 		"dealing": "Dealing...", "betting": hand.street_name().capitalize() if hand else "",
 		"build": "Build your hand", "buy": "Play cards, then Fight!",
 		"fighting": fight_hint(),
-		"shop": "Visit the Shop", "over": "Game over"}[phase]
+		"shop": "Visit the Shop", "reward": "Boss reward", "over": "Game over"}[phase]
 	var boss_text := "FINAL BOSS" if Shop.is_final_boss(boss_level) else \
 			"Boss %d/%d" % [Shop.boss_in_biome(boss_level), Shop.BOSSES_PER_BIOME]
 	status_label.text = "Biome %d   ·   %s   ·   Hand %d   ·   %s" % [Shop.biome(boss_level),

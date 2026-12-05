@@ -174,7 +174,7 @@ The boss is weaker than you by design:
 - **Variants.** Every troop has two variants: the same troop in another colour, with other attack and HP.
   - A variant keeps its troop's cost, row, cooldown, ability and favourite target.
   - It counts as its troop for favourite targets, Harpy insults, shop upgrades and the AI's wishes.
-  - The second variant mostly trades attack for HP.
+  - Variants 3 and 4 are slightly stronger than the troop and its first variant, and **locked**: every run starts without them (see [Unlocking variants](#unlocking-variants)). Their names have a blue shine.
 
 ### Pietr
 
@@ -182,25 +182,32 @@ The boss is weaker than you by design:
 |---|---|---|---|---|---|---|---|
 | Gnome | — | melee | 25 | 18 | 14 | 1 | Cheap front line |
 | Gnome | Gnome Brawler | melee | 25 | 24 | 11 | 1 | |
-| Gnome | Gnome Shieldbearer | melee | 25 | 13 | 19 | 1 | |
+| Gnome | Gnome Shieldbearer | melee | 25 | 14 | 21 | 1 | Locked (unlock: 150 chips) |
+| Gnome | Gnome Veteran | melee | 25 | 20 | 16 | 1 | Locked (unlock: 150 chips) |
 | Elven Archer | — | ranged | 70 | 54 | 18 | 2 | Back row. Favourite: Bulbous Kondor |
 | Elven Archer | Elven Longbow | ranged | 70 | 66 | 15 | 2 | |
-| Elven Archer | Elven Scout | ranged | 70 | 45 | 22 | 2 | |
+| Elven Archer | Elven Scout | ranged | 70 | 50 | 24 | 2 | Locked (unlock: 240 chips) |
+| Elven Archer | Elven Ranger | ranged | 70 | 60 | 20 | 2 | Locked (unlock: 240 chips) |
 | Phoenix | — | melee | 100 | 132 | 35 | 3 | Front or back. 30% chance to rise again at half HP when it falls. Favourite: Mr Skelly |
 | Phoenix | Frost Phoenix | melee | 100 | 108 | 42 | 3 | |
-| Phoenix | Ember Phoenix | melee | 100 | 156 | 30 | 3 | |
+| Phoenix | Ember Phoenix | melee | 100 | 172 | 33 | 3 | Locked (unlock: 300 chips) |
+| Phoenix | Golden Phoenix | melee | 100 | 148 | 39 | 3 | Locked (unlock: 300 chips) |
 | Turtle | — | tank | 50 | 18 | 40 | 1 | Taunt. Its shell blocks the first wheel hit |
 | Turtle | Snapping Turtle | tank | 50 | 30 | 34 | 1 | |
-| Turtle | Giant Tortoise | tank | 50 | 14 | 52 | 1 | |
+| Turtle | Giant Tortoise | tank | 50 | 15 | 57 | 1 | Locked (unlock: 200 chips) |
+| Turtle | Iron Turtle | tank | 50 | 20 | 45 | 1 | Locked (unlock: 200 chips) |
 | Mini Battle Frog | — | melee | 30 | 24 | 12 | 1 | Every 3rd turn of its own, cures its side's poison (hero too) and still attacks |
 | Mini Battle Frog | Mini Battle Toad | melee | 30 | 18 | 15 | 1 | |
-| Mini Battle Frog | Tree Frog | melee | 30 | 29 | 10 | 1 | |
+| Mini Battle Frog | Tree Frog | melee | 30 | 32 | 11 | 1 | Locked (unlock: 160 chips) |
+| Mini Battle Frog | Royal Battle Frog | melee | 30 | 27 | 13 | 1 | Locked (unlock: 160 chips) |
 | Piranha Plant | — | melee | 60 | 48 | 30 | 2 | |
 | Piranha Plant | Venus Flytrap | melee | 60 | 60 | 25 | 2 | |
-| Piranha Plant | Strangler Vine | melee | 60 | 40 | 36 | 2 | |
+| Piranha Plant | Strangler Vine | melee | 60 | 44 | 40 | 2 | Locked (unlock: 220 chips) |
+| Piranha Plant | King Piranha | melee | 60 | 54 | 34 | 2 | Locked (unlock: 220 chips) |
 | Giant Mechanical Bear | — | tank | 130 | 102 | 70 | 2 | Taunt |
 | Giant Mechanical Bear | Giant Mechanical Panda | tank | 130 | 84 | 80 | 2 | |
-| Giant Mechanical Bear | Clockwork Polar Bear | tank | 130 | 120 | 60 | 2 | |
+| Giant Mechanical Bear | Clockwork Polar Bear | tank | 130 | 132 | 66 | 2 | Locked (unlock: 360 chips) |
+| Giant Mechanical Bear | Steam Bear | tank | 130 | 114 | 78 | 2 | Locked (unlock: 360 chips) |
 
 ### The Goblin King
 
@@ -208,27 +215,45 @@ The boss is weaker than you by design:
 |---|---|---|---|---|---|---|---|
 | Inebriated Goblin | — | melee | 20 | 31 | 10 | 1 | 10% chance to miss (drunk) |
 | Inebriated Goblin | Hungover Goblin | melee | 20 | 23 | 13 | 1 | |
-| Inebriated Goblin | Rowdy Goblin | melee | 20 | 38 | 8 | 1 | |
+| Inebriated Goblin | Rowdy Goblin | melee | 20 | 42 | 9 | 1 | Locked (unlock: 140 chips) |
+| Inebriated Goblin | Sozzled Goblin | melee | 20 | 35 | 11 | 1 | Locked (unlock: 140 chips) |
 | Mr Skelly | — | ranged | 60 | 18 | 18 | 3 | Back row. The wheel hits up to 3 troops of the enemy front row, from the middle out (or the back row if the front is empty) |
 | Mr Skelly | Mrs Skelly | ranged | 60 | 24 | 16 | 3 | |
-| Mr Skelly | Skelly Jr | ranged | 60 | 15 | 24 | 3 | |
+| Mr Skelly | Skelly Jr | ranged | 60 | 17 | 26 | 3 | Locked (unlock: 220 chips) |
+| Mr Skelly | Sir Skelly | ranged | 60 | 20 | 20 | 3 | Locked (unlock: 220 chips) |
 | Bulbous Kondor | — | tank | 100 | 0 (bite 140) | 65 | 2 | Taunt. Throws a Goblin at the enemy hero for 3× the Goblin's ATK (the Goblin dies). While it lives, the wheel rolls into the enemy back row at 1.5× damage. Every 4th turn it bites the priciest enemy unit (or the hero if there are none) |
 | Bulbous Kondor | Bald Kondor | tank | 100 | 0 (bite 172) | 55 | 2 | |
-| Bulbous Kondor | Plump Kondor | tank | 100 | 0 (bite 115) | 78 | 2 | |
+| Bulbous Kondor | Plump Kondor | tank | 100 | 0 (bite 127) | 86 | 2 | Locked (unlock: 300 chips) |
+| Bulbous Kondor | Royal Kondor | tank | 100 | 0 (bite 157) | 73 | 2 | Locked (unlock: 300 chips) |
 | Harpy | — | support | 40 | 23 | 13 | 2 | Insults every enemy Gnome and Elven Archer (variants too): they take 2× damage for this fight and the next 2. Then it pecks one |
 | Harpy | Shrieking Harpy | support | 40 | 16 | 17 | 2 | |
-| Harpy | Old Harpy | support | 40 | 29 | 10 | 2 | |
+| Harpy | Old Harpy | support | 40 | 32 | 11 | 2 | Locked (unlock: 180 chips) |
+| Harpy | Harpy Queen | support | 40 | 26 | 15 | 2 | Locked (unlock: 180 chips) |
 | Swarm of Bees | — | melee | 25 | 31 | 12 | 1 | Every hit adds 1 poison to a unit or hero (see below) |
 | Swarm of Bees | Swarm of Wasps | melee | 25 | 39 | 9 | 1 | |
-| Swarm of Bees | Swarm of Hornets | melee | 25 | 25 | 15 | 1 | |
+| Swarm of Bees | Swarm of Hornets | melee | 25 | 28 | 16 | 1 | Locked (unlock: 150 chips) |
+| Swarm of Bees | Killer Bees | melee | 25 | 35 | 13 | 1 | Locked (unlock: 150 chips) |
 | Helicopter | — | ranged | 70 | 78 | 26 | 2 | Back row |
 | Helicopter | Gyrocopter | ranged | 70 | 62 | 32 | 2 | |
-| Helicopter | War Blimp | ranged | 70 | 52 | 38 | 2 | |
+| Helicopter | War Blimp | ranged | 70 | 57 | 42 | 2 | Locked (unlock: 240 chips) |
+| Helicopter | Battle Copter | ranged | 70 | 87 | 29 | 2 | Locked (unlock: 240 chips) |
 | Headless Horseman | — | melee | 130 | 140 | 73 | 2 | |
 | Headless Horseman | Headless Horsewoman | melee | 130 | 164 | 62 | 2 | |
-| Headless Horseman | Headless Knight | melee | 130 | 120 | 85 | 2 | |
+| Headless Horseman | Headless Knight | melee | 130 | 132 | 94 | 2 | Locked (unlock: 360 chips) |
+| Headless Horseman | Headless Duke | melee | 130 | 157 | 82 | 2 | Locked (unlock: 360 chips) |
 
-Variants leave the Ability cell blank: they have the same ability as their troop.
+Variants leave the Ability cell blank: they have the same ability as their troop. Locked ones show their unlock price.
+
+### Unlocking variants
+
+- After each boss, the reward offers two random locked variants of your hero. You may unlock one, for chips, or skip.
+- An unlocked card joins your collection for the rest of the run. It goes into your deck when you edit your deck (at a shop or an oasis).
+- The boss's deck has no locked variants (for now).
+
+| Setting | Value |
+|---|---|
+| Variants offered per boss | 2 (unlock at most 1) |
+| Unlock price | 100 + 2 × mana cost chips |
 
 ### Poison
 
@@ -261,10 +286,10 @@ Variants leave the Ability cell blank: they have the same ability as their troop
 
 ### The troop deck
 
-- **Collection.** Each hero owns its troop cards (troops and variants) and all the effect cards, one of each.
+- **Collection.** Each hero owns its troop cards (each troop and its three variants, two of them locked at first) and all the effect cards, one of each.
 - **Deck building.** Once per run, after picking your hero, you choose your deck from the collection.
   - There is a minimum size and no maximum, and every card is unique.
-  - The ready-made deck leaves out the third variants and three effect cards (Chips to Mana, Earthquake, Gale).
+  - The ready-made deck leaves out the locked variants and three effect cards (Chips to Mana, Earthquake, Gale).
   - The boss always uses the ready-made deck of its hero.
 - **Hand.** At each new boss the deck is shuffled and you draw a hand for deployment. Before every poker game the hand refills.
 - **On the board.** Each side's troop deck has its own panel: the boss's at the top left, yours at the bottom right, with the cards left to draw (and, for yours, played and in hand). The boss's troop cards in hand show face down, so you can see how many troops it could still play (its effect cards stay hidden).
@@ -288,7 +313,7 @@ Variants leave the Ability cell blank: they have the same ability as their troop
 
 | Setting | Value |
 |---|---|
-| Collection size | 30 (21 troops + 9 effects) |
+| Collection size | 37 (28 troops + 9 effects); 14 of the troops start locked |
 | Deck minimum | 20 |
 | Ready-made deck | 20 (base troops, first variants, 6 effects) |
 | Hand size | 6 |
@@ -482,3 +507,4 @@ A gamble pile, turned off for now.
 | 2026-12-05 | New screen layout: betting left of your row (Fold set apart), hand and fight buttons right of your cards; Pouch and troop deck panels at the bottom; boss troop deck panel top left and a boss stats panel top right; the Pouch button is gone | Part B #2-4: the bottom half was cluttered, Fold was easy to misclick, the corners were empty |
 | 2026-12-05 | Skelly nerf: wheel ATK −22% (23 → 18), hits at most 3 troops of a row, Kondor combo 2× → 1.5× | Part B #8: the wheel was too strong (12-18% of the King's damage from one troop type, hitting up to 6 troops) |
 | 2026-12-05 | Graveyard: dead troops' cards go to the graveyard (boosts lost), which is reshuffled into an empty draw pile; buy one back per buy phase for 2× its mana cost in chips | Part B #1: a dead troop was simply gone; buying back should be expensive and painful |
+| 2026-12-05 | A 4th variant per troop; variants 3 and 4 slightly stronger, locked at the start of a run; after each boss unlock 1 of 2 offered for 100 + 2× mana cost chips; blue shine on their names | Part B #2: something to chase within a run |

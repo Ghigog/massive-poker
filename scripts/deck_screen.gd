@@ -7,11 +7,12 @@ extends Control
 
 signal done(cards: Array)
 
-const CARD_SIZE := Vector2(176, 104)
-const COLUMNS := 6    # cards a row; small sections share a row
+const CARD_SIZE := Vector2(146, 88)
+const COLUMNS := 8    # cards a row (two troops with their variants); small sections share a row
 const GAP := 6
 
 var collection := []   # every card you could take
+var unlocked := []     # part B #2: names of the variants unlocked this run (the rest of tiers 3-4 are locked)
 var chosen := []       # the cards in your deck now
 var buttons := {}      # card name -> its Button
 var counter: Label
@@ -24,8 +25,9 @@ func _init() -> void:
 	hide()
 
 
-func open(cards: Array, starting: Array) -> void:
+func open(cards: Array, starting: Array, unlocked_names := []) -> void:
 	collection = TroopDeck.display_order(cards)  # each troop with its variants
+	unlocked = unlocked_names
 	chosen = starting.duplicate()
 	for child in get_children():
 		remove_child(child)
@@ -133,26 +135,60 @@ func make_card(card: Dictionary) -> Button:
 	var picture := Control.new()
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	picture.position = Vector2(6, 6)
-	picture.custom_minimum_size = Vector2(52, 52)
+	picture.custom_minimum_size = Vector2(44, 44)
 	picture.draw.connect(func():
 		if TroopDeck.is_troop(card):
-			UnitArt.draw(picture, card["name"], Vector2(26, 26), 48)
+			UnitArt.draw(picture, card["name"], Vector2(22, 24), 42)
 		else:
-			UnitArt.draw_effect(picture, card["key"], Vector2(26, 26), 44))
+			UnitArt.draw_effect(picture, card["key"], Vector2(22, 24), 38))
 	button.add_child(picture)
+	var title := Label.new()  # the name: blue shine for the unlockable variants (part B #2)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.position = Vector2(52, 3)
+	title.size = Vector2(CARD_SIZE.x - 55, 18)
+	title.add_theme_font_size_override("font_size", 12)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.text = card["name"]
+	shine(title, card)
+	button.add_child(title)
 	var label := Label.new()
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.position = Vector2(62, 6)
-	label.size = Vector2(CARD_SIZE.x - 68, CARD_SIZE.y - 12)
+	label.position = Vector2(52, 20)
+	label.size = Vector2(CARD_SIZE.x - 56, CARD_SIZE.y - 24)
+	label.add_theme_constant_override("line_spacing", -3)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", 12)
-	label.max_lines_visible = 5  # long effects: the tooltip has the whole text
+	label.max_lines_visible = 4  # long effects: the tooltip has the whole text
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	label.text = card_text(card, false)
+	label.text = card_text(card, false).split("\n", true, 1)[1]  # without the name
 	button.clip_contents = true
 	button.add_child(label)
+	if TroopDeck.is_locked(card, unlocked):  # part B #2: unlocked after a boss, for chips
+		var lock := Label.new()
+		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lock.text = "LOCKED"
+		lock.add_theme_font_size_override("font_size", 13)
+		lock.add_theme_color_override("font_color", Color("#81d4fa"))
+		lock.position = Vector2(CARD_SIZE.x - 60, CARD_SIZE.y - 20)
+		button.add_child(lock)
+		button.tooltip_text = "Locked. After each boss you may unlock one of two offered variants, for chips.\n\n" + button.tooltip_text
 	buttons[card["name"]] = button
 	return button
+
+
+static func shine(label: Label, card: Dictionary) -> void:
+	# The unlockable variants (tiers 3 and 4): a slight blue shine on the name (part B #2)
+	if card.get("tier", 0) >= 3:
+		label.add_theme_color_override("font_color", Color("#b3e5fc"))
+		label.add_theme_color_override("font_outline_color", Color(0.1, 0.55, 1.0, 0.7))
+		label.add_theme_constant_override("outline_size", 4)
+
+
+static func shine_button(button: Button, card: Dictionary) -> void:
+	if card.get("tier", 0) >= 3:
+		button.add_theme_color_override("font_color", Color("#b3e5fc"))
+		button.add_theme_color_override("font_outline_color", Color(0.1, 0.55, 1.0, 0.7))
+		button.add_theme_constant_override("outline_size", 4)
 
 
 static func card_text(card: Dictionary, long: bool) -> String:
@@ -168,6 +204,8 @@ static func card_text(card: Dictionary, long: bool) -> String:
 
 
 func toggle(card: Dictionary) -> void:
+	if TroopDeck.is_locked(card, unlocked):
+		return
 	if card in chosen:
 		chosen.erase(card)
 	else:
@@ -180,6 +218,8 @@ func update() -> void:
 		var button: Button = buttons[card["name"]]
 		var taken: bool = card in chosen
 		button.modulate = Color.WHITE if taken else Color(1, 1, 1, 0.4)
+		if TroopDeck.is_locked(card, unlocked):
+			button.modulate = Color(0.6, 0.7, 0.85, 0.35)
 		var style := StyleBoxFlat.new()
 		style.bg_color = Color("#37474f") if taken else Color("#263238")
 		style.set_corner_radius_all(6)

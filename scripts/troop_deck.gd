@@ -24,9 +24,12 @@ extends RefCounted
 
 const DECK_MIN := 20       # the fewest cards a deck may have (all different, no maximum)
 const HAND_SIZE := 6       # cards in your hand: refilled at the start of every poker game
+const UNLOCK_CHOICES := 2  # part B #2: locked variants offered after each boss (unlock one)
+const UNLOCK_BASE := 100   # unlock price: UNLOCK_BASE + UNLOCK_RATE x the card's mana cost
+const UNLOCK_RATE := 2
 const BUY_BACK_RATE := 2   # chips per mana of cost, to buy a troop card back from the graveyard
 # The default deck (the boss's, and yours until you change it): everything but these
-# three effect cards and the third variants (Units.*_VARIANTS_3): 20 cards
+# three effect cards and the locked variants (tiers 3 and 4): 20 cards
 const DEFAULT_LEFT_OUT := ["Chips to Mana", "Earthquake", "Gale"]
 
 var cards := []         # all the deck's cards
@@ -139,23 +142,55 @@ static func unit_type(hero_key: String, unit_name: String) -> Dictionary:
 
 
 static func collection(hero_key: String) -> Array:
-	# Every card a hero can put in its deck: its 21 troops and the 9 effect cards.
+	# Every card of a hero: its 28 troops (7 types x 4) and the 9 effect cards. Variants 3
+	# and 4 are locked until unlocked (is_locked).
 	return Units.HEROES[hero_key]["units"] + Effects.EFFECT_CARDS
+
+
+static func is_locked(card: Dictionary, unlocked: Array) -> bool:
+	# A tier 3 or 4 variant that hasn't been unlocked this run (unlocked: card names).
+	return card.get("tier", 0) >= 3 and not card["name"] in unlocked
+
+
+static func owned(hero_key: String, unlocked: Array) -> Array:
+	# The cards you may put in your deck now.
+	return collection(hero_key).filter(func(c): return not is_locked(c, unlocked))
+
+
+static func unlock_price(card: Dictionary) -> int:
+	return UNLOCK_BASE + UNLOCK_RATE * card["cost"]
+
+
+static func unlock_offer(hero_key: String, unlocked: Array) -> Array:
+	# The boss reward: UNLOCK_CHOICES random locked variants (fewer if few are left).
+	var still_locked := collection(hero_key).filter(func(c): return is_locked(c, unlocked))
+	still_locked.shuffle()
+	return still_locked.slice(0, UNLOCK_CHOICES)
+
+
+static func unlock(card: Dictionary, chips: int, unlocked: Array, log: Array) -> int:
+	# Pay chips to unlock a variant for this run (keep at least 1 chip). Returns chips.
+	if chips <= unlock_price(card) or card["name"] in unlocked:
+		log.append("Not enough chips (you need to keep at least 1 chip).")
+		return chips
+	unlocked.append(card["name"])
+	log.append("Unlocked %s for %d chips: add it to your deck at a shop or an oasis." % [
+			card["name"], unlock_price(card)])
+	return chips - unlock_price(card)
 
 
 static func default_deck(hero_key: String) -> Array:
 	# A ready-made deck of DECK_MIN cards: the whole collection but DEFAULT_LEFT_OUT and the
-	# third variants.
-	var third: Array = (Units.PIETR_VARIANTS_3 + Units.GOBLIN_VARIANTS_3).map(func(c): return c["name"])
-	return collection(hero_key).filter(func(c): return not c["name"] in DEFAULT_LEFT_OUT and not c["name"] in third)
+	# locked variants (tiers 3 and 4).
+	return collection(hero_key).filter(func(c): return not c["name"] in DEFAULT_LEFT_OUT and c.get("tier", 0) < 3)
 
 
-static func valid_deck(cards: Array, hero_key: String) -> bool:
-	# At least DECK_MIN different cards, all from the hero's collection.
-	var owned: Array = collection(hero_key).map(func(c): return c["name"])
+static func valid_deck(cards: Array, hero_key: String, unlocked := []) -> bool:
+	# At least DECK_MIN different cards, all from the hero's collection and not locked.
+	var yours: Array = owned(hero_key, unlocked).map(func(c): return c["name"])
 	var names := []
 	for c in cards:
-		if c["name"] in names or not c["name"] in owned:
+		if c["name"] in names or not c["name"] in yours:
 			return false
 		names.append(c["name"])
 	return cards.size() >= DECK_MIN
@@ -177,10 +212,10 @@ static func section(card: Dictionary) -> String:
 
 
 static func variant_rank(card: Dictionary) -> int:
-	# 0: a base troop (or an effect card), 1: its first variant, 2: its third card
+	# 0: a base troop (or an effect card), 1: its first variant, 2 and 3: the locked tiers
 	if not card.has("base"):
 		return 0
-	return 2 if card in Units.PIETR_VARIANTS_3 + Units.GOBLIN_VARIANTS_3 else 1
+	return card.get("tier", 2) - 1
 
 
 static func family_name(card: Dictionary) -> String:

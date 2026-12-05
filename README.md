@@ -23,7 +23,7 @@ A run is 6 bosses (the 6th is the final boss), then a new, harder biome. Your pr
 
 ### Units
 
-**Your deck.** Each hero has 30 cards: 21 troops (below, plus two variants of each) and 9 effect cards (Hail, Storm, Gale, Earthquake, Firestorm, Health Potion, Jungle Juice, Protective Wall, Chips to Mana). After choosing your hero you pick at least 20 of them on the deck screen (no maximum; the ready-made deck leaves out the third variants and three effect cards); the boss has its own deck of 20. Both decks are complete from boss 1.
+**Your deck.** Each hero has 37 cards: 28 troops (below, plus three variants of each) and 9 effect cards (Hail, Storm, Gale, Earthquake, Firestorm, Health Potion, Jungle Juice, Protective Wall, Chips to Mana). Variants 3 and 4 of each troop start **locked** (their names shine blue): after each boss you're offered two of them and may unlock one for chips (100 + 2 × its mana cost). After choosing your hero you pick at least 20 unlocked cards on the deck screen (no maximum; the ready-made deck leaves out the locked variants and three effect cards); the boss has its own deck of 20. Both decks are complete from boss 1.
 
 **Effect cards** (played from your hand before a fight, like troops; the boss plays them too):
 
@@ -49,7 +49,7 @@ A run is 6 bosses (the 6th is the final boss), then a new, harder biome. Your pr
 | *Piranha Plant* | Sturdy front-liner | *Helicopter* | Back row |
 | *Giant Mechanical Bear* | Heavy front-liner | *Headless Horseman* | Heavy front-liner |
 
-**Variants.** Every troop also has two variant cards: the same troop in other colours, with slightly different stats (Gnome Brawler, Elven Longbow, Frost Phoenix, Snapping Turtle, Mini Battle Toad, Venus Flytrap, Giant Mechanical Panda; Hungover Goblin, Mrs Skelly, Bald Kondor, Shrieking Harpy, Swarm of Wasps, Gyrocopter, Headless Horsewoman) and a third, mostly sturdier one (Gnome Shieldbearer, Elven Scout, Ember Phoenix, Giant Tortoise, Tree Frog, Strangler Vine, Clockwork Polar Bear; Rowdy Goblin, Skelly Jr, Plump Kondor, Old Harpy, Swarm of Hornets, War Blimp, Headless Knight). 21 troop cards per hero.
+**Variants.** Every troop also has two variant cards: the same troop in other colours, with slightly different stats (Gnome Brawler, Elven Longbow, Frost Phoenix, Snapping Turtle, Mini Battle Toad, Venus Flytrap, Giant Mechanical Panda; Hungover Goblin, Mrs Skelly, Bald Kondor, Shrieking Harpy, Swarm of Wasps, Gyrocopter, Headless Horsewoman) and two slightly stronger, locked ones: a third, mostly sturdier one (Gnome Shieldbearer, Elven Scout, Ember Phoenix, Giant Tortoise, Tree Frog, Strangler Vine, Clockwork Polar Bear; Rowdy Goblin, Skelly Jr, Plump Kondor, Old Harpy, Swarm of Hornets, War Blimp, Headless Knight) and a fourth (Gnome Veteran, Elven Ranger, Golden Phoenix, Iron Turtle, Royal Battle Frog, King Piranha, Steam Bear; Sozzled Goblin, Sir Skelly, Royal Kondor, Harpy Queen, Killer Bees, Battle Copter, Headless Duke). 28 troop cards per hero.
 
 Every unit can attack any enemy unit, in either row, or the enemy hero. Tanks (Turtle, Giant Mechanical Bear, Bulbous Kondor and their variants) and the Protective Wall have **Taunt**: while one is alive, the enemy must attack it first. A unit deals double damage to its favourite target. Your hero has 200 HP, each boss of the first biome 150; a boss fight should take about 6 poker games (~5 minutes).
 
