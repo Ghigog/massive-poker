@@ -340,6 +340,12 @@ func draw_unit(unit: Unit, pos: Vector2) -> void:
 		draw_circle(spot, 9, Color("#fafafa"))
 		draw_arc(spot, 9, 0, TAU, 20, Color("#1565c0") if mine else Color("#c62828"), 2.0)
 		text_centered(spot, str(game.preview["order"][unit]), 11, Color.BLACK)
+	var drunk: bool = unit.drinking or (mine and game.drink_order and unit.ability == "drunk")
+	if drunk:  # B7: a Goblin that drinks this fight: a foaming mug
+		var mug := pos + Vector2(s - 10, 14)
+		draw_rect(Rect2(mug, Vector2(10, 12)), Color("#ffb300"))
+		draw_rect(Rect2(mug - Vector2(1, 3), Vector2(12, 4)), Color.WHITE)
+		draw_arc(mug + Vector2(11, 6), 3.5, -PI / 2, PI / 2, 8, Color("#ffb300"), 2.0)
 	if unit.barrier:  # Pietr's Ace (B5): a shimmering bubble, it takes no damage this fight
 		var shimmer := 0.6 + 0.4 * sin(Time.get_ticks_msec() / 200.0)
 		draw_circle(center, s * 0.58, Color(0.5, 0.9, 1.0, 0.18))

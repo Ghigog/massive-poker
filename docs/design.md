@@ -218,7 +218,7 @@ The boss is weaker than you by design:
 
 | Troop | Variant | Role | Cost | ATK | HP | Cooldown | Ability |
 |---|---|---|---|---|---|---|---|
-| Inebriated Goblin | — | melee | 20 | 31 | 10 | 1 | 10% chance to miss (drunk) |
+| Inebriated Goblin | — | melee | 20 | 31 | 10 | 1 | 10% chance to miss (drunk). Can be made to drink for a fight (see Drinking) |
 | Inebriated Goblin | Hungover Goblin | melee | 20 | 23 | 13 | 1 | |
 | Inebriated Goblin | Rowdy Goblin | melee | 20 | 42 | 9 | 1 | Locked (unlock: 140 chips) |
 | Inebriated Goblin | Sozzled Goblin | melee | 20 | 35 | 11 | 1 | Locked (unlock: 140 chips) |
@@ -259,6 +259,17 @@ Variants leave the Ability cell blank: they have the same ability as their troop
 |---|---|
 | Variants offered per boss | 2 (unlock at most 1) |
 | Unlock price | 100 + 2 × mana cost chips |
+
+### Drinking
+
+- Before a fight, a side can make its Goblins drink (the player with the **Drink!** button; it applies when the fight starts). For that fight every Goblin deals more damage but misses more often.
+- A Goblin the Kondor throws gets the bonus and never misses.
+- The boss makes its Goblins drink when its share of HP is below yours.
+
+| Setting | Value |
+|---|---|
+| Miss chance (sober / drinking) | 10% / 30% |
+| Drinking damage bonus | +50% |
 
 ### Poison
 
@@ -526,3 +537,4 @@ A gamble pile, turned off for now.
 | 2026-12-05 | Boss loot grows: 250, 500, 1,000, 1,000, 1,500, 2,000 chips (bosses 1 to 6); the 500-chip stake stays | Part B #4: shop prices and unlocks grew |
 | 2026-12-05 | Hero passives tied to poker (the boss has them too): Goblin King, scoring hands with a pair score ×2 mana; Pietr, an Ace among the cards that win the pot gives one troop (the player picks) a barrier against all damage for the next fight, no stacking | Part B #5. First sim: the Goblin King's pairs are much stronger (boss 6: King 93% vs Pietr 67%); tune in #10/#11 |
 | 2026-12-05 | Phoenix: in the front row it attacks every fight (ATK 132 every 3 fights → 44 every fight); in the back row it breathes fire every 3 fights instead, 25% of the old attack (33) on every enemy troop; new oasis upgrade Hotter Breath, Phoenix Flames +12 → +4 | Part B #6 |
+| 2026-12-05 | Goblins drink by choice: before a fight, +50% damage and 30% misses (instead of 10%) for that fight; the boss drinks when it's behind on HP | Part B #7: drinking becomes a decision |

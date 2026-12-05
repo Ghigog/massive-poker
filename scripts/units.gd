@@ -16,6 +16,11 @@ const HERO_RETALIATION := 2   # hero fights back so units don't survive indefini
 const FOLD_DAMAGE := 10       # folding hurts the folder's units a little
 
 const DRUNK_MISS := 10        # % chance an Inebriated Goblin misses
+# Drinking (part B #7): before a fight a side may make its Goblins drink (drink): for that
+# fight they deal DRINK_BONUS % more damage but miss DRINK_MISS % of the time. A Goblin the
+# Kondor throws gets the bonus and never misses. The AI drinks when it's losing (ai_drinks).
+const DRINK_BONUS := 50
+const DRINK_MISS := 30
 const THROW_MULTIPLIER := 3   # a thrown Goblin hits your hero for 3x its attack (and dies)
 const WHEEL_COMBO := 150      # % damage when the wheel rolls down a Kondor's back (was 2x)
 const WHEEL_TARGETS := 3      # the wheel hits at most this many troops of the row (part B #8)
@@ -333,6 +338,7 @@ static func end_of_fight(army: Array, enemy_army: Array, log := []) -> void:
 			unit.stunned = false
 			unit.berserk = false
 			unit.barrier = false
+			unit.drinking = false
 			if unit.ability == "wall":
 				units.erase(unit)
 				log.append("The Protective Wall crumbles.")
@@ -588,11 +594,30 @@ static func pick_target(unit: Unit, defenders: Array):
 	return in_line[0] if not in_line.is_empty() else null
 
 
+static func has_goblins(army: Array) -> bool:
+	return army.any(func(u): return u.ability == "drunk")
+
+
+static func drink(army: Array, log: Array, owner: String) -> void:
+	# Before a fight: all of this side's Goblins drink (until the fight ends).
+	var goblins := army.filter(func(u): return u.ability == "drunk")
+	for goblin in goblins:
+		goblin.drinking = true
+	if not goblins.is_empty():
+		log.append("%s pours another round: %d Goblins drink! +%d%% damage, %d%% misses this fight." % [
+				owner, goblins.size(), DRINK_BONUS, DRINK_MISS])
+
+
+static func ai_drinks(own_hp: int, own_max: int, foe_hp: int, foe_max: int) -> bool:
+	# The AI's drinking rule: when its HP share is below the other hero's, take the risk.
+	return float(own_hp) / own_max < float(foe_hp) / foe_max
+
+
 static func is_drunk_miss(unit: Unit, log: Array) -> bool:
 	if unit.ability != "drunk":
 		return false
 	var roll := randi_range(1, 100)
-	if roll > DRUNK_MISS:
+	if roll > (DRINK_MISS if unit.drinking else DRUNK_MISS):
 		return false
 	log.append("%s hiccups and swings at thin air! (rolled %d)" % [unit.name, roll])
 	return true
@@ -644,7 +669,7 @@ static func kondor_throw(kondor: Unit, army: Array, hero_hp: int, hero_name: Str
 	if goblins.is_empty():
 		return hero_hp
 	var goblin: Unit = goblins[0]
-	var damage := goblin.attack * THROW_MULTIPLIER
+	var damage := berserk_damage(goblin, goblin.attack) * THROW_MULTIPLIER  # drinking counts, no miss
 	army.erase(goblin)
 	if mushroom_blocks(poison, other_side(side), "thrown " + goblin.name, log):
 		return hero_hp
@@ -795,9 +820,12 @@ static func harm(target: Unit, damage: int, defenders: Array, log: Array, source
 
 
 static func berserk_damage(unit: Unit, damage: int) -> int:
-	# Jungle Juice: a berserk melee troop deals JUICE_BONUS % more.
+	# Jungle Juice: a berserk melee troop deals JUICE_BONUS % more; a drinking Goblin
+	# DRINK_BONUS % more.
 	if unit.berserk and unit.role == "melee":
-		return damage * (100 + JUICE_BONUS) / 100
+		damage = damage * (100 + JUICE_BONUS) / 100
+	if unit.drinking:  # a Goblin made to drink (part B #7)
+		damage = damage * (100 + DRINK_BONUS) / 100
 	return damage
 
 

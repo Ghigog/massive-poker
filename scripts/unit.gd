@@ -31,6 +31,7 @@ var stunned := false      # Storm: sits out the next fight
 var berserk := false      # Jungle Juice: melee deals Units.JUICE_BONUS % more next fight
 var turns := 0            # turns it has had (the Frog cures every Units.CURE_EVERY)
 var barrier := false
+var drinking := false     # a Goblin made to drink: more damage, more misses (this fight)
 var fire := 0             # the Phoenix's fire breath (back row, part B #6)      # Pietr's passive: blocks all damage for the next fight
 
 

@@ -14,6 +14,7 @@ var trouble_uses := 0
 var buy_backs := 0
 var unlocks := 0
 var barriers := 0
+var drinks := 0
 var shop_buys := 0
 var deck_edits := 0
 var walls_raised := 0
@@ -211,7 +212,14 @@ func _process(_delta):
 					assert(main.your_deck.hand.size() == hand_before + 1, "bought-back card in hand")
 					assert(main.graveyard_button.disabled, "one buy-back per buy phase")
 					buy_backs += 1
+			var drank := false
+			if main.drink_button.visible and randf() < 0.5:  # B7: the Goblins drink this fight
+				main.toggle_drink()
+				drank = true
 			main.fight()
+			if drank:
+				assert(main.army.filter(func(u): return u.ability == "drunk").all(func(u): return u.drinking), "Goblins drink")
+				drinks += 1
 		"fighting":
 			if not main.choosing:
 				return false
@@ -278,7 +286,7 @@ func _process(_delta):
 						walls_raised, reinforces, main.profile.summary()])
 				print("group attacks picked: %d, auto fights: %d" % [group_attacks, auto_fights])
 				print("effect cards played: ", effects_played)
-				print("shop buys: %d, deck edits: %d, barriers given: %d, upgrades: %s" % [shop_buys, deck_edits, barriers, main.upgrades])
+				print("shop buys: %d, deck edits: %d, barriers given: %d, drinks: %d, upgrades: %s" % [shop_buys, deck_edits, barriers, drinks, main.upgrades])
 				print("buy-backs: %d, unlocks: %d, cards in graveyards now: %d / %d" % [buy_backs, unlocks,
 						main.your_deck.graveyard.size(), main.boss_deck.graveyard.size()])
 				print("map pickups: %d, artefacts now: %s" % [pickups, main.artefacts.map(func(a): return a.name)])

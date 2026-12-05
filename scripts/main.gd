@@ -97,6 +97,8 @@ var waiting_card = null    # a card waiting for you to click one of your troops:
 var preview := {}  # #4: the next fight as Auto would play it (Units.preview_fight), in the buy phase
 var bought_back := false  # B1: one buy-back from the graveyard per buy phase
 var graveyard_button: Button  # B1: in your troop deck panel
+var drink_order := false  # B7: you told your Goblins to drink: they do when the fight starts
+var drink_button: Button
 var barrier_pending := false  # B5: Pietr won the pot with an Ace: click a troop to shield it
 var fresh_troops := {}  # your troops played since the last fight -> their card (#3: take back or move)
                            # on a full field (heal / fortify, C1) or the Health Potion
@@ -365,6 +367,11 @@ func build_layout() -> void:
 			[auto_button, FIGHT_COLOUR], [deal_button, GO_COLOUR], [sell_button, Color("#ad1457")]]:
 		pair[0].custom_minimum_size = BLOCK_BUTTON
 		colour_button(pair[0], pair[1])
+	drink_button = make_button(actions, "Drink!", toggle_drink)
+	drink_button.custom_minimum_size = BLOCK_BUTTON
+	drink_button.tooltip_text = "Make your Goblins drink for the next fight: +%d%% damage, but they miss %d%% of the time (instead of %d%%)." % [
+			Units.DRINK_BONUS, Units.DRINK_MISS, Units.DRUNK_MISS]
+	colour_button(drink_button, Color("#8d6e63"))
 	actions.add_child(make_gamble_pile())  # Look for Trouble: hidden for now
 
 	# Bottom (B3): your artefact pouch, your hand of cards (built by update_unit_row), your
@@ -1641,6 +1648,13 @@ func buy_back(card: Dictionary) -> void:
 	refresh()
 
 
+func toggle_drink() -> void:
+	# B7: your Goblins drink when the fight starts (click again: they don't)
+	drink_order = not drink_order
+	sfx.play("card_select" if drink_order else "card_deselect")
+	refresh()
+
+
 func sell_hp() -> void:
 	# B1: the last resort. Almost out of chips: sell some HP for chips (see Rules.sell_hp).
 	var log := []
@@ -1678,6 +1692,14 @@ func affordable_troops() -> Array:
 func fight() -> void:
 	# Group attacks, the sides taking turns (see Units): on your turn you click one of your
 	# troops (all ready units of that type attack), then its target.
+	var drinks := []  # B7: Goblins drink: yours if you said so, the boss's when it's losing
+	if drink_order:
+		Units.drink(army, drinks, "You")
+	drink_order = false
+	if Units.has_goblins(enemy_army) and Units.ai_drinks(enemy_hp, Shop.boss_hp(boss_level), player_hp,
+			Rules.PLAYER_HP + upgrades["max_hp"]):
+		Units.drink(enemy_army, drinks, Units.title(boss_name()))
+	write_log(drinks)
 	if barrier_pending:  # B5: you didn't pick: your priciest troop gets the barrier
 		barrier_pending = false
 		var shielded := Units.ai_barrier(army)
@@ -2294,6 +2316,8 @@ func update_buttons() -> void:
 	auto_button.disabled = not (phase == "fighting" and choosing)
 	sell_button.visible = phase in ["build", "buy"] and Rules.can_sell_hp(chips["you"], player_hp)
 	sell_button.disabled = busy
+	drink_button.visible = phase == "buy" and Units.has_goblins(army)
+	drink_button.text = "Goblins drink!\n(click: sober)" if drink_order else "Drink!"
 	graveyard_button.visible = your_deck != null and phase in ["deploy", "dealing", "betting", "build", "buy", "fighting"]
 	graveyard_button.text = "Bought back" if bought_back else "Graveyard: buy back"
 	graveyard_button.disabled = busy or phase != "buy" or bought_back or your_deck == null \

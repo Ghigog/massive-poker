@@ -147,6 +147,10 @@ def play(hero_key, bet, level):
                 unit = units.ai_barrier(armies[hand.winner])
                 if unit:
                     units.give_barrier(unit, [], key)
+        if units.ai_drinks(hps["you"], rules.PLAYER_HP, hps["enemy"], shop.boss_hp(level)):
+            units.drink(army, [], "you")  # drinking (part B #7): when losing
+        if units.ai_drinks(hps["enemy"], shop.boss_hp(level), hps["you"], rules.PLAYER_HP):
+            units.drink(enemy, [], "boss")
         chips["you"], hps["you"] = rules.sell_hp(chips["you"], hps["you"], [])  # the last resort
         hps["you"], hps["enemy"], _ = units.fight_round(army, enemy, hps["you"], hps["enemy"], [],
                                                         you_first=game % 2 == 1, poison=poison)

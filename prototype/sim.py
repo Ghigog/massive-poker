@@ -110,6 +110,11 @@ def play(hero_key, strategy, level):
         buys.append(played)
         hp, boss_hp = hps["you"], hps["enemy"]  # Firestorm
         # The side that strikes first alternates every fight (you start)
+        # Drinking (part B #7): each side's Goblins drink when that side is losing on HP
+        if units.ai_drinks(hps["you"], rules.PLAYER_HP, hps["enemy"], shop.boss_hp(level)):
+            units.drink(army, [], "you")
+        if units.ai_drinks(hps["enemy"], shop.boss_hp(level), hps["you"], rules.PLAYER_HP):
+            units.drink(enemy, [], "boss")
         TRACK["seen"].update(army + enemy)
         hp, boss_hp, _ = units.fight_round(army, enemy, hp, boss_hp, [],
                                            you_first=game % 2 == 1, poison=poison)

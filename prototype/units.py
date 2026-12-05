@@ -37,6 +37,11 @@ HERO_RETALIATION = 2   # hero fights back so units don't survive indefinitely
 FOLD_DAMAGE = 10       # every troop of the folder takes this: stops permafolding when ahead (bet_sim.py)
 
 DRUNK_MISS = 10        # % chance an Inebriated Goblin misses
+# Drinking (part B #7): before a fight a side may make its Goblins drink (drink): for that
+# fight they deal DRINK_BONUS % more damage but miss DRINK_MISS % of the time. A Goblin the
+# Kondor throws gets the bonus and never misses. The AI drinks when it's losing (ai_drinks).
+DRINK_BONUS = 50
+DRINK_MISS = 30
 THROW_MULTIPLIER = 3   # a thrown Goblin hits your hero for 3x its attack (and dies)
 WHEEL_COMBO = 150      # % damage when the wheel rolls down a Kondor's back (was 2x, before
                        # that 3x: too strong once armies got big)
@@ -269,6 +274,7 @@ class Unit:
         self.berserk = False   # Jungle Juice: melee deals JUICE_BONUS % more next fight
         self.turns = 0        # turns it has had (the Frog cures every CURE_EVERY)
         self.barrier = False  # Pietr's passive: blocks all damage for the next fight
+        self.drinking = False  # a Goblin made to drink: more damage, more misses (this fight)
 
 
 
@@ -412,7 +418,7 @@ def end_of_fight(*armies, log=None):
     for army in armies:
         for unit in list(army):
             unit.weakened = max(0, unit.weakened - 1)
-            unit.stunned = unit.berserk = unit.barrier = False
+            unit.stunned = unit.berserk = unit.barrier = unit.drinking = False
             if unit.ability == "wall":
                 army.remove(unit)
                 if log is not None:
@@ -671,11 +677,30 @@ def pick_target(unit, defenders):
     return (acted or in_line or [None])[0]
 
 
+def has_goblins(army):
+    return any(u.ability == "drunk" for u in army)
+
+
+def drink(army, log, owner):
+    """Before a fight: all of this side's Goblins drink (until the fight ends)."""
+    goblins = [u for u in army if u.ability == "drunk"]
+    for goblin in goblins:
+        goblin.drinking = True
+    if goblins:
+        log.append(f"{owner} pours another round: {len(goblins)} Goblins drink! "
+                   f"+{DRINK_BONUS}% damage, {DRINK_MISS}% misses this fight.")
+
+
+def ai_drinks(own_hp, own_max, foe_hp, foe_max):
+    """The AI's drinking rule: when its HP share is below the other hero's, take the risk."""
+    return own_hp / own_max < foe_hp / foe_max
+
+
 def is_drunk_miss(unit, log):
     if unit.ability != "drunk":
         return False
     roll = random.randint(1, 100)
-    if roll > DRUNK_MISS:
+    if roll > (DRINK_MISS if unit.drinking else DRUNK_MISS):
         return False
     log.append(f"{unit.name} hiccups and swings at thin air! (rolled {roll})")
     return True
@@ -723,7 +748,7 @@ def kondor_throw(kondor, army, hero_hp, hero_name, log, poison=None, side="enemy
     if not goblins:
         return hero_hp
     goblin = goblins[0]
-    damage = goblin.attack * THROW_MULTIPLIER
+    damage = berserk_damage(goblin, goblin.attack) * THROW_MULTIPLIER  # drinking counts, no miss
     army.remove(goblin)
     if mushroom_blocks(poison, other_side(side), f"thrown {goblin.name}", log):
         return hero_hp
@@ -867,9 +892,12 @@ def ai_barrier(army):
 
 
 def berserk_damage(unit, damage):
-    """Jungle Juice: a berserk melee troop deals JUICE_BONUS % more."""
+    """Jungle Juice: a berserk melee troop deals JUICE_BONUS % more; a drinking Goblin
+    DRINK_BONUS % more."""
     if unit.berserk and unit.role == "melee":
-        return damage * (100 + JUICE_BONUS) // 100
+        damage = damage * (100 + JUICE_BONUS) // 100
+    if unit.drinking:  # a Goblin made to drink (part B #7)
+        damage = damage * (100 + DRINK_BONUS) // 100
     return damage
 
 
