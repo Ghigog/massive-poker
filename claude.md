@@ -78,6 +78,7 @@ Exact numbers live in the code (see Files). This section is about mechanics.
 - You can take screenshots, run the game, etc.
 - Work on a feature branch; update README.md to match what's being committed.
 - Don't add Co-Authored-By or any Claude attribution lines to commit messages or PR descriptions.
+- docs/design.md is the source of truth for the game's design. When a change alters how the game works, update it in the same commit and add a line to its decision log. Meeting notes and plan docs are history: don't update them.
 
 ## Current status (Dec 2026)
 - Playable in Godot with hero choice, 20-card decks built once per run (branch `feature/meeting-changes`).

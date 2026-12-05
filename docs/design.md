@@ -1,0 +1,449 @@
+# Massive Poker: design
+
+The single source of truth for how the game is meant to work. Where the game and this file disagree, one of them is wrong: fix it or add it to [Open questions](#10-open-questions).
+
+Exact balance numbers live in the tables only, so they are easy to update.
+
+## 1. Pitch
+
+Massive Poker is a silly, Munchkin-style card battler. You play Pietr (gnomes, elves and a monocled turtle) or the Goblin King (drunk goblins, a skeleton with a wheel, a bulbous condor), and the other one is the boss. Every round you play a hand of heads-up No-Limit Texas Hold'em against the boss. Then you score your cards Balatro-style for mana, spend the mana on troop and effect cards from your deck, and watch the two armies brawl. Beat a biome's bosses to clear it, then move on to a harder one. A run takes about an hour.
+
+## 2. Core loop
+
+### A run
+
+1. **Pick a hero.** The other hero becomes the boss for the whole run.
+2. **Build your deck** once, from your hero's collection (see [Troop deck](#the-troop-deck)).
+3. **World map.** Walk to the next boss. Bosses come in biomes; the last boss of a biome is the final boss.
+4. **Fight the boss** (below) until one side loses.
+5. **After a boss falls:** the hero shop. From the second boss on, a Dwarf Shop also stands on the road before each boss. Then back to the map.
+6. The run ends when you lose. The biomes don't end: after the final boss comes a new, harder biome.
+
+### A boss
+
+1. **Deployment.** Both sides get a starting pool of mana, both decks are reshuffled to full, and each side draws a hand. The boss plays its cards first. You play cards from your hand, then press **Deal hand**.
+2. **Poker games**, repeated until the boss is beaten or you are:
+   1. Both hands refill.
+   2. One hand of Hold'em with four betting rounds (see [Poker](#3-poker)).
+   3. **Scoring.** If nobody folded, you pick 1 to 5 cards (yours and the table's) and score them for mana. The boss scores its best hand automatically.
+   4. **Buy.** Both sides play cards from their hands with mana: troops, reinforcements and effects. The boss plays right after scoring.
+   5. **Fight.** The armies take turns attacking (see [Fights](#fights)).
+   6. **End of fight.** Heroes take their poison, insults wear off a little, and Storm, Jungle Juice and the Protective Wall end.
+3. **Win:** the boss reaches 0 HP or runs out of chips.
+4. **Lose:** you reach 0 HP or run out of chips. Running out of chips loses even if the boss fell in the same fight.
+
+### What resets at each new boss
+
+| Thing | At a new boss |
+|---|---|
+| Your HP | back to full |
+| Your army and the boss's army | cleared |
+| Your mana and the boss's mana | back to 0, then the starting pool |
+| Both decks | full again and shuffled |
+| Hero poison | cured |
+| Your chips | kept, plus a fresh stake from the second boss on |
+
+## 3. Poker
+
+### Rules
+
+- Heads-up No-Limit Texas Hold'em with the standard rules and a fresh 52-card deck every game. These are plain playing cards, separate from the troop deck.
+- The dealer alternates every game. The dealer posts the small blind and acts first before the flop. The big blind acts first after the flop.
+- Four betting rounds: pre-flop, flop, turn and river.
+- On your turn you can fold, check, call, bet or raise.
+  - A bet must be at least the big blind.
+  - A raise must add at least as much as the last bet or raise in that round.
+  - There is no cap on the number of raises, and going all-in is always allowed.
+  - If a bet can't be fully called, the uncalled part goes back.
+- The best 5 out of 7 cards wins the pot; a tie splits it. If one side folds, the other side takes the pot.
+- Bet buttons: min, half pot, pot, all-in, or any amount with the slider.
+
+### The boss's betting
+
+- It bets according to its hand strength, and is more careful when the table looks scary.
+- It calls according to pot odds. It is tuned slightly optimistic, so big raises don't scare it off too easily.
+- It bluffs now and then, and sometimes calls anyway when the price looks too high.
+- When it is hurt, it folds less if it holds most of the chips and more if it is short.
+- It re-raises only a limited number of times per round. This is an AI choice, not a rule.
+
+| Setting | Value |
+|---|---|
+| Your starting chips (run start) | 800 |
+| Blinds | 5 / 10 |
+| Boss re-raises per betting round | 2 |
+| Boss bluff chance | 8% |
+| Boss "call anyway" chance | 20% |
+
+### Scoring (mana)
+
+After the betting, if nobody folded, you click 1 to 5 cards from your hole cards and the table. Only the cards that make the hand count: a pair scores 2 cards, high card scores 1.
+
+**Mana = (base + value of the scoring cards) × mult.** High card's value is halved, so it buys almost nothing. Your best possible pick glows gold.
+
+| Hand | Base | Mult |
+|---|---|---|
+| High card | 0 | 1 |
+| Pair | 5 | 2 |
+| Two pair | 10 | 2 |
+| Three of a kind | 10 | 3 |
+| Straight | 15 | 4 |
+| Flush | 15 | 4 |
+| Full house | 20 | 5 |
+| Four of a kind | 30 | 6 |
+| Straight flush | 50 | 8 |
+
+| Card | Value |
+|---|---|
+| 2 to 10 | face value |
+| J, Q, K | 10 |
+| A | 11 |
+
+### Other mana sources
+
+- **Pot bonus.** The winner of the pot gets bonus mana for winning it.
+- **Mana upgrade.** Your hand score, plus the pot bonus, is raised by the hero shop's mana upgrade.
+- **Boss handicap.** The boss scores its own best hand, but gets only part of the mana. This is the player's main edge.
+- **Forage.** You get a guaranteed amount of mana every poker game, even after a fold.
+- **Folding.**
+  - Nobody scores a hand.
+  - The side that stayed in gets a small consolation.
+  - Every troop of the side that folded takes fold damage. This stops "fold whenever you're ahead" from being the best strategy.
+
+| Setting | Value |
+|---|---|
+| Pot bonus | pot ÷ 10 |
+| Boss share of its hand score | 50% |
+| Forage (you only) | 10 per poker game |
+| Fold consolation | 10 |
+| Fold damage to each of the folder's troops | 10 |
+
+### Feedback
+
+- **Folds:** a big red FOLD stamp appears, and the folded cards turn grey.
+- **Showdown:** a banner names the winner and their hand. The winning 5 cards are outlined green (you) or red (boss).
+- **Boss bets:** each bet shows as a small, medium or large pile of chips.
+
+## 4. Heroes
+
+| | Pietr | The Goblin King |
+|---|---|---|
+| Army style | Sturdy all-rounders, two favourite-target counters, a shell tank | Cheap drunk swarm, area wheel, a condor that combos with both |
+| Home (map start) | Gnome village | Goblin camp |
+
+- **Passives: none.** The heroes differ only in their armies.
+- **Your HP** is the same whichever hero you play. Every boss in a biome has the same HP, except the final boss.
+- **Hero retaliation.** Both heroes fight back: a unit that hits a hero takes a little damage in return.
+
+The boss is weaker than you by design:
+- It gets only part of its hand score (see [Scoring](#scoring-mana)).
+- At the first boss it deploys with a slightly smaller pool. The gap closes a little at every boss.
+
+| Setting | Value |
+|---|---|
+| Your HP | 200 |
+| Boss HP (biome 1) | 150 |
+| Hero retaliation | 2 damage |
+| Boss deployment pool vs yours | −50 at boss 1, +25 per boss after |
+
+## 5. Troops
+
+### Rules for all troops
+
+- **Role** decides where a troop stands: melee, ranged, tank or support.
+- **Rows.** Most troops have a fixed row; the Phoenix can stand in either. Rows matter for the wheel and the formation, not for targeting.
+- **Cooldown.** How often a troop attacks:
+  - Cooldown 1: every fight. Cooldown 3: every third fight.
+  - A new troop is ready at once.
+  - Each troop shows READY or "in N".
+- **Taunt.** Tanks and the Protective Wall have Taunt. While an enemy unit with Taunt is alive, only Taunt units can be attacked.
+- **Favourite target.** A troop deals double damage to its favourite target.
+- **Variants.** Every troop has two variants: the same troop in another colour, with other attack and HP.
+  - A variant keeps its troop's cost, row, cooldown, ability and favourite target.
+  - It counts as its troop for favourite targets, Harpy insults, shop upgrades and the AI's wishes.
+  - The second variant mostly trades attack for HP.
+
+### Pietr
+
+| Troop | Variant | Role | Cost | ATK | HP | Cooldown | Ability |
+|---|---|---|---|---|---|---|---|
+| Gnome | — | melee | 25 | 18 | 14 | 1 | Cheap front line |
+| Gnome | Gnome Brawler | melee | 25 | 24 | 11 | 1 | |
+| Gnome | Gnome Shieldbearer | melee | 25 | 13 | 19 | 1 | |
+| Elven Archer | — | ranged | 70 | 54 | 18 | 2 | Back row. Favourite: Bulbous Kondor |
+| Elven Archer | Elven Longbow | ranged | 70 | 66 | 15 | 2 | |
+| Elven Archer | Elven Scout | ranged | 70 | 45 | 22 | 2 | |
+| Phoenix | — | melee | 100 | 132 | 35 | 3 | Front or back. 30% chance to rise again at half HP when it falls. Favourite: Mr Skelly |
+| Phoenix | Frost Phoenix | melee | 100 | 108 | 42 | 3 | |
+| Phoenix | Ember Phoenix | melee | 100 | 156 | 30 | 3 | |
+| Turtle | — | tank | 50 | 18 | 40 | 1 | Taunt. Its shell blocks the first wheel hit |
+| Turtle | Snapping Turtle | tank | 50 | 30 | 34 | 1 | |
+| Turtle | Giant Tortoise | tank | 50 | 14 | 52 | 1 | |
+| Mini Battle Frog | — | melee | 30 | 24 | 12 | 1 | Every 3rd turn of its own, cures its side's poison (hero too) and still attacks |
+| Mini Battle Frog | Mini Battle Toad | melee | 30 | 18 | 15 | 1 | |
+| Mini Battle Frog | Tree Frog | melee | 30 | 29 | 10 | 1 | |
+| Piranha Plant | — | melee | 60 | 48 | 30 | 2 | |
+| Piranha Plant | Venus Flytrap | melee | 60 | 60 | 25 | 2 | |
+| Piranha Plant | Strangler Vine | melee | 60 | 40 | 36 | 2 | |
+| Giant Mechanical Bear | — | tank | 130 | 102 | 70 | 2 | Taunt |
+| Giant Mechanical Bear | Giant Mechanical Panda | tank | 130 | 84 | 80 | 2 | |
+| Giant Mechanical Bear | Clockwork Polar Bear | tank | 130 | 120 | 60 | 2 | |
+
+### The Goblin King
+
+| Troop | Variant | Role | Cost | ATK | HP | Cooldown | Ability |
+|---|---|---|---|---|---|---|---|
+| Inebriated Goblin | — | melee | 20 | 31 | 10 | 1 | 10% chance to miss (drunk) |
+| Inebriated Goblin | Hungover Goblin | melee | 20 | 23 | 13 | 1 | |
+| Inebriated Goblin | Rowdy Goblin | melee | 20 | 38 | 8 | 1 | |
+| Mr Skelly | — | ranged | 60 | 23 | 18 | 3 | Back row. The wheel hits the whole enemy front row (or the back row if the front is empty) |
+| Mr Skelly | Mrs Skelly | ranged | 60 | 31 | 16 | 3 | |
+| Mr Skelly | Skelly Jr | ranged | 60 | 19 | 24 | 3 | |
+| Bulbous Kondor | — | tank | 100 | 0 (bite 140) | 65 | 2 | Taunt. Throws a Goblin at the enemy hero for 3× the Goblin's ATK (the Goblin dies). While it lives, the wheel rolls into the enemy back row at 2× damage. Every 4th turn it bites the priciest enemy unit (or the hero if there are none) |
+| Bulbous Kondor | Bald Kondor | tank | 100 | 0 (bite 172) | 55 | 2 | |
+| Bulbous Kondor | Plump Kondor | tank | 100 | 0 (bite 115) | 78 | 2 | |
+| Harpy | — | support | 40 | 23 | 13 | 2 | Insults every enemy Gnome and Elven Archer (variants too): they take 2× damage for this fight and the next 2. Then it pecks one |
+| Harpy | Shrieking Harpy | support | 40 | 16 | 17 | 2 | |
+| Harpy | Old Harpy | support | 40 | 29 | 10 | 2 | |
+| Swarm of Bees | — | melee | 25 | 31 | 12 | 1 | Every hit adds 1 poison to a unit or hero (see below) |
+| Swarm of Bees | Swarm of Wasps | melee | 25 | 39 | 9 | 1 | |
+| Swarm of Bees | Swarm of Hornets | melee | 25 | 25 | 15 | 1 | |
+| Helicopter | — | ranged | 70 | 78 | 26 | 2 | Back row |
+| Helicopter | Gyrocopter | ranged | 70 | 62 | 32 | 2 | |
+| Helicopter | War Blimp | ranged | 70 | 52 | 38 | 2 | |
+| Headless Horseman | — | melee | 130 | 140 | 73 | 2 | |
+| Headless Horseman | Headless Horsewoman | melee | 130 | 164 | 62 | 2 | |
+| Headless Horseman | Headless Knight | melee | 130 | 120 | 85 | 2 | |
+
+Variants leave the Ability cell blank: they have the same ability as their troop.
+
+### Poison
+
+- Each sting adds 1 to the poison.
+- A poisoned unit takes its poison as damage at the start of each of its turns. A poisoned hero takes it at the end of each fight.
+- Poison wears off a set number of ticks after the last sting. A new sting resets the count.
+- The Frog cures its whole side, hero included.
+- Hero poison is cured at each new boss.
+
+| Setting | Value |
+|---|---|
+| Poison lasts after the last sting | 3 ticks |
+
+### Fights
+
+- **Turns.** The sides take turns, and who strikes first alternates every fight.
+- **Your turn.**
+  1. Pick a troop type: every ready unit of that type attacks together.
+  2. Pick a target: any enemy unit in either row, or the enemy hero (Taunt permitting).
+  - Wheel, Kondor and Harpy groups need no target.
+  - Units that weren't needed to finish off the target stay ready for a later turn.
+- The fight ends when every unit has acted.
+- **Auto** lets the AI pick your attacks for the rest of the fight.
+- **The AI's choice** (the boss, Auto and the sim):
+  - Group: the wheel first, then support, then the hardest-hitting group.
+  - Target: its favourite, else the priciest unit it can kill, else the enemy hero, else the weakest unit.
+  - Bees sting the toughest unit that isn't poisoned yet.
+- **Formation** is cosmetic. Each row fills from the middle outward: cheap melee, then melee, then tanks.
+
+### The troop deck
+
+- **Collection.** Each hero owns its troop cards (troops and variants) and all the effect cards, one of each.
+- **Deck building.** Once per run, after picking your hero, you choose your deck from the collection.
+  - There is a minimum size and no maximum, and every card is unique.
+  - The ready-made deck leaves out the third variants and three effect cards (Chips to Mana, Earthquake, Gale).
+  - The boss always uses the ready-made deck of its hero.
+- **Hand.** At each new boss the deck is shuffled and you draw a hand for deployment. Before every poker game the hand refills.
+- **Playing a card** costs its mana. A played card is gone until the next boss. Unplayed cards stay in your hand.
+- **Field cap.** Each side can have only so many troops on the field. The Protective Wall doesn't count toward the cap.
+- **Boosting (reinforce).** Playing a troop card when your field is full doesn't add a troop. Instead you pick one of your troops:
+  - If it's hurt, it heals to full.
+  - If it's unhurt, it is fortified: its max HP grows.
+  - Either way it costs the card's mana.
+  - The boss heals its hurt troops, and fortifies at most once per poker game.
+- **When troops die** they are gone for good; another troop needs another card. A dead Phoenix may rise again instead. Units your troops kill can drop chips (see [Economy](#7-economy)).
+
+| Setting | Value |
+|---|---|
+| Collection size | 30 (21 troops + 9 effects) |
+| Deck minimum | 20 |
+| Ready-made deck | 20 (base troops, first variants, 6 effects) |
+| Hand size | 6 |
+| Field cap (per side) | 6 troops |
+| Fortify | +25% max HP |
+
+## 6. Effect cards
+
+- Effect cards are played from your hand before a fight, like troops, and are gone once played.
+- The boss plays its effect cards after its troops.
+
+| Card | Mana | Effect | The boss plays it when |
+|---|---|---|---|
+| Hail | 30 | 3 damage to every enemy troop | you have 2+ troops |
+| Storm | 40 | Enemy ranged troops sit out the next fight ("GROUNDED") | you have a ranged troop |
+| Gale | 35 | Every enemy troop loses 1 charge (attacks a fight later) | you have 3+ troops |
+| Earthquake | 30 | 4 damage to every troop, both sides | you have 2+ more troops than it |
+| Firestorm | 20 | 6 damage to the enemy hero | always |
+| Health Potion | 25 | One of your troops back to full HP (click the card, then the troop) | one of its troops is at half HP or less |
+| Jungle Juice | 40 | Your melee troops deal +50% damage next fight | it has 2+ melee troops |
+| Protective Wall | 40 | A 20 HP wall with Taunt for the next fight; doesn't attack, not counted in the cap, one at a time | you have 2+ troops |
+| Chips to Mana | 0 | 10 chips become 5 mana | it has more than 400 chips |
+
+## 7. Economy
+
+There are two currencies. **Chips** are for betting and for shops. **Mana** is for cards. Neither converts into the other, except through the Chips to Mana card.
+
+| | Chips | Mana |
+|---|---|---|
+| Earned from | winning pots; enemy units your troops kill (a chance per unit); beating a boss; a fresh stake when each new boss appears | scoring hands; the pot bonus; forage; fold consolation; the starting pool at each boss; Chips to Mana |
+| Spent on | bets and blinds; the hero shop and the Dwarf Shop; Chips to Mana | troop cards, reinforcing, effect cards |
+| Lasts | the whole run | one boss (unspent mana carries between poker games, not between bosses) |
+| Running out | you lose (and the boss loses if it runs out) | nothing happens |
+
+- **Shops.** You must keep at least 1 chip after a purchase, so every upgrade shrinks your betting stack.
+- **No chip drops** from fold damage or hero retaliation.
+
+| Setting | Value |
+|---|---|
+| Starting pool (you, boss 1) | 200 mana |
+| Starting pool growth | +100 per boss |
+| Chips dropped by a killed unit | 25 |
+| Drop chance per unit | 5% (cheap), 10% (mid), 15% (expensive) |
+| Boss loot | 250 chips (final boss 750) |
+| Fresh stake at each new boss (from boss 2) | 500 chips |
+| Boss chips | 800 at boss 1, +100 per boss |
+
+## 8. Map, shops and artefacts
+
+### Map
+
+- A top-down road of waypoints. You start at home and click the next waypoint to walk to the next boss.
+- After each boss the road forks in two. Both branches lead to the next boss, so for now the choice is scenery, except for the artefact pickup.
+- **Biomes.** Each biome is a run of bosses with its own land, colours and place names. The last boss of a biome is the final boss: more HP, bigger loot. Each new biome raises boss HP.
+- The map flips when you play the Goblin King: you start at the goblin camp and end at Pietr's village.
+
+| Setting | Value |
+|---|---|
+| Bosses per biome | 6 |
+| Final boss HP | ×1.5 |
+| HP per later biome | ×1.25 per biome |
+
+### Shops
+
+- Both shops cost chips. They show a few random items per visit, and a dwarf shopkeeper greets you with a random line.
+- **Hero shop**, after every boss.
+- **Dwarf Shop**, before each boss from the second boss on. It sells upgrades for your hero's four starting troops. An upgrade also applies to that troop's variants.
+
+| Hero shop item | Cost | Effect |
+|---|---|---|
+| Combat Training | 50 | +5% mana from scoring hands |
+| Healthy Breakfast | 100 | +40 max HP |
+
+| Dwarf Shop (Pietr) | Cost | Effect | Dwarf Shop (Goblin King) | Cost | Effect |
+|---|---|---|---|---|---|
+| Pointier Hats | 100 | +6 Gnome ATK | Stronger Grog | 100 | +6 Goblin ATK |
+| Gnome Beards | 150 | +3 Gnome HP | Iron Helmets | 150 | +3 Goblin HP |
+| Leaf Armour | 150 | +4 Archer HP | Spare Bones | 150 | +4 Skelly HP |
+| Fancier Arrows | 200 | +12 Archer ATK | Heavier Wheel | 200 | +6 wheel damage |
+| Phoenix Flames | 200 | +12 Phoenix ATK | Kondor Snacks | 150 | +10 Kondor HP |
+| Phoenix Ashes | 250 | +10% rebirth chance | Sharper Beak | 200 | +24 Kondor bite |
+| Polished Shell | 100 | +10 Turtle HP | Ruder Words | 100 | +5 Harpy HP |
+
+| Setting | Value |
+|---|---|
+| Items shown per visit | 3 |
+| Dwarf Shop from | boss 2 |
+
+### Artefacts
+
+- You start a run with none, find them on the map, and keep them for the run.
+- Each artefact can be used once per poker game.
+- In a fight, the **Pouch** button lists your artefacts.
+
+| Artefact | Effect | Where |
+|---|---|---|
+| Lens of Truth | During the betting, shows the table cards still to come | One branch of the first fork of each biome (skipped if you already have it) |
+
+### Look for Trouble (hidden)
+
+A gamble pile, turned off for now.
+- Pick 1 of 3 face-down cards.
+- If it's the highest card, you win mana and chips and get full HP.
+- Otherwise your whole army runs away.
+- It can be used once every few poker games, during the buy phase.
+
+| Setting | Value |
+|---|---|
+| Win | +150 mana, +200 chips, full HP |
+| Cooldown | 4 poker games |
+
+## 9. Progression
+
+| Lasts for | What |
+|---|---|
+| One boss | HP (refilled each boss), mana, both armies, both decks' played and drawn cards, hero poison |
+| One run | your hero, your deck, chips, shop upgrades, artefacts, the boss count |
+| Permanent (profile) | heroes you can play (both from the start), runs started, furthest boss reached, final bosses beaten; settings such as volume |
+
+- A run in progress is not saved; only the profile is.
+- There are no card unlocks for now. Permanent profile unlocks are planned but not designed.
+
+## 10. Open questions
+
+**Conflicts between the code and the docs** (the code is described above):
+
+1. **Hero passives.** The design brief asks for hero passives; the code has none. The heroes differ only in their armies (and the shared hero retaliation).
+2. **"Unlockable" troops.** CLAUDE.md (Units) still calls the Frog, Piranha Plant, Bear, Bees, Helicopter and Horseman "unlockable", and code comments say the same. All troops are in the collection from the start, and unlocks were removed.
+3. **"More units join at later bosses."** The README says this; the code has every card available from boss 1.
+4. **Fight length.**
+   - The README says a boss takes "about 10 poker games at most".
+   - The plan's target is ~5 minutes or ~6 poker games.
+   - The latest sim gives 3–6.
+5. **Attack scaling.** CLAUDE.md explains the attack ×6 and HP numbers "with the 4-troop cap". The cap is now 6, and the stats weren't retuned.
+6. **Collection and deck size.** The meeting set 20 troops + 10 effects = 30, from a merged pool of 10 troop types. The code has 21 per-hero troops + 9 effects = 30, with a minimum deck of 20 and no maximum. The plan overruled the merged pool. Is the 10th effect card still wanted?
+7. **Hand size.** The meeting and plan say draw 5. The code has 6 (playtest #4).
+8. **Field cap.** The meeting and plan say 4. The code has 6 (playtest #4).
+9. **Artefacts in fights.** The meeting says artefacts are usable during the fight. In the code the Pouch only lists them; the Lens works during the betting.
+10. **Look for Trouble.** The meeting describes a risky move with big payoffs (swap troops, wipe out the enemy, end the game). The hidden code version is a 1-in-3 card pick that gives mana, chips and HP.
+11. **AI wishes "from boss 2".** The boss AI's comments say it only wants Turtles (Pietr) or Harpies (Goblin King) from boss 2. The code ignores the boss level.
+12. **Hero shop size.** Shops "show 3 random items per visit", but the hero shop has only 2 items, so it always shows both.
+13. **Dwarf Shop coverage.** It only upgrades the four starting troops of each hero. The Frog, Piranha Plant, Bear, Bees, Helicopter and Horseman have no upgrades.
+14. **Profile.** A code comment in the profile says card unlocks "last one run". There are no card unlocks.
+15. **Lens of Truth per biome.** The map says the first fork of each biome holds a Lens, but it's skipped once you have one, so there is only ever one per run.
+
+**Still undecided** (from the meeting and plan):
+
+16. Whether the troop cards' unique tricks come later for the newer troops.
+17. The gamble pile / Look for Trouble redesign.
+18. More artefacts.
+19. Permanent profile unlocks.
+20. Shopkeeper details.
+21. Who Pietr is (lore).
+
+## 11. Decision log
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-04 | Poker is heads-up No-Limit Texas Hold'em with all 4 betting rounds, using a separate standard deck | Meeting: real Hold'em; poker cards aren't part of deck building |
+| 2026-12-04 | "Points" are renamed "mana" | Meeting (D3) |
+| 2026-12-04 | Every unit, archers included, can hit any row or the enemy hero; Taunt units must be hit first | Meeting (C2); Taunt keeps tanks meaningful |
+| 2026-12-04 | Shield wall stance and Protective Wall merge into one Taunt wall card | Plan (C2): they overlapped |
+| 2026-12-04 | Troop cap per side; a troop card on a full field heals or fortifies instead | Meeting (C1): cluttered battlefield, fights too long |
+| 2026-12-04 | Poison lasts a few ticks after the last sting, then wears off | Meeting (C3): poison lasted forever |
+| 2026-12-04 | No merged troop pool: each hero keeps its own 7 troops plus colour/stat variants | Plan (D4): keeps each army's synergies |
+| 2026-12-04 | A deck screen once per run; no unlock system for now | Plan (D1) |
+| 2026-12-04 | A hand refilled every poker game; played cards are gone for that boss; the deck resets each boss. This replaces the buy row | Plan (D2) |
+| 2026-12-04 | 9 effect cards; the 10th slot is dropped for now | Plan (D5/D6) |
+| 2026-12-04 | Artefacts are found on the map and used once per poker game; the free troop swap (Forward March) is gone | Meeting (A1/A2) |
+| 2026-12-04 | Look for Trouble is hidden behind a flag, not deleted | Meeting (C5): not designed yet |
+| 2026-12-04 | Deployment stays; a Deal hand button shows only during it | Playtest after F9 |
+| 2026-12-04 | Target: a boss takes about 5 minutes / 6 poker games | Plan (B1) |
+| 2026-12-04 | Attacks ×6, player HP 200, boss HP 150 | B1/B2 (interim): fights were too long with the cap |
+| 2026-12-04 | Goblin King troops get ×1.3 ATK and HP; Healthy Breakfast +40 HP | B1/B2: the heroes were uneven in the sim |
+| 2026-12-04 | Forage kept, lowered from 15 to 10 | B3 |
+| 2026-12-04 | Fold damage raised from 2 to 10 | B4: in the betting sim, folding while ahead was the best strategy |
+| 2026-12-04 | Boss chips grow +100 per boss (was +200); +500 chips when each boss after the first appears | Too many boss chips; you need a stake to keep betting |
+| 2026-12-04 | A dwarf shopkeeper behind the shop counter | Meeting (S1) |
+| 2026-12-05 | A third variant per troop: 30-card collection, deck of 20 or more, no maximum | Playtest feedback #3 |
+| 2026-12-05 | Field cap 4 → 6, hand 5 → 6 (no retune) | Playtest feedback #4 |
+| 2026-12-05 | Ready-made and boss decks: base troops, first variants and 6 effects (20 cards) | Playtest feedback #3 |
+| 2026-12-05 | Cards grouped by type (melee, ranged, tank, support, effect) with a border colour per type | Playtest feedback #2 |
+| 2026-12-05 | docs/design.md is the source of truth for the design; meeting notes and plans are history | One place to look |
