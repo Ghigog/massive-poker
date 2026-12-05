@@ -66,17 +66,13 @@ func build() -> void:
 	help.add_theme_font_size_override("font_size", 13)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(help)
-	# One box per section (melee, ranged, tanks, support, effect cards): a coloured header
-	# over its cards. Small sections sit side by side.
-	var flow := HFlowContainer.new()
-	flow.custom_minimum_size.x = COLUMNS * CARD_SIZE.x + (COLUMNS - 1) * GAP
-	flow.add_theme_constant_override("h_separation", GAP)
-	flow.add_theme_constant_override("v_separation", 4)
-	page.add_child(flow)
-	for section in TroopDeck.SECTIONS:
-		var cards := collection.filter(func(c): return TroopDeck.section(c) == section)
-		if not cards.is_empty():
-			flow.add_child(make_section(section, cards))
+	# Two blocks (#7): troops, then effect cards, under their own titles with a line between.
+	# Inside, one box per section (melee, ranged, tanks, support): a coloured header over its
+	# cards. Small sections sit side by side.
+	var troop_sections := TroopDeck.SECTIONS.filter(func(s): return s != "effect")
+	add_block(page, "Troops", troop_sections)
+	page.add_child(HSeparator.new())
+	add_block(page, "Effects", ["effect"])
 	var bottom := HBoxContainer.new()
 	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
 	bottom.add_theme_constant_override("separation", 16)
@@ -92,13 +88,31 @@ func build() -> void:
 	bottom.add_child(done_button)
 
 
-func make_section(section: String, cards: Array) -> VBoxContainer:
+func add_block(page: VBoxContainer, title: String, sections: Array) -> void:
+	var cards := collection.filter(func(c): return TroopDeck.section(c) in sections)
+	var heading := Label.new()
+	heading.text = "%s (%d)" % [title, cards.size()]
+	heading.add_theme_font_size_override("font_size", 20)
+	page.add_child(heading)
+	var flow := HFlowContainer.new()
+	flow.custom_minimum_size.x = COLUMNS * CARD_SIZE.x + (COLUMNS - 1) * GAP
+	flow.add_theme_constant_override("h_separation", GAP)
+	flow.add_theme_constant_override("v_separation", 4)
+	page.add_child(flow)
+	for section in sections:
+		var in_section := cards.filter(func(c): return TroopDeck.section(c) == section)
+		if not in_section.is_empty():
+			flow.add_child(make_section(section, in_section, sections.size() > 1))
+
+
+func make_section(section: String, cards: Array, with_header := true) -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 2)
 	var header := Label.new()
 	header.text = "%s (%d)" % [TroopDeck.SECTION_TITLES[section], cards.size()]
 	header.add_theme_font_size_override("font_size", 16)
 	header.add_theme_color_override("font_color", TroopDeck.SECTION_COLOURS[section])
+	header.visible = with_header  # the Effects block has its own title
 	box.add_child(header)
 	var grid := GridContainer.new()
 	grid.columns = min(COLUMNS, cards.size())

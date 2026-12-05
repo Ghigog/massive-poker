@@ -1943,8 +1943,30 @@ func update_unit_row() -> void:
 		info = "Field full (%d):\na troop card heals\nor fortifies" % Units.MAX_TROOPS
 	var piles := make_label(unit_row, 12, false, info)
 	piles.custom_minimum_size.x = 120
-	for card in cards:
+	# Troops first, then effect cards, with a labelled divider between them (#7)
+	var troops := cards.filter(func(c): return TroopDeck.is_troop(c))
+	var effects := cards.filter(func(c): return not TroopDeck.is_troop(c))
+	for card in troops:
 		unit_row.add_child(make_hand_card(card, shopping))
+	if not troops.is_empty() and not effects.is_empty():
+		unit_row.add_child(make_hand_divider())
+	for card in effects:
+		unit_row.add_child(make_hand_card(card, shopping))
+
+
+func make_hand_divider() -> Control:
+	# A gold line with "EFFECTS" written up it, between the troop and effect cards of your hand.
+	var divider := Control.new()
+	divider.custom_minimum_size = Vector2(22, HandCard.SIZE.y)
+	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	divider.draw.connect(func():
+		var colour: Color = TroopDeck.SECTION_COLOURS["effect"]
+		divider.draw_line(Vector2(4, 4), Vector2(4, HandCard.SIZE.y - 4), colour, 2)
+		var font := divider.get_theme_default_font()
+		divider.draw_set_transform(Vector2(18, HandCard.SIZE.y / 2 + 30), -PI / 2)
+		divider.draw_string(font, Vector2.ZERO, "EFFECTS", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, colour)
+		divider.draw_set_transform(Vector2.ZERO))
+	return divider
 
 
 func make_hand_card(card: Dictionary, shopping: bool) -> Button:
