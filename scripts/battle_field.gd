@@ -219,6 +219,12 @@ func _draw() -> void:
 	for unit in spots:
 		draw_unit(unit, spots[unit])
 
+	# The troop limit, always shown (C3): "Troops 4 / 6" in each side's top corner
+	if game.phase in ["deploy", "dealing", "betting", "build", "buy", "fighting"]:
+		draw_troop_count(Vector2(8, 22), Units.troop_count(game.army), game.your_cap(), HORIZONTAL_ALIGNMENT_LEFT)
+		draw_troop_count(Vector2(FIELD_W - 8, 22), Units.troop_count(game.enemy_army), game.boss_cap(),
+				HORIZONTAL_ALIGNMENT_RIGHT)
+
 	# The boss's new troops (F7): a pulsing orange glow and a NEW tag until the fight starts
 	new_units = new_units.filter(func(u): return u in game.enemy_army)
 	if not new_units.is_empty():
@@ -370,6 +376,17 @@ func draw_unit(unit: Unit, pos: Vector2) -> void:
 	for dot in unit.bite_cooldown:
 		var fill := Color("#ff1744") if dot < unit.bite_charge else Color("#555555")
 		draw_circle(Vector2(pos.x + 3 + dot * 7 + 2.5, bottom + 45), 2.5, fill)
+
+
+func draw_troop_count(at: Vector2, count: int, cap: int, align: int) -> void:
+	# A little dark pill: "Troops 4 / 6", gold when the field is full
+	var text := "Troops %d / %d" % [count, cap]
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 14
+	var x := at.x if align == HORIZONTAL_ALIGNMENT_LEFT else at.x - w
+	var pill := Rect2(Vector2(x, at.y - 16), Vector2(w, 22))
+	draw_rect(pill, Color(0, 0, 0, 0.45))
+	draw_string(font, Vector2(x + 7, at.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14,
+			Color.GOLD if count >= cap else Color.WHITE)
 
 
 func draw_boost(unit: Unit, at: Vector2, width: float) -> void:

@@ -328,7 +328,7 @@ Variants leave the Ability cell blank: they have the same ability as their troop
 - **On the board.** Each side's troop deck has its own panel: the boss's at the top left, yours at the bottom right, with the cards left to draw (and, for yours, played and in hand). The boss's troop cards in hand show face down, so you can see how many troops it could still play (its effect cards stay hidden).
 - **Playing a card** costs its mana. A played card is gone until the next boss. Unplayed cards stay in your hand.
 - **Take back or move.** Until the fight starts (or, in deployment, until the first hand is dealt), a troop you just played can be taken back: full mana refund, card back in your hand. A troop that can stand in either row (the Phoenix) can be moved to the other row instead. Once the fight starts, troops stay.
-- **Field cap.** Each side can have only so many troops on the field. The Protective Wall doesn't count toward the cap.
+- **Field cap.** Each side can have only so many troops on the field. The Protective Wall doesn't count toward the cap. Each side's count and cap ("Troops 4 / 6") are always shown in its top corner of the field.
 - **Boosting (reinforce).** Playing a troop card when your field is full doesn't add a troop. Instead you pick one of your troops:
   - If it's hurt, it heals to full.
   - If it's unhurt, it is fortified: its max HP grows.
@@ -561,3 +561,4 @@ A gamble pile, turned off for now.
 | 2026-12-05 | Boss 2 no longer gets +1 troop cap | Playtest: boss 2 was much stronger than boss 1 |
 | 2026-12-05 | Hail 3 → 8 damage | Playtest: too weak against troops with 12-90 HP |
 | 2026-12-05 | At the showdown only the cards that make the winning hand are outlined (a pair: the two cards) | Playtest: the 3 kickers were outlined too |
+| 2026-12-05 | The troop count and cap of each side are always shown on the field | Playtest: the limit wasn't visible |
