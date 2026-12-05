@@ -416,7 +416,7 @@ There are two currencies. **Chips** are for betting and for shops. **Mana** is f
 ### Shops
 
 - The shop costs chips, and a dwarf shopkeeper greets you with a random line.
-- **Shop**, a stop on the map. It sells general upgrades. Each can be bought once (Bigger Camp twice, dearer the second time), and you can buy as many as you can afford. You can also **change your deck** here: add unlocked cards, take others out (at least the deck minimum).
+- **Shop**, a stop on the map: an inventory of tiles, each with an icon, the item's name, what it does and its price in chips. It sells general upgrades. Each can be bought once (Bigger Camp twice, dearer the second time), and you can buy as many as you can afford. You can also **change your deck** here: add unlocked cards, take others out (at least the deck minimum).
 - **Magic Mushroom**: it blocks the next attack by a unit on your hero (a hit, a thrown Goblin, a Kondor bite), once per boss fight; it grows back at the next boss. It shows as a red mushroom next to the hero.
 
 | Shop item | Cost | Effect |
@@ -565,3 +565,4 @@ A gamble pile, turned off for now.
 | 2026-12-05 | Boost tags read "Heal +8" / "+4 max HP" and are drawn on top of every troop | Playtest: "+4 max" was cut off and unclear |
 | 2026-12-05 | A victory screen after each boss, off the battlefield | Playtest: the win just went on to the next screen |
 | 2026-12-05 | The map can be scrolled (drag) and zoomed (mouse wheel); the compendium opens from the map | Playtest |
+| 2026-12-05 | The shop is an inventory grid: an icon, the name, what it does and the price (with a chip icon) per item | Playtest: the list of buttons looked messy |

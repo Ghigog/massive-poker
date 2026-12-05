@@ -469,3 +469,62 @@ static func kondor(ci: CanvasItem, c: Vector2, k: float) -> void:
 	ring(ci, c, k, 9, -14, 5.5, Color("#f48fb1"))                                    # bald pink head
 	shape(ci, c, k, [[13, -16], [20, -13], [17, -9], [14, -11]], Color("#ffca28"))   # hooked beak
 	dot(ci, c, k, 10, -16, 1.2, Color.BLACK)
+
+
+# ---------- Shop icons (C7) ----------
+
+static func chip_stack(ci: CanvasItem, c: Vector2, r := 7.0) -> void:
+	# A little stack of three gold chips (the cost of a shop item)
+	for i in 3:
+		var y := c.y + 4 - i * r * 0.5
+		ci.draw_colored_polygon(ellipse(Vector2(c.x, y + 2), r, r * 0.4), Color("#ffca28").darkened(0.45))
+		ci.draw_colored_polygon(ellipse(Vector2(c.x, y), r, r * 0.4), Color("#ffca28"))
+
+
+static func shop_icon(ci: CanvasItem, key: String, c: Vector2) -> void:
+	# A big (about 48 px) picture for each shop upgrade
+	match key:
+		"mana_bonus":  # a mana crystal with an up arrow
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-6, -20), c + Vector2(8, -4),
+					c + Vector2(-6, 20), c + Vector2(-20, -4)]), MANA_COLOUR)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-6, -20), c + Vector2(8, -4),
+					c + Vector2(-6, -4)]), Color(1, 1, 1, 0.45))
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(16, -18), c + Vector2(24, -6),
+					c + Vector2(8, -6)]), Color("#69f0ae"))
+			ci.draw_rect(Rect2(c + Vector2(13, -6), Vector2(6, 14)), Color("#69f0ae"))
+		"max_hp":  # a big heart
+			ci.draw_circle(c + Vector2(-9, -6), 11, Color("#e53935"))
+			ci.draw_circle(c + Vector2(9, -6), 11, Color("#e53935"))
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-19, -1), c + Vector2(19, -1),
+					c + Vector2(0, 20)]), Color("#e53935"))
+			ci.draw_circle(c + Vector2(-12, -10), 3, Color(1, 1, 1, 0.5))
+		"unit_hp_pct":  # a shield
+			var shield := PackedVector2Array([c + Vector2(-17, -18), c + Vector2(17, -18),
+					c + Vector2(15, 4), c + Vector2(0, 21), c + Vector2(-15, 4)])
+			ci.draw_colored_polygon(shield, HP_COLOUR)
+			shield.append(shield[0])
+			ci.draw_polyline(shield, Color("#1b5e20"), 3.0)
+			ci.draw_line(c + Vector2(0, -12), c + Vector2(0, 12), Color.WHITE, 3)
+			ci.draw_line(c + Vector2(-9, -2), c + Vector2(9, -2), Color.WHITE, 3)
+		"unit_atk_pct":  # a sword
+			ci.draw_line(c + Vector2(-14, 16), c + Vector2(16, -16), Color("#cfd8dc"), 6)
+			ci.draw_line(c + Vector2(-14, 16), c + Vector2(16, -16), Color("#90a4ae"), 2)
+			ci.draw_line(c + Vector2(-16, 4), c + Vector2(-4, 16), Color("#8d6e63"), 5)
+			ci.draw_line(c + Vector2(-20, 20), c + Vector2(-13, 13), Color("#5d4037"), 5)
+		"mushroom":  # the Magic Mushroom
+			ci.draw_rect(Rect2(c + Vector2(-7, -2), Vector2(14, 22)), Color("#f5f0e1"))
+			ci.draw_circle(c + Vector2(0, -4), 20, Color("#d32f2f"))
+			ci.draw_rect(Rect2(c + Vector2(-22, -4), Vector2(44, 7)), Color("#f5f0e1"))
+			for spot in [Vector2(-9, -14), Vector2(7, -17), Vector2(1, -7), Vector2(-15, -6), Vector2(14, -7)]:
+				ci.draw_circle(c + spot, 3.5, Color.WHITE)
+		"troop_cap":  # a tent with a flag
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-22, 18), c + Vector2(0, -16),
+					c + Vector2(22, 18)]), Color("#a1887f"))
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-6, 18), c + Vector2(0, 4),
+					c + Vector2(6, 18)]), Color("#4e342e"))
+			ci.draw_line(c + Vector2(0, -16), c + Vector2(0, -26), Color("#4e342e"), 2)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -26), c + Vector2(12, -22),
+					c + Vector2(0, -18)]), Color("#e53935"))
+		_:
+			ci.draw_circle(c, 18, Color("#90a4ae"))
+

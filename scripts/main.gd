@@ -741,8 +741,24 @@ func show_shop() -> void:
 	# many as you can afford; and you can change your deck here. Paid with chips.
 	phase = "shop"
 	shop_kind = "hero"
-	open_popup("Shop - you have %d chips" % chips["you"])
-	add_shop_items(Shop.HERO_ITEMS, show_shop)
+	open_popup("")
+	var head := HBoxContainer.new()  # C7: "SHOP" and your chips, with a chip icon
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_theme_constant_override("separation", 10)
+	popup_box.add_child(head)
+	var title := make_label(head, 26, true, "SHOP")
+	title.add_theme_color_override("font_color", Color.GOLD)
+	make_label(head, 16, false, "   you have")
+	head.add_child(chip_icon())
+	var have := make_label(head, 18, true, str(chips["you"]))
+	have.add_theme_color_override("font_color", Color("#ffca28"))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	popup_box.add_child(grid)
+	for item in Shop.HERO_ITEMS:
+		grid.add_child(make_shop_tile(item))
 	make_button(popup_box, "Change your deck (%d cards)" % your_cards.size(), func():
 		close_popup()
 		edit_deck(show_shop))
@@ -759,15 +775,64 @@ func edit_deck(back: Callable) -> void:
 	deck_screen.open(TroopDeck.collection(hero_key), your_cards, unlocked)
 
 
-func add_shop_items(items: Array, reopen: Callable) -> void:
-	for item in items:
-		var cost := Shop.price(item, upgrades)
-		var text := "%s (%d chips)\n%s" % [item["name"], cost, item["description"]]
-		if not Shop.can_buy(item, upgrades):
-			text = "%s (bought)\n%s" % [item["name"], item["description"]]
-		var button := make_button(popup_box, text, func(): buy_upgrade(item, reopen))
-		button.custom_minimum_size.x = 380
-		button.disabled = chips["you"] <= cost or not Shop.can_buy(item, upgrades)
+func chip_icon() -> Control:
+	var icon := Control.new()
+	icon.custom_minimum_size = Vector2(18, 22)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.draw.connect(func(): UnitArt.chip_stack(icon, Vector2(9, 13)))
+	return icon
+
+
+func make_shop_tile(item: Dictionary) -> Button:
+	# C7: one shop item: its icon, its name, what it does, and its cost with a chip icon.
+	var cost := Shop.price(item, upgrades)
+	var owned := not Shop.can_buy(item, upgrades)
+	var tile := Button.new()
+	tile.custom_minimum_size = Vector2(210, 176)
+	tile.focus_mode = Control.FOCUS_NONE
+	tile.disabled = owned or chips["you"] <= cost
+	tile.pressed.connect(func(): buy_upgrade(item, show_shop))
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color("#3e2723") if state != "hover" else Color("#4e342e")
+		box.border_color = Color("#ffca28") if state == "hover" else Color("#8d6e63")
+		box.set_border_width_all(2)
+		box.set_corner_radius_all(8)
+		tile.add_theme_stylebox_override(state, box)
+	var face := VBoxContainer.new()
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.position = Vector2(8, 8)
+	face.size = tile.custom_minimum_size - Vector2(16, 16)
+	face.add_theme_constant_override("separation", 3)
+	tile.add_child(face)
+	var picture := Control.new()
+	picture.custom_minimum_size = Vector2(0, 58)
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.draw.connect(func(): UnitArt.shop_icon(picture, item["key"], Vector2(picture.size.x / 2, 30)))
+	face.add_child(picture)
+	var name_label := make_label(face, 17, true, item["name"])
+	name_label.add_theme_color_override("font_color", Color("#ffe082"))
+	var text := make_label(face, 12, false, item["description"])
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.custom_minimum_size = Vector2(194, 34)
+	text.add_theme_color_override("font_color", Color("#d7ccc8"))
+	var price_row := HBoxContainer.new()
+	price_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	price_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.add_child(price_row)
+	if owned:
+		var done := make_label(price_row, 15, true, "BOUGHT")
+		done.add_theme_color_override("font_color", Color("#81c784"))
+	else:
+		price_row.add_child(chip_icon())
+		var price := make_label(price_row, 18, true, str(cost))
+		price.add_theme_color_override("font_color", Color("#ffca28") if chips["you"] > cost else Color("#e57373"))
+	for child in face.get_children():
+		if child is Control:
+			child.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if tile.disabled:
+		tile.modulate.a = 0.75 if owned else 0.6
+	return tile
 
 
 func buy_upgrade(item: Dictionary, reopen: Callable) -> void:
