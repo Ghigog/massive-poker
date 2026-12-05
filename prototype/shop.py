@@ -119,7 +119,7 @@ def upgraded(unit_type, upgrades):
 # Beat it and you go on to the next biome, where everything ramps up. Boss levels keep
 # counting (boss 7 is the first boss of biome 2). Biome 1 is the ~1 hour run.
 BOSSES_PER_BIOME = 6
-BOSS_HP = 150           # every boss of biome 1 (your hero has rules.PLAYER_HP = 200)
+BOSS_HP = 180           # boss 1 of a biome (plus BOSS_BONUSES max_hp later; your hero: rules.PLAYER_HP)
 FINAL_BOSS_HP = 1.5     # the final boss has this much more HP...
 BIOME_RAMP = 1.25       # every biome after the first multiplies boss HP by this
 
@@ -137,13 +137,44 @@ def is_final_boss(level):
     return boss_in_biome(level) == BOSSES_PER_BIOME
 
 
+# Boss scaling (part B #11): the boss grows with you. Per boss of a biome (1 to 6): extra hero
+# HP, % HP and ATK for its units, extra troop cap, the Magic Mushroom, and locked variants
+# added to its deck (extra_cards: how many, tier 3 first). Tuned with python sim.py run.
+BOSS_BONUSES = [
+    {},
+    {"max_hp": 40, "unit_hp_pct": 10, "troop_cap": 1},
+    {"max_hp": 50, "unit_hp_pct": 10, "unit_atk_pct": 10, "troop_cap": 2, "mushroom": 1},
+    {"max_hp": 95, "unit_hp_pct": 20, "unit_atk_pct": 20, "troop_cap": 2, "extra_cards": 4},
+    {"max_hp": 200, "unit_hp_pct": 25, "unit_atk_pct": 25, "troop_cap": 3, "extra_cards": 6},
+    {"max_hp": 280, "unit_hp_pct": 30, "unit_atk_pct": 30, "troop_cap": 3, "mushroom": 1,
+     "extra_cards": 14},
+]
+
+
+def boss_upgrades(level):
+    """The boss's bonuses at this level, as an upgrades dict (shop.upgraded, troop_cap...)."""
+    return dict(BOSS_BONUSES[boss_in_biome(level) - 1])
+
+
 def boss_hp(level):
-    """BOSS_HP for every boss of the first biome (the boss's growing army is the ramp; more
-    HP made fights too long), more for the final boss and in later biomes."""
-    hp = BOSS_HP * BIOME_RAMP ** (biome(level) - 1)
+    """BOSS_HP for every boss of the first biome, plus its bonus HP (BOSS_BONUSES); more for
+    the final boss and in later biomes."""
+    hp = (BOSS_HP + boss_upgrades(level).get("max_hp", 0)) * BIOME_RAMP ** (biome(level) - 1)
     if is_final_boss(level):
         hp *= FINAL_BOSS_HP
     return int(hp)
+
+
+def boss_cards(hero_key, level):
+    """The boss's deck: its default deck plus extra_cards locked variants (tier 3 first), all
+    with its bonuses (upgraded)."""
+    import deck  # deck imports units and effects only; here to keep shop.py light
+    extra = boss_upgrades(level).get("extra_cards", 0)
+    locked = sorted([c for c in deck.collection(hero_key) if c.get("tier", 0) >= 3],
+                    key=lambda c: c["tier"])
+    cards = deck.default_deck(hero_key) + locked[:extra]
+    bonuses = boss_upgrades(level)
+    return [upgraded(c, bonuses) if deck.is_troop(c) else c for c in cards]
 
 
 def boss_loot(level):

@@ -258,6 +258,8 @@ func build_layout() -> void:
 	add_spacer(enemy_area)
 	var boss_box := make_panel(enemy_area, "Boss", SIDE_PANEL_W)
 	boss_stats_label = make_label(boss_box, 12, false)
+	boss_stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	boss_stats_label.custom_minimum_size.x = SIDE_PANEL_W - 12
 	boss_stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 	# The table: the deck and 5 shared cards on green felt
@@ -728,7 +730,8 @@ func your_cap() -> int:
 
 
 func boss_cap() -> int:
-	return Units.MAX_TROOPS
+	# The boss's troop cap: MAX_TROOPS + its bonus (part B #11)
+	return Shop.troop_cap(Shop.boss_upgrades(boss_level))
 
 
 func show_shop() -> void:
@@ -1068,7 +1071,8 @@ func start_deployment() -> void:
 	# Before the first hand of each boss: a pool of mana for both sides. The boss buys its
 	# army now, you buy yours from your whole deck, then Deal hand starts the first game.
 	# A new boss: the heroes' poison is gone, the Magic Mushroom (shop) grows back
-	poison = Units.new_poison(upgrades.get("mushroom", 0) > 0)
+	poison = Units.new_poison(upgrades.get("mushroom", 0) > 0,
+			Shop.boss_upgrades(boss_level).get("mushroom", 0) > 0)
 	busy = true
 	phase = "deploy"
 	selected = []
@@ -1083,7 +1087,7 @@ func start_deployment() -> void:
 	var log := ["--- Deployment: boss %d ---" % boss_level]
 	# Both decks start full again: yours from the deck screen, the boss's default deck
 	your_deck = TroopDeck.new(your_cards)
-	boss_deck = TroopDeck.new(TroopDeck.default_deck(boss_key))
+	boss_deck = TroopDeck.new(Shop.boss_cards(boss_key, boss_level))  # B11: bigger and stronger later
 	your_deck.refill()  # your first hand of 6, for deployment
 	boss_deck.refill()
 	enemy_mana += pool + Shop.enemy_starting_mana(boss_level)  # the same pool, give or take
@@ -2077,7 +2081,7 @@ func refresh() -> void:
 
 
 func update_boss_panel() -> void:
-	# B4: the boss's stats, top right. Room for its bonuses later.
+	# B4: the boss's stats, top right, with its bonuses (part B #11).
 	if boss_deck == null or phase in ["menu", "choose", "deckbuild"]:
 		boss_stats_label.text = ""
 		return
@@ -2088,7 +2092,17 @@ func update_boss_panel() -> void:
 	lines.append("Max HP %d" % Shop.boss_hp(boss_level))
 	lines.append("Hand mana: %d%%" % Rules.BOSS_MANA_RATE)
 	lines.append("Troops %d / %d" % [Units.troop_count(enemy_army), boss_cap()])
-	lines.append("Bonuses: none")
+	var bonus := Shop.boss_upgrades(boss_level)  # B11: what this boss has on top
+	var parts := PackedStringArray()
+	if bonus.get("unit_hp_pct", 0):
+		parts.append("units +%d%% HP" % bonus["unit_hp_pct"])
+	if bonus.get("unit_atk_pct", 0):
+		parts.append("+%d%% ATK" % bonus["unit_atk_pct"])
+	if bonus.get("mushroom", 0):
+		parts.append("Mushroom")
+	if bonus.get("extra_cards", 0):
+		parts.append("+%d rare cards" % bonus["extra_cards"])
+	lines.append("Bonuses: " + (", ".join(parts) if not parts.is_empty() else "none"))
 	boss_stats_label.text = "\n".join(PackedStringArray(lines))
 
 

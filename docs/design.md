@@ -155,14 +155,27 @@ Every unit has two texts, kept apart: its **ability** (what it does, with that c
 - **Your HP** is the same whichever hero you play. Every boss in a biome has the same HP, except the final boss.
 - **Hero retaliation.** Both heroes fight back: a unit that hits a hero takes a little damage in return.
 
+### Boss scaling
+
+The boss grows with you. Each boss of a biome has bonuses on top of the last: more hero HP, stronger units, a bigger troop cap, the Magic Mushroom, and rarer cards (locked variants) in its deck. The boss panel (top right) lists them. Target fight lengths: boss 1 about 6 poker games, then 7–8, 8–9, 9–10, 10–12, and the final boss about 15 (never more than 20).
+
+| Boss | Hero HP | Unit HP / ATK | Troop cap | Other |
+|---|---|---|---|---|
+| 1 | 180 | — | 6 | — |
+| 2 | 220 | +10% / — | 7 | — |
+| 3 | 230 | +10% / +10% | 8 | Magic Mushroom |
+| 4 | 275 | +20% / +20% | 8 | 4 locked variants in its deck |
+| 5 | 380 | +25% / +25% | 9 | 6 locked variants |
+| Final | 690 | +30% / +30% | 9 | all 14 locked variants, Magic Mushroom |
+
 The boss is weaker than you by design:
 - It gets only part of its hand score (see [Scoring](#scoring-mana)).
 - At the first boss it deploys with a slightly smaller pool. The gap closes a little at every boss.
 
 | Setting | Value |
 |---|---|
-| Your HP | 200 |
-| Boss HP (biome 1) | 150 |
+| Your HP | 240 |
+| Boss HP (boss 1 of a biome) | 180, more later (see Boss scaling) |
 | Hero retaliation | 2 damage |
 | Goblin King pair bonus | ×2 mana |
 | Pietr's barrier | 1 troop, the next fight |
@@ -543,3 +556,4 @@ A gamble pile, turned off for now.
 | 2026-12-05 | Goblins drink by choice: before a fight, +50% damage and 30% misses (instead of 10%) for that fight; the boss drinks when it's behind on HP | Part B #7: drinking becomes a decision |
 | 2026-12-05 | Unit texts split in two: the ability (what it does, with that card's numbers) in a labelled ABILITY box, the flavour (a joke) in grey italics; on the compendium and in the deck screen's info strip (hover a card) | Part B #9: abilities were lost among the jokes |
 | 2026-12-05 | Retune: every troop's ATK (bite, fire) ×0.5 and HP ×1.2; the Goblin King's troops ATK ×0.85 more; troop upgrades scaled alike. An average troop now survives 2.2–3.0 fights (was 1.1–1.6); Skelly's share of the King's damage 9/11/11% at boss 1/3/6 (12/18/17% before part B) | Part B #10: troops should last 2-3 fights; the King's pairs passive made him the stronger hero |
+| 2026-12-05 | Boss scaling: each boss of a biome gets bonuses (hero HP, unit HP/ATK %, troop cap, Mushroom, locked variants in its deck); boss HP 180/220/230/275/380/690; your HP 200 → 240; Pietr's troops ATK ×1.1. Run sim (a player buying normally): poker games per boss Pietr 5/6/7/7/9/11, King 6/8/9/9/11/14; final boss reached 63/56%, won 49/58% | Part B #11: the boss should keep pace with the player, fights growing longer through the biome but the final boss under 20 poker games |
