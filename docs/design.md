@@ -333,7 +333,7 @@ Variants leave the Ability cell blank: they have the same ability as their troop
   - If it's hurt, it heals to full.
   - If it's unhurt, it is fortified: its max HP grows.
   - Either way it costs the card's mana.
-  - While you choose, each of your troops shows what it would get ("+8 HP" or "+4 max"); hovering gives the whole line ("Gnome: heal 6 → 14/14"). After it's applied, the gain floats up from the troop.
+  - While you choose, each of your troops shows what it would get ("Heal +8" or "+4 max HP"); hovering gives the whole line ("Gnome: heal 6 → 14/14"). After it's applied, the gain floats up from the troop.
   - The boss heals its hurt troops, and fortifies at most once per poker game.
 - **How the boss plays cards.** It plays the troop it wants most, else the priciest it can afford, and saves up when a wanted troop is nearly affordable.
   - Pietr wants Archers against a Kondor, a Phoenix against Skellies, then Gnomes. From the second boss on, also a Turtle for every few other troops.
@@ -562,3 +562,4 @@ A gamble pile, turned off for now.
 | 2026-12-05 | Hail 3 → 8 damage | Playtest: too weak against troops with 12-90 HP |
 | 2026-12-05 | At the showdown only the cards that make the winning hand are outlined (a pair: the two cards) | Playtest: the 3 kickers were outlined too |
 | 2026-12-05 | The troop count and cap of each side are always shown on the field | Playtest: the limit wasn't visible |
+| 2026-12-05 | Boost tags read "Heal +8" / "+4 max HP" and are drawn on top of every troop | Playtest: "+4 max" was cut off and unclear |

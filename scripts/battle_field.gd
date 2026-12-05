@@ -219,6 +219,12 @@ func _draw() -> void:
 	for unit in spots:
 		draw_unit(unit, spots[unit])
 
+	# Boost tags (#2, C4): drawn last so the troop below can't cover them
+	if reinforcing():
+		for unit in spots:
+			if unit in game.army and unit.ability != "wall":
+				draw_boost(unit, spots[unit] + Vector2(0, UNIT_SIZE + 27), UNIT_SIZE)
+
 	# The troop limit, always shown (C3): "Troops 4 / 6" in each side's top corner
 	if game.phase in ["deploy", "dealing", "betting", "build", "buy", "fighting"]:
 		draw_troop_count(Vector2(8, 22), Units.troop_count(game.army), game.your_cap(), HORIZONTAL_ALIGNMENT_LEFT)
@@ -369,7 +375,7 @@ func draw_unit(unit: Unit, pos: Vector2) -> void:
 
 	draw_stats(unit, Vector2(pos.x, bottom + 11), s)
 	if reinforcing() and mine and unit.ability != "wall":
-		draw_boost(unit, Vector2(pos.x, bottom + 27), s)  # #2: instead of the charge tag
+		pass  # #2/C4: the boost tag goes here, drawn after every unit (on top of them)
 	elif unit.ability != "wall":  # a wall never attacks
 		draw_charge([unit], Vector2(pos.x, bottom + 27), s)
 	# The Kondor's bite has its own timer: small red dots under the charge tag
@@ -391,12 +397,12 @@ func draw_troop_count(at: Vector2, count: int, cap: int, align: int) -> void:
 
 func draw_boost(unit: Unit, at: Vector2, width: float) -> void:
 	# A troop card waits for one of your troops (full field, #2): what it would give this one,
-	# "+8 HP" (hurt: heals to full) or "+4 max" (unhurt: fortify). Hover for the whole line.
+	# "Heal +8" (hurt: heals to full) or "+4 max HP" (unhurt: fortify). Hover for the whole line.
 	var font := get_theme_default_font()
 	var p := Units.reinforce_preview(unit)
-	var text := ("+%d HP" if p[0] == "heal" else "+%d max") % (p[2] - p[1])
-	var w: float = max(width, font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 8)
-	var tag := Rect2(at + Vector2((width - w) / 2, 0), Vector2(w, 15))
+	var text := ("Heal +%d" if p[0] == "heal" else "+%d max HP") % (p[2] - p[1])
+	var w: float = max(width, font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 10)
+	var tag := Rect2(at + Vector2((width - w) / 2, 0), Vector2(w, 16))
 	draw_rect(tag, Color("#2e7d32"))
 	draw_rect(tag, Color("#a5d6a7"), false, 1.0)
 	draw_string(font, tag.position + Vector2(0, 12), text, HORIZONTAL_ALIGNMENT_CENTER, w, 12, Color.WHITE)
