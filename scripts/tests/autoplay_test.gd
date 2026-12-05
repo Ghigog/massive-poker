@@ -178,11 +178,8 @@ func _process(_delta):
 		"fighting":
 			if not main.choosing:
 				return false
-			if randf() < 0.05:  # A2: the pouch opens and closes during a fight
-				assert(main.pouch_button.visible, "the Pouch shows during a fight")
-				main.show_pouch()
-				assert(main.overlay.visible, "the pouch should open")
-				main.close_popup()
+			if randf() < 0.05:  # A2/B3: the Pouch panel is always there, also during a fight
+				assert(main.artefact_row.is_visible_in_tree(), "the Pouch shows during a fight")
 			if randf() < 0.1:
 				main.fight_automatically()
 				auto_fights += 1

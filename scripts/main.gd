@@ -35,6 +35,14 @@ const TURN_DELAY := 0.8     # seconds between two units' turns (divided by the s
 # Button colours: how risky an action is, from safe (green) to everything (red)
 const SAFE_COLOUR := Color("#2e7d32")      # check / call
 const FOLD_COLOUR := Color("#546e7a")
+const SIDE_PANEL_W := 140             # the panels at the sides: troop decks, pouch, boss stats
+const BLOCK_BUTTON := Vector2(120, 42)
+const FOLD_W := 76
+const FOLD_GAP := 22
+const BLOCK_W := FOLD_W + FOLD_GAP + 2 * 120 + 4  # both side blocks of your row: the same width
+const HP_BAR_W := 230  # buttons in the betting and action blocks
+const PANEL_BG := Color("#1e272e")
+const PANEL_BORDER := Color("#455a64")
 const BET_COLOURS := {"min": Color("#9e9d24"), "half pot": Color("#ef6c00"),
 	"pot": Color("#d84315"), "all-in": Color("#b71c1c")}
 const GO_COLOUR := Color("#1565c0")        # confirm hand, deal cards
@@ -118,7 +126,8 @@ var troop_piles := {}  # "enemy" / "you": each side's troop deck on the board, w
 var enemy_pile: ChipPile  # the boss's bet this round: a small, medium or large pile of chips
 var enemy_bet := {}       # {"street", "size", "amount"} of the boss's last bet or raise
 var field: BattleField
-var artefact_row: HBoxContainer
+var artefact_row: VBoxContainer  # inside the Pouch panel (B3)
+var boss_stats_label: Label  # B4: the boss panel, top right
 var hand_label: Label
 var fold_button: Button
 var call_button: Button
@@ -132,7 +141,6 @@ var fight_button: Button
 var auto_button: Button
 var best_button: Button  # B5: picks and confirms your best scoring hand in one click
 var sell_button: Button  # B1: the last resort, sell HP for chips
-var pouch_button: Button  # A2: the artefact pouch, during a fight
 var new_game_button: Button
 var trouble_button: Button
 
@@ -215,18 +223,21 @@ func build_layout() -> void:
 	balance.custom_minimum_size.x = 150
 	top.add_child(balance)
 
-	# Enemy: name, HP bar, chips and mana, hidden cards
-	var enemy_row := make_row(page)
-	troop_piles["enemy"] = make_troop_pile(enemy_row, "enemy")
-	enemy_name_label = make_label(enemy_row, 16, true, "Goblin King")
-	enemy_name_label.custom_minimum_size.x = 120
+	# The boss (B4): its troop deck (left), name / HP / chips / mana / hidden cards (middle,
+	# lined up with yours) and a panel for its stats and bonuses (right)
+	var enemy_area := make_area(page)
+	var enemy_deck := make_panel(enemy_area, "Boss's troop deck", SIDE_PANEL_W)
+	troop_piles["enemy"] = make_troop_pile(enemy_deck, "enemy")
+	add_spacer(enemy_area)
+	var enemy_row := make_core_row(enemy_area)
+	var enemy_id := make_id_box(enemy_row)
+	enemy_name_label = make_label(enemy_id, 16, true, "Goblin King")
 	enemy_bar = HpBar.new()
-	enemy_row.add_child(enemy_bar)
-	add_badge(enemy_row, "enemy chips", "chips")
-	add_badge(enemy_row, "enemy mana", "mana")
-	var enemy_gap := Control.new()
-	enemy_gap.custom_minimum_size.x = 140  # lines the cards up with yours
-	enemy_row.add_child(enemy_gap)
+	enemy_bar.custom_minimum_size.x = HP_BAR_W
+	enemy_id.add_child(enemy_bar)
+	var enemy_money := make_id_box(enemy_row)
+	add_badge(enemy_money, "enemy chips", "chips")
+	add_badge(enemy_money, "enemy mana", "mana")
 	for i in 2:
 		enemy_views.append(make_slot(enemy_row))
 	var pile_spot := Control.new()  # takes no room, so the row stays lined up with yours
@@ -234,6 +245,10 @@ func build_layout() -> void:
 	enemy_pile = ChipPile.new()  # the boss's bet this betting round
 	enemy_pile.position = Vector2(4, 0)
 	pile_spot.add_child(enemy_pile)
+	add_spacer(enemy_area)
+	var boss_box := make_panel(enemy_area, "Boss", SIDE_PANEL_W)
+	boss_stats_label = make_label(boss_box, 12, false)
+	boss_stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 	# The table: the deck and 5 shared cards on green felt
 	var table := PanelContainer.new()
@@ -265,82 +280,101 @@ func build_layout() -> void:
 	field.hero_clicked.connect(func(): if phase == "fighting" and choosing: choose_target(Units.HERO))
 	page.add_child(field)
 
-	# Under the field: your artefacts (left) and the gamble pile (right, not built yet)
-	var extras := HBoxContainer.new()
-	page.add_child(extras)
-	artefact_row = HBoxContainer.new()
-	artefact_row.add_theme_constant_override("separation", 6)
-	artefact_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	extras.add_child(artefact_row)
-	extras.add_child(make_gamble_pile())
-
-	# You: name, HP bar, chips and mana, your 2 cards
-	var player_row := make_row(page)
-	troop_piles["you"] = make_troop_pile(player_row, "you")
-	player_name_label = make_label(player_row, 16, true, "You")
-	player_name_label.custom_minimum_size.x = 120
-	player_bar = HpBar.new()
-	player_row.add_child(player_bar)
-	add_badge(player_row, "you chips", "chips")
-	add_badge(player_row, "you mana", "mana")
-	for i in 2:
-		player_views.append(make_slot(player_row))
-
-	# Your best hand / what to do, and (on your turn to bet) a slider to bet any amount
+	# What to do / your best hand / the battle preview, over your side
 	var hand_row := make_row(page)
 	hand_label = make_label(hand_row, 17, true)
 	hand_label.mouse_filter = Control.MOUSE_FILTER_PASS  # for the battle preview's tooltip
-	raise_box = HBoxContainer.new()
-	raise_box.add_theme_constant_override("separation", 6)
-	hand_row.add_child(raise_box)
+
+	# You (B2): betting on the left (Fold set apart, so it isn't hit by mistake), then name /
+	# HP / chips / mana / your 2 cards, then the hand and fight buttons on the right
+	var player_area := make_area(page)
+	var betting := HBoxContainer.new()
+	betting.add_theme_constant_override("separation", FOLD_GAP)
+	betting.custom_minimum_size.x = BLOCK_W
+	player_area.add_child(betting)
+	fold_button = make_button(betting, "Fold", func(): player_bet("fold"))
+	fold_button.custom_minimum_size = Vector2(FOLD_W, 0)
+	fold_button.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	colour_button(fold_button, FOLD_COLOUR)
+	var bet_box := VBoxContainer.new()
+	bet_box.add_theme_constant_override("separation", 4)
+	betting.add_child(bet_box)
+	var bet_grid := make_grid(bet_box)
+	call_button = make_button(bet_grid, "Check", func(): player_bet("call"))
+	call_button.custom_minimum_size = BLOCK_BUTTON
+	colour_button(call_button, SAFE_COLOUR)
+	for option in PokerGame.BET_OPTIONS:  # min, half pot, pot, all-in: riskier and redder
+		var button := make_button(bet_grid, "", func(): player_bet("raise", option))
+		button.custom_minimum_size = BLOCK_BUTTON
+		button.add_theme_font_size_override("font_size", 13)
+		colour_button(button, BET_COLOURS[option])
+		bet_buttons[option] = button
+	raise_box = HBoxContainer.new()  # any amount: slider + "Bet N" / "Raise to N"
+	raise_box.add_theme_constant_override("separation", 4)
+	bet_box.add_child(raise_box)
 	raise_slider = HSlider.new()
-	raise_slider.custom_minimum_size = Vector2(220, 24)
+	raise_slider.custom_minimum_size = Vector2(BLOCK_BUTTON.x, 24)
 	raise_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	raise_slider.focus_mode = Control.FOCUS_NONE
 	raise_slider.value_changed.connect(func(_v): update_raise_button())
 	raise_box.add_child(raise_slider)
 	raise_button = make_button(raise_box, "Raise to", func(): player_bet("raise", int(raise_slider.value)))
-	raise_button.custom_minimum_size = Vector2(150, 32)
+	raise_button.custom_minimum_size = Vector2(BLOCK_BUTTON.x, 32)
 	raise_button.tooltip_text = "No-Limit: bet or raise any amount from the minimum raise to all-in."
 	colour_button(raise_button, BET_COLOURS["half pot"])
 
-	var actions := make_row(page)
-	fold_button = make_button(actions, "Fold", func(): player_bet("fold"))
-	colour_button(fold_button, FOLD_COLOUR)
-	call_button = make_button(actions, "Check", func(): player_bet("call"))
-	colour_button(call_button, SAFE_COLOUR)
-	for option in PokerGame.BET_OPTIONS:  # min, half pot, pot, all-in: riskier and redder
-		var button := make_button(actions, "", func(): player_bet("raise", option))
-		button.custom_minimum_size = Vector2(104, 46)
-		colour_button(button, BET_COLOURS[option])
-		bet_buttons[option] = button
+	add_spacer(player_area)
+	var player_row := make_core_row(player_area)
+	var player_id := make_id_box(player_row)
+	player_name_label = make_label(player_id, 16, true, "You")
+	player_bar = HpBar.new()
+	player_bar.custom_minimum_size.x = HP_BAR_W
+	player_id.add_child(player_bar)
+	var player_money := make_id_box(player_row)
+	add_badge(player_money, "you chips", "chips")
+	add_badge(player_money, "you mana", "mana")
+	for i in 2:
+		player_views.append(make_slot(player_row))
+	add_spacer(player_area)
+
+	var action_side := HBoxContainer.new()  # as wide as the betting block: the cards stay centred
+	action_side.custom_minimum_size.x = BLOCK_W
+	action_side.alignment = BoxContainer.ALIGNMENT_END
+	player_area.add_child(action_side)
+	var actions := make_grid(action_side)
 	confirm_button = make_button(actions, "Confirm hand", confirm_hand)
-	colour_button(confirm_button, GO_COLOUR)
-	best_button = make_button(actions, "Auto-confirm
-best hand", confirm_best_hand)
+	best_button = make_button(actions, "Auto-confirm\nbest hand", confirm_best_hand)
 	best_button.tooltip_text = "Picks your best scoring hand (the cards glowing gold) and confirms it."
-	colour_button(best_button, GO_COLOUR)
-	deal_button = make_button(actions, "Deal hand", start_poker_game)
-	colour_button(deal_button, GO_COLOUR)
 	fight_button = make_button(actions, "Fight!", try_fight)
-	colour_button(fight_button, FIGHT_COLOUR)
 	auto_button = make_button(actions, "Auto", fight_automatically)
 	auto_button.tooltip_text = "Let your troops pick their own targets for the rest of this fight."
-	colour_button(auto_button, FIGHT_COLOUR)
-	sell_button = make_button(actions, "Sell %d HP
-+%d chips" % [Rules.SELL_HP, Rules.SELL_HP_CHIPS],
+	deal_button = make_button(actions, "Deal hand", start_poker_game)
+	sell_button = make_button(actions, "Sell %d HP\n+%d chips" % [Rules.SELL_HP, Rules.SELL_HP_CHIPS],
 			func(): sell_hp())
-	sell_button.tooltip_text = "Last resort: you're almost out of chips. Sell %d of your HP for %d chips.
-If you don't, it happens by itself when the fight starts (never below %d HP)." % [
+	sell_button.tooltip_text = "Last resort: you're almost out of chips. Sell %d of your HP for %d chips.\nIf you don't, it happens by itself when the fight starts (never below %d HP)." % [
 			Rules.SELL_HP, Rules.SELL_HP_CHIPS, Rules.SELL_HP + 1]
-	colour_button(sell_button, Color("#ad1457"))
-	pouch_button = make_button(actions, "Pouch", show_pouch)  # A2: your artefacts in a fight
-	pouch_button.tooltip_text = "Your artefacts (found on the map): use them from here during a fight."
-	colour_button(pouch_button, Color("#00838f"))
+	for pair in [[confirm_button, GO_COLOUR], [best_button, GO_COLOUR], [fight_button, FIGHT_COLOUR],
+			[auto_button, FIGHT_COLOUR], [deal_button, GO_COLOUR], [sell_button, Color("#ad1457")]]:
+		pair[0].custom_minimum_size = BLOCK_BUTTON
+		colour_button(pair[0], pair[1])
+	actions.add_child(make_gamble_pile())  # Look for Trouble: hidden for now
 
-	# The troop cards you can buy: built by update_unit_row()
-	unit_row = make_row(page)
+	# Bottom (B3): your artefact pouch, your hand of cards (built by update_unit_row), your
+	# troop deck
+	var bottom := make_area(page)
+	var pouch := make_panel(bottom, "Pouch", SIDE_PANEL_W)
+	pouch.custom_minimum_size.y = HandCard.SIZE.y - 28
+	artefact_row = VBoxContainer.new()
+	artefact_row.add_theme_constant_override("separation", 4)
+	pouch.add_child(artefact_row)
+	add_spacer(bottom)
+	unit_row = HBoxContainer.new()
+	unit_row.add_theme_constant_override("separation", 4)
 	unit_row.custom_minimum_size.y = HandCard.SIZE.y
+	bottom.add_child(unit_row)
+	add_spacer(bottom)
+	var your_deck_box := make_panel(bottom, "Your troop deck", SIDE_PANEL_W)
+	troop_piles["you"] = make_troop_pile(your_deck_box, "you")
 
 	var controls := make_row(page)
 	new_game_button = make_button(controls, "Menu", show_pause_menu)
@@ -387,6 +421,70 @@ If you don't, it happens by itself when the fight starts (never below %d HP)." %
 	log_bg.set_content_margin_all(6)
 	log_box.add_theme_stylebox_override("normal", log_bg)
 	page.add_child(log_box)
+
+
+func make_area(parent: Control) -> HBoxContainer:
+	# A full-width row: something at each side, the middle centred between spacers.
+	var area := HBoxContainer.new()
+	area.add_theme_constant_override("separation", 8)
+	parent.add_child(area)
+	return area
+
+
+func add_spacer(parent: Control) -> void:
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(spacer)
+
+
+func make_core_row(parent: Control) -> HBoxContainer:
+	# The middle of a hero's row: name and HP, chips and mana, 2 cards. Same width for both
+	# heroes, so the boss's cards sit right above yours.
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	parent.add_child(row)
+	return row
+
+
+func make_id_box(parent: Control) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	parent.add_child(box)
+	return box
+
+
+func make_grid(parent: Control) -> GridContainer:
+	# Two columns of buttons (the betting and action blocks)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
+	grid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	parent.add_child(grid)
+	return grid
+
+
+func make_panel(parent: Control, title: String, width: int) -> VBoxContainer:
+	# A side panel (B3/B4): dark, rounded, a small title in capitals. Returns its content box.
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.x = width
+	var style := StyleBoxFlat.new()
+	style.bg_color = PANEL_BG
+	style.border_color = PANEL_BORDER
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(8)
+	style.set_content_margin_all(6)
+	panel.add_theme_stylebox_override("panel", style)
+	parent.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	panel.add_child(box)
+	var heading := make_label(box, 11, true, title.to_upper())
+	heading.add_theme_color_override("font_color", Color("#90a4ae"))
+	return box
 
 
 func make_row(parent: Control) -> HBoxContainer:
@@ -472,11 +570,11 @@ func make_deck(parent: Control) -> Control:
 
 
 func make_troop_pile(parent: Control, who: String) -> Control:
-	# A side's troop deck on the board (#6): a small pile of card backs with "Deck N" (cards
-	# left to draw). The boss's also shows its troop cards in hand, face down (#5). Both
-	# rows get one of the same width, so the poker cards stay lined up.
+	# A side's troop deck in its panel (B3/B4): a pile of card backs and how many cards are
+	# left to draw and played. The boss's also shows its troop cards in hand, face down.
 	var pile := Control.new()
-	pile.custom_minimum_size = Vector2(140, 70)
+	pile.custom_minimum_size = Vector2(SIDE_PANEL_W - 12, 90)
+	pile.mouse_filter = Control.MOUSE_FILTER_PASS  # for the tooltip
 	pile.draw.connect(func(): draw_troop_pile(pile, who))
 	parent.add_child(pile)
 	return pile
@@ -488,22 +586,34 @@ func draw_troop_pile(pile: Control, who: String) -> void:
 		pile.tooltip_text = ""
 		return
 	var font := pile.get_theme_default_font()
-	var size := Vector2(30, 42)
-	var left := 4
-	for i in clampi(ceili(deck_of.draw_pile.size() / 5.0), 1, 4):  # a thicker pile for more cards
-		draw_card_back(pile, Rect2(Vector2(left + i * 3, 4 - i * 2 + 6), size), deck_of.draw_pile.is_empty())
-	pile.draw_string(font, Vector2(0, 66), "Deck %d" % deck_of.draw_pile.size(),
-			HORIZONTAL_ALIGNMENT_CENTER, 50, 13, Color.WHITE)
+	var white := Color.WHITE
+	var grey := Color("#b0bec5")
+	var left := deck_of.draw_pile.size()
+	var card := Vector2(40, 56) if who == "enemy" else Vector2(46, 64)
+	for i in clampi(ceili(left / 5.0), 1, 4):  # a thicker pile for more cards
+		draw_card_back(pile, Rect2(Vector2(2 + i * 3, 10 - i * 3), card), left == 0)
 	var tip := "%s troop deck: %d cards left to draw, %d played." % [
-			"The boss's" if who == "enemy" else "Your", deck_of.draw_pile.size(), deck_of.played.size()]
+			"The boss's" if who == "enemy" else "Your", left, deck_of.played.size()]
 	if who == "enemy":
+		pile.draw_string(font, Vector2(0, 80), "Deck %d" % left, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, white)
 		var troops := deck_of.troops_in_hand().size()
-		for i in troops:
-			draw_card_back(pile, Rect2(Vector2(56 + i * 10, 8), Vector2(26, 36)), false)
-		pile.draw_string(font, Vector2(54, 66), "Hand: %d troop%s" % [troops, "" if troops == 1 else "s"],
-				HORIZONTAL_ALIGNMENT_LEFT, 90, 12, Color.WHITE)
-		tip += "
-In its hand, face down: %d troop card(s)." % troops
+		for i in troops:  # its troop cards in hand, face down
+			draw_card_back(pile, Rect2(Vector2(58 + i * 12, 10), Vector2(30, 44)), false)
+		pile.draw_string(font, Vector2(58, 80), "Hand: %d troop%s" % [troops, "" if troops == 1 else "s"],
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 12, white)
+		tip += "\nIn its hand, face down: %d troop card(s)." % troops
+	else:
+		var x := 66
+		pile.draw_string(font, Vector2(x, 18), "Deck %d" % left, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, white)
+		pile.draw_string(font, Vector2(x, 38), "Played %d" % deck_of.played.size(),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 13, grey)
+		pile.draw_string(font, Vector2(x, 56), "Hand %d" % deck_of.hand.size(),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 13, grey)
+		if Units.field_full(army):  # C1: troop cards now heal or fortify
+			pile.draw_string(font, Vector2(x, 74), "Field full:", HORIZONTAL_ALIGNMENT_LEFT, -1, 11,
+					Color("#a5d6a7"))
+			pile.draw_string(font, Vector2(x, 86), "cards boost", HORIZONTAL_ALIGNMENT_LEFT, -1, 11,
+					Color("#a5d6a7"))
 	pile.tooltip_text = tip
 
 
@@ -1312,33 +1422,16 @@ func click_unit(unit: Unit) -> void:
 	refresh()
 
 
-func show_pouch() -> void:
-	# A2: the artefacts you carry, usable from here during a fight (once per poker game).
-	open_popup("Your pouch")
-	if artefacts.is_empty():
-		make_label(popup_box, 13, false, "Empty. Artefacts are found on the world map.")
-	for artefact in artefacts:
-		var usable: bool = artefact.ready() and artefact.target != "table"
-		var status: String = "used this poker game" if not artefact.ready() else \
-				("only while betting" if artefact.target == "table" else "use it")
-		var button := make_button(popup_box, "%s (%s)\n%s" % [artefact.name, status, artefact.description],
-				func():
-					close_popup()
-					choose_artefact(artefact))
-		button.custom_minimum_size.x = 440
-		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.disabled = not usable
-	make_button(popup_box, "Close", close_popup)
-
-
 func update_artefacts() -> void:
-	# The row of artefact cards under the field (rebuilt on every refresh: it's tiny).
+	# Your artefacts in the Pouch panel, bottom left (B3; rebuilt on every refresh: it's tiny).
 	for child in artefact_row.get_children():
 		artefact_row.remove_child(child)
 		child.queue_free()
-	make_label(artefact_row, 14, true, "Artefacts:")
 	if artefacts.is_empty():
-		make_label(artefact_row, 13, false, "none yet: find them on the world map")
+		var empty := make_label(artefact_row, 12, false, "Empty. Artefacts are found on the world map.")
+		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty.custom_minimum_size.x = SIDE_PANEL_W - 12
+		empty.add_theme_color_override("font_color", Color("#b0bec5"))
 	for artefact in artefacts:
 		var usable: bool = phase in ["deploy", "buy"] and not busy
 		if artefact.target == "table":  # the Lens: during the betting, when it's charged
@@ -1347,7 +1440,9 @@ func update_artefacts() -> void:
 				("use while betting" if artefact.target == "table" else artefact.target)
 		var button := make_button(artefact_row, "%s\n%s" % [artefact.name, status],
 				func(): choose_artefact(artefact))
-		button.custom_minimum_size = Vector2(150, 40)
+		button.custom_minimum_size = Vector2(SIDE_PANEL_W - 12, 40)
+		button.add_theme_font_size_override("font_size", 12)
+		button.tooltip_text = artefact.description
 		button.disabled = not usable
 		if artefact == pending_artefact:
 			button.modulate = Color(1.4, 1.2, 0.5)  # glows while waiting for a target
@@ -1771,6 +1866,7 @@ func refresh() -> void:
 
 	for pile in troop_piles.values():
 		pile.queue_redraw()
+	update_boss_panel()
 	preview = {}
 	if phase == "buy" and not busy and not (army.is_empty() and enemy_army.is_empty()):
 		preview = Units.preview_fight(army, enemy_army, fight_count % 2 == 0, poison, player_hp,
@@ -1781,6 +1877,22 @@ func refresh() -> void:
 	update_artefacts()
 	discover(enemy_army.map(func(unit): return unit.name))  # seen on the boss's side
 	field.refresh()
+
+
+func update_boss_panel() -> void:
+	# B4: the boss's stats, top right. Room for its bonuses later.
+	if boss_deck == null or phase in ["menu", "choose", "deckbuild"]:
+		boss_stats_label.text = ""
+		return
+	var lines := []
+	lines.append("FINAL BOSS" if Shop.is_final_boss(boss_level) else
+			"Boss %d of %d" % [Shop.boss_in_biome(boss_level), Shop.BOSSES_PER_BIOME])
+	lines.append("Biome %d" % Shop.biome(boss_level))
+	lines.append("Max HP %d" % Shop.boss_hp(boss_level))
+	lines.append("Hand mana: %d%%" % Rules.BOSS_MANA_RATE)
+	lines.append("Troops %d / %d" % [Units.troop_count(enemy_army), Units.MAX_TROOPS])
+	lines.append("Bonuses: none")
+	boss_stats_label.text = "\n".join(PackedStringArray(lines))
 
 
 func fight_hint() -> String:
@@ -1923,8 +2035,7 @@ func update_hand_label() -> void:
 	elif phase == "deploy":
 		text = "Spend your starting mana on cards from your hand, then Deal hand"
 		if not fresh_troops.is_empty():
-			text += "
-Click a troop you played (dashed outline) to take it back or move it"
+			text += "\nClick a troop you played (dashed outline) to take it back or move it"
 	elif phase == "build":
 		if selected.is_empty():
 			text = "Click 1 to 5 cards to build your hand"
@@ -1946,16 +2057,14 @@ Click a troop you played (dashed outline) to take it back or move it"
 					roundi(preview["you"]), roundi(preview["enemy"]), charge_summary(army),
 					charge_summary(enemy_army)]
 		if not fresh_troops.is_empty():  # #3: players didn't know they could
-			text += "
-Click a troop you just played (dashed outline) to take it back or move it, before Fight!"
+			text += "\nClick a troop you just played (dashed outline) to take it back or move it, before Fight!"
 	elif phase == "betting":
 		var cards := shown_cards()
 		if not cards.is_empty():
 			var best := Rules.best_hand(cards) if cards.size() >= 5 else cards
 			text = "Best hand so far: %s" % Rules.hand_type(best)
 	hand_label.text = text
-	hand_label.tooltip_text = "An estimate: the next fight played %d times with the Auto button's picks for both sides.
-The numbers on the troops are the order they'd attack in. Your own picks (and luck) can change it." % 			Units.PREVIEW_TRIES if not preview.is_empty() else ""
+	hand_label.tooltip_text = "An estimate: the next fight played %d times with the Auto button's picks for both sides.\nThe numbers on the troops are the order they'd attack in. Your own picks (and luck) can change it." % 			Units.PREVIEW_TRIES if not preview.is_empty() else ""
 
 
 func bet_word() -> String:
@@ -2004,7 +2113,6 @@ func update_buttons() -> void:
 	deal_button.disabled = busy
 	fight_button.disabled = busy or phase != "buy"
 	auto_button.disabled = not (phase == "fighting" and choosing)
-	pouch_button.visible = phase == "fighting"
 	sell_button.visible = phase in ["build", "buy"] and Rules.can_sell_hp(chips["you"], player_hp)
 	sell_button.disabled = busy
 	new_game_button.disabled = busy
@@ -2088,11 +2196,6 @@ func update_unit_row() -> void:
 		child.queue_free()
 	if your_deck == null:
 		return
-	var info := "Your hand\n%d in the deck\n%d played" % [your_deck.draw_pile.size(), your_deck.played.size()]
-	if Units.field_full(army):  # C1: troop cards now heal or fortify
-		info = "Field full (%d):\na troop card heals\nor fortifies" % Units.MAX_TROOPS
-	var piles := make_label(unit_row, 12, false, info)
-	piles.custom_minimum_size.x = 120
 	# Troops first, then effect cards, with a labelled divider between them (#7)
 	var troops := cards.filter(func(c): return TroopDeck.is_troop(c))
 	var effects := cards.filter(func(c): return not TroopDeck.is_troop(c))

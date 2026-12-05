@@ -118,6 +118,19 @@ After the betting, if nobody folded, you click 1 to 5 cards from your hole cards
 | Fold consolation | 10 |
 | Fold damage to each of the folder's troops | 10 |
 
+### Screen layout
+
+| Where | What |
+|---|---|
+| Top left | The boss's troop deck panel |
+| Top middle | The boss: name, HP, chips, mana, its 2 cards (above yours) and its bet pile |
+| Top right | The boss panel: boss number, biome, max HP, its share of hand mana, troops on the field, bonuses (none yet) |
+| Middle | The table, then the battlefield |
+| Your row, left | Betting: Check/Call, Min, Half pot, Pot, All in, the slider; Fold apart at the far left, so it isn't clicked by mistake |
+| Your row, middle | You: name, HP, chips, mana, your 2 cards |
+| Your row, right | Confirm hand, Auto-confirm best hand, Fight!, Auto, Deal hand, Sell HP |
+| Bottom | The Pouch panel (artefacts), your hand, your troop deck panel |
+
 ### Feedback
 
 - **Folds:** a big red FOLD stamp appears, and the folded cards turn grey.
@@ -254,7 +267,7 @@ Variants leave the Ability cell blank: they have the same ability as their troop
   - The ready-made deck leaves out the third variants and three effect cards (Chips to Mana, Earthquake, Gale).
   - The boss always uses the ready-made deck of its hero.
 - **Hand.** At each new boss the deck is shuffled and you draw a hand for deployment. Before every poker game the hand refills.
-- **On the board.** Each side's troop deck sits next to its hero's name with the number of cards left to draw. The boss's troop cards in hand show face down, so you can see how many troops it could still play (its effect cards stay hidden).
+- **On the board.** Each side's troop deck has its own panel: the boss's at the top left, yours at the bottom right, with the cards left to draw (and, for yours, played and in hand). The boss's troop cards in hand show face down, so you can see how many troops it could still play (its effect cards stay hidden).
 - **Playing a card** costs its mana. A played card is gone until the next boss. Unplayed cards stay in your hand.
 - **Take back or move.** Until the fight starts (or, in deployment, until the first hand is dealt), a troop you just played can be taken back: full mana refund, card back in your hand. A troop that can stand in either row (the Phoenix) can be moved to the other row instead. Once the fight starts, troops stay.
 - **Field cap.** Each side can have only so many troops on the field. The Protective Wall doesn't count toward the cap.
@@ -366,7 +379,7 @@ There are two currencies. **Chips** are for betting and for shops. **Mana** is f
 
 - You start a run with none, find them on the map, and keep them for the run.
 - Each artefact can be used once per poker game.
-- In a fight, the **Pouch** button lists your artefacts.
+- The **Pouch** panel (bottom left) always lists your artefacts; you click one there to use it.
 
 | Artefact | Effect | Where |
 |---|---|---|
@@ -407,7 +420,7 @@ A gamble pile, turned off for now.
 **Parked:**
 
 4. **Retune for the 6-troop cap.** The attack ×6 and HP numbers were set for a 4-troop cap. Retune them with the sim after part B, against the target of about 6 poker games (~5 minutes) per boss.
-5. **Artefacts in fights.** Artefacts work only where they work now (the Lens during the betting); the Pouch just lists them. Using artefacts mid-fight is parked.
+5. **Artefacts in fights.** Artefacts work only where they work now (the Lens during the betting); in a fight the Pouch just lists them. Using artefacts mid-fight is parked.
 6. **Look for Trouble.** It stays hidden. The meeting's version (a risky move with big payoffs: swap troops, wipe out the enemy, end the game) is parked. What should it be?
 
 **Still undecided:**
@@ -461,3 +474,4 @@ A gamble pile, turned off for now.
 | 2026-12-05 | Battle preview in the buy phase: turn order on every troop and an estimated damage line, from the Auto picks | Playtest round 2 (#4): fights were hard to predict |
 | 2026-12-05 | Last resort: almost out of chips, sell 10 HP for 100 chips (automatic before the fight; never kills you; player only) | Part B #1: losing the run on one unlucky all-in felt bad |
 | 2026-12-05 | One-click "Auto-confirm best hand" button for scoring | Part B #5: clicking the cards every time was tedious |
+| 2026-12-05 | New screen layout: betting left of your row (Fold set apart), hand and fight buttons right of your cards; Pouch and troop deck panels at the bottom; boss troop deck panel top left and a boss stats panel top right; the Pouch button is gone | Part B #2-4: the bottom half was cluttered, Fold was easy to misclick, the corners were empty |

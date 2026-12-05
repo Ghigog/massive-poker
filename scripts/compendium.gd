@@ -125,9 +125,7 @@ static func speed_text(cooldown: int) -> String:
 static func unit_tooltip(unit_type: Dictionary, hp_now := -1) -> String:
 	# The hover text for a unit: name, role and row, stats, what it does.
 	var hp := "HP %d" % unit_type["hp"] if hp_now < 0 else "HP %d/%d" % [hp_now, unit_type["hp"]]
-	return "%s  (%s, %s row)
-Cost %d  ·  ATK %d  ·  %s  ·  %s
-%s" % [unit_type["name"],
+	return "%s  (%s, %s row)\nCost %d  ·  ATK %d  ·  %s  ·  %s\n%s" % [unit_type["name"],
 			unit_type.get("role", "melee"), " or ".join(PackedStringArray(unit_type["rows"])),
 			unit_type["cost"], unit_type["attack"], hp, speed_text(unit_type["cooldown"]),
 			wrap_text(describe(unit_type["name"]), 60)]
@@ -144,8 +142,7 @@ static func wrap_text(text: String, width: int) -> String:
 		else:
 			line = word if line == "" else line + " " + word
 	lines.append(line)
-	return "
-".join(lines)
+	return "\n".join(lines)
 
 
 func open() -> void:

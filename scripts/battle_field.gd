@@ -122,15 +122,11 @@ func _get_tooltip(at_position: Vector2) -> String:
 		if Rect2(spots[unit], Vector2.ONE * UNIT_SIZE).has_point(at_position):
 			var text := Compendium.unit_tooltip(unit_type_of(unit), unit.hp)
 			if reinforcing() and unit in game.army and unit.ability != "wall":
-				text = "Click: " + Units.preview_text(unit) + "
-
-" + text  # #2
+				text = "Click: " + Units.preview_text(unit) + "\n\n" + text  # #2
 			if unit.weakened:
-				text += "
-Insulted: takes double damage for %d more fights." % (unit.weakened - 1)
+				text += "\nInsulted: takes double damage for %d more fights." % (unit.weakened - 1)
 			if unit.poison:
-				text += "
-Poisoned: takes %d damage at the start of its next %d turn(s), then it wears off." % [unit.poison, unit.poison_turns]
+				text += "\nPoisoned: takes %d damage at the start of its next %d turn(s), then it wears off." % [unit.poison, unit.poison_turns]
 			if unit.stunned:
 				text += "\nGrounded by the storm: sits out the next fight."
 			if unit.berserk:
@@ -140,8 +136,7 @@ Poisoned: takes %d damage at the start of its next %d turn(s), then it wears off
 				text += "\nAttacks in the next fight." if wait == 1 else \
 						"\nCharging: sits out the next %d fight(s)." % (wait - 1)
 			if game.phase == "fighting" and unit.acted:
-				text += "
-Has acted this fight."
+				text += "\nHas acted this fight."
 			return text
 	return ""
 
