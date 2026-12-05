@@ -101,46 +101,46 @@ BANDS = {"front": ["cheap melee", "melee", "tank", "support", "ranged"],
 # Pietr's troops. Every troop (and its variants) is a card in the hero's collection; both
 # sides build a deck of 20 or more cards from it (deck.py).
 PIETR_UNITS = [
-    {"name": "Gnome", "role": "melee", "key": "gnome", "cost": 25, "attack": 18, "hp": 14, "cooldown": 1,
+    {"name": "Gnome", "role": "melee", "key": "gnome", "cost": 25, "attack": 9, "hp": 17, "cooldown": 1,
      "rows": ["front"], "loot": 5},
-    {"name": "Elven Archer", "role": "ranged", "key": "archer", "cost": 70, "attack": 54, "hp": 18, "cooldown": 2,
+    {"name": "Elven Archer", "role": "ranged", "key": "archer", "cost": 70, "attack": 27, "hp": 22, "cooldown": 2,
      "rows": ["back"], "prefers": "Bulbous Kondor", "loot": 10},
     # Phoenix (part B #6): in the front row it attacks every fight; in the back row it breathes
     # fire instead, every FIRE_COOLDOWN fights: "fire" damage to every enemy troop (ignores
     # Taunt; x2 vs Mr Skelly). ATK was 132 every 3 fights; fire is 25% of that.
-    {"name": "Phoenix", "role": "melee", "key": "phoenix", "cost": 100, "attack": 44, "hp": 35, "cooldown": 1,
-     "fire": 33,
+    {"name": "Phoenix", "role": "melee", "key": "phoenix", "cost": 100, "attack": 22, "hp": 42, "cooldown": 1,
+     "fire": 16,
      "rows": ["front", "back"], "ability": "rebirth", "prefers": "Mr Skelly", "loot": 15},
-    {"name": "Turtle", "role": "tank", "key": "turtle", "cost": 50, "attack": 18, "hp": 40, "cooldown": 1,
+    {"name": "Turtle", "role": "tank", "key": "turtle", "cost": 50, "attack": 9, "hp": 48, "cooldown": 1,
      "rows": ["front"], "ability": "shell", "loot": 10, "taunt": True},
     # Newer troops: plain stats for now (tricks later). Tuned with python sim.py cards:
     # each is about as good as 2 more of the starting card of the same price (boss 2-3).
-    {"name": "Mini Battle Frog", "role": "melee", "key": "frog", "cost": 30, "attack": 24, "hp": 12, "cooldown": 1,
+    {"name": "Mini Battle Frog", "role": "melee", "key": "frog", "cost": 30, "attack": 12, "hp": 14, "cooldown": 1,
      "rows": ["front"], "ability": "cure", "loot": 5},
-    {"name": "Piranha Plant", "role": "melee", "key": "piranha", "cost": 60, "attack": 48, "hp": 30, "cooldown": 2,
+    {"name": "Piranha Plant", "role": "melee", "key": "piranha", "cost": 60, "attack": 24, "hp": 36, "cooldown": 2,
      "rows": ["front"], "loot": 10},  # in the back row it was too weak (sim)
-    {"name": "Giant Mechanical Bear", "role": "tank", "key": "bear", "cost": 130, "attack": 102, "hp": 70,
+    {"name": "Giant Mechanical Bear", "role": "tank", "key": "bear", "cost": 130, "attack": 51, "hp": 84,
      "cooldown": 2, "rows": ["front"], "loot": 15, "taunt": True},
 ]
 GNOME, ARCHER, PHOENIX, TURTLE, FROG, PIRANHA, BEAR = PIETR_UNITS
 
 # The Goblin King's troops
 GOBLIN_UNITS = [
-    {"name": "Inebriated Goblin", "role": "melee", "key": "goblin", "cost": 20, "attack": 31, "hp": 10, "cooldown": 1,
+    {"name": "Inebriated Goblin", "role": "melee", "key": "goblin", "cost": 20, "attack": 13, "hp": 12, "cooldown": 1,
      "rows": ["front"], "ability": "drunk", "loot": 5},
-    {"name": "Mr Skelly", "role": "ranged", "key": "skelly", "cost": 60, "attack": 18, "hp": 18, "cooldown": 3,
+    {"name": "Mr Skelly", "role": "ranged", "key": "skelly", "cost": 60, "attack": 8, "hp": 22, "cooldown": 3,
      "rows": ["back"], "ability": "wheel", "loot": 10},
-    {"name": "Bulbous Kondor", "role": "tank", "key": "kondor", "cost": 100, "attack": 0, "hp": 65, "cooldown": 2,
-     "rows": ["front"], "ability": "support", "bite": 140, "bite_cooldown": 4, "loot": 15, "taunt": True},
-    {"name": "Harpy", "role": "support", "key": "harpy", "cost": 40, "attack": 23, "hp": 13, "cooldown": 2,
+    {"name": "Bulbous Kondor", "role": "tank", "key": "kondor", "cost": 100, "attack": 0, "hp": 78, "cooldown": 2,
+     "rows": ["front"], "ability": "support", "bite": 60, "bite_cooldown": 4, "loot": 15, "taunt": True},
+    {"name": "Harpy", "role": "support", "key": "harpy", "cost": 40, "attack": 10, "hp": 16, "cooldown": 2,
      "rows": ["back"], "ability": "insult", "loot": 10},
     # Newer troops: plain stats for now. Tuned with python sim.py cards. Cheap cards
     # that are too weak make your draws worse (3/9 Bees did), so they hit a bit harder.
-    {"name": "Swarm of Bees", "role": "melee", "key": "bees", "cost": 25, "attack": 31, "hp": 12, "cooldown": 1,
+    {"name": "Swarm of Bees", "role": "melee", "key": "bees", "cost": 25, "attack": 13, "hp": 14, "cooldown": 1,
      "rows": ["front"], "ability": "poison", "loot": 5},
-    {"name": "Helicopter", "role": "ranged", "key": "helicopter", "cost": 70, "attack": 78, "hp": 26, "cooldown": 2,
+    {"name": "Helicopter", "role": "ranged", "key": "helicopter", "cost": 70, "attack": 33, "hp": 31, "cooldown": 2,
      "rows": ["back"], "loot": 10},
-    {"name": "Headless Horseman", "role": "melee", "key": "horseman", "cost": 130, "attack": 140, "hp": 73,
+    {"name": "Headless Horseman", "role": "melee", "key": "horseman", "cost": 130, "attack": 60, "hp": 88,
      "cooldown": 2, "rows": ["front"], "loot": 15},
 ]
 GOBLIN, SKELLY, KONDOR, HARPY, BEES, HELICOPTER, HORSEMAN = GOBLIN_UNITS
@@ -160,23 +160,26 @@ def variant(base, name, key, hue, **stats):
 
 
 PIETR_VARIANTS = [
-    variant(GNOME, "Gnome Brawler", "gnome_brawler", 0.35, attack=24, hp=11),
-    variant(ARCHER, "Elven Longbow", "longbow", 0.55, attack=66, hp=15),
-    variant(PHOENIX, "Frost Phoenix", "frost_phoenix", 0.55, attack=36, hp=42, fire=27),
-    variant(TURTLE, "Snapping Turtle", "snapping_turtle", 0.75, attack=30, hp=34),
-    variant(FROG, "Mini Battle Toad", "toad", 0.6, attack=18, hp=15),
-    variant(PIRANHA, "Venus Flytrap", "flytrap", 0.4, attack=60, hp=25),
-    variant(BEAR, "Giant Mechanical Panda", "panda", 0.5, attack=84, hp=80),
+    variant(GNOME, "Gnome Brawler", "gnome_brawler", 0.35, attack=12, hp=13),
+    variant(ARCHER, "Elven Longbow", "longbow", 0.55, attack=33, hp=18),
+    variant(PHOENIX, "Frost Phoenix", "frost_phoenix", 0.55, attack=18, hp=50, fire=14),
+    variant(TURTLE, "Snapping Turtle", "snapping_turtle", 0.75, attack=15, hp=41),
+    variant(FROG, "Mini Battle Toad", "toad", 0.6, attack=9, hp=18),
+    variant(PIRANHA, "Venus Flytrap", "flytrap", 0.4, attack=30, hp=30),
+    variant(BEAR, "Giant Mechanical Panda", "panda", 0.5, attack=42, hp=96),
 ]
 GOBLIN_VARIANTS = [
-    variant(GOBLIN, "Hungover Goblin", "hungover_goblin", 0.6, attack=23, hp=13),
-    variant(SKELLY, "Mrs Skelly", "mrs_skelly", 0.8, attack=24, hp=16),
-    variant(KONDOR, "Bald Kondor", "bald_kondor", 0.5, hp=55, bite=172),
-    variant(HARPY, "Shrieking Harpy", "shrieking_harpy", 0.4, attack=16, hp=17),
-    variant(BEES, "Swarm of Wasps", "wasps", 0.9, attack=39, hp=9),
-    variant(HELICOPTER, "Gyrocopter", "gyrocopter", 0.5, attack=62, hp=32),
-    variant(HORSEMAN, "Headless Horsewoman", "horsewoman", 0.75, attack=164, hp=62),
+    variant(GOBLIN, "Hungover Goblin", "hungover_goblin", 0.6, attack=10, hp=16),
+    variant(SKELLY, "Mrs Skelly", "mrs_skelly", 0.8, attack=10, hp=19),
+    variant(KONDOR, "Bald Kondor", "bald_kondor", 0.5, hp=66, bite=73),
+    variant(HARPY, "Shrieking Harpy", "shrieking_harpy", 0.4, attack=7, hp=20),
+    variant(BEES, "Swarm of Wasps", "wasps", 0.9, attack=17, hp=11),
+    variant(HELICOPTER, "Gyrocopter", "gyrocopter", 0.5, attack=26, hp=38),
+    variant(HORSEMAN, "Headless Horsewoman", "horsewoman", 0.75, attack=70, hp=74),
 ]
+# Part B #10: all troop numbers were retuned: ATK (bite, fire) x0.5 and HP x1.2, so an average
+# troop survives 2-3 fights (sim: python sim.py stats); the Goblin King's troops ATK x0.85 more
+# (his pairs passive made him the stronger hero).
 # Variants 3 and 4 (part B #2): slightly stronger than the base troop and the first variant,
 # and LOCKED: each run starts without them, and after each boss you may unlock one of two
 # offered (deck.unlock_offer, for deck.unlock_price chips). Their names shine blue.
@@ -188,40 +191,40 @@ def locked(card, tier):
 
 
 PIETR_VARIANTS_3 = [
-    locked(variant(GNOME, "Gnome Shieldbearer", "shieldbearer", 0.7, attack=14, hp=21), 3),
-    locked(variant(ARCHER, "Elven Scout", "elven_scout", 0.2, attack=50, hp=24), 3),
-    locked(variant(PHOENIX, "Ember Phoenix", "ember_phoenix", 0.85, attack=57, hp=33, fire=43), 3),
-    locked(variant(TURTLE, "Giant Tortoise", "tortoise", 0.3, attack=15, hp=57), 3),
-    locked(variant(FROG, "Tree Frog", "tree_frog", 0.2, attack=32, hp=11), 3),
-    locked(variant(PIRANHA, "Strangler Vine", "strangler_vine", 0.8, attack=44, hp=40), 3),
-    locked(variant(BEAR, "Clockwork Polar Bear", "polar_bear", 0.2, attack=132, hp=66), 3),
+    locked(variant(GNOME, "Gnome Shieldbearer", "shieldbearer", 0.7, attack=7, hp=25), 3),
+    locked(variant(ARCHER, "Elven Scout", "elven_scout", 0.2, attack=25, hp=29), 3),
+    locked(variant(PHOENIX, "Ember Phoenix", "ember_phoenix", 0.85, attack=28, hp=40, fire=22), 3),
+    locked(variant(TURTLE, "Giant Tortoise", "tortoise", 0.3, attack=8, hp=68), 3),
+    locked(variant(FROG, "Tree Frog", "tree_frog", 0.2, attack=16, hp=13), 3),
+    locked(variant(PIRANHA, "Strangler Vine", "strangler_vine", 0.8, attack=22, hp=48), 3),
+    locked(variant(BEAR, "Clockwork Polar Bear", "polar_bear", 0.2, attack=66, hp=79), 3),
 ]
 PIETR_VARIANTS_4 = [
-    locked(variant(GNOME, "Gnome Veteran", "gnome_veteran", 0.12, attack=20, hp=16), 4),
-    locked(variant(ARCHER, "Elven Ranger", "elven_ranger", 0.85, attack=60, hp=20), 4),
-    locked(variant(PHOENIX, "Golden Phoenix", "golden_phoenix", 0.15, attack=49, hp=39, fire=37), 4),
-    locked(variant(TURTLE, "Iron Turtle", "iron_turtle", 0.6, attack=20, hp=45), 4),
-    locked(variant(FROG, "Royal Battle Frog", "royal_frog", 0.9, attack=27, hp=13), 4),
-    locked(variant(PIRANHA, "King Piranha", "king_piranha", 0.65, attack=54, hp=34), 4),
-    locked(variant(BEAR, "Steam Bear", "steam_bear", 0.08, attack=114, hp=78), 4),
+    locked(variant(GNOME, "Gnome Veteran", "gnome_veteran", 0.12, attack=10, hp=19), 4),
+    locked(variant(ARCHER, "Elven Ranger", "elven_ranger", 0.85, attack=30, hp=24), 4),
+    locked(variant(PHOENIX, "Golden Phoenix", "golden_phoenix", 0.15, attack=24, hp=47, fire=18), 4),
+    locked(variant(TURTLE, "Iron Turtle", "iron_turtle", 0.6, attack=10, hp=54), 4),
+    locked(variant(FROG, "Royal Battle Frog", "royal_frog", 0.9, attack=14, hp=16), 4),
+    locked(variant(PIRANHA, "King Piranha", "king_piranha", 0.65, attack=27, hp=41), 4),
+    locked(variant(BEAR, "Steam Bear", "steam_bear", 0.08, attack=57, hp=94), 4),
 ]
 GOBLIN_VARIANTS_3 = [
-    locked(variant(GOBLIN, "Rowdy Goblin", "rowdy_goblin", 0.25, attack=42, hp=9), 3),
-    locked(variant(SKELLY, "Skelly Jr", "skelly_jr", 0.3, attack=17, hp=26), 3),
-    locked(variant(KONDOR, "Plump Kondor", "plump_kondor", 0.15, hp=86, bite=127), 3),
-    locked(variant(HARPY, "Old Harpy", "old_harpy", 0.75, attack=32, hp=11), 3),
-    locked(variant(BEES, "Swarm of Hornets", "hornets", 0.5, attack=28, hp=16), 3),
-    locked(variant(HELICOPTER, "War Blimp", "war_blimp", 0.2, attack=57, hp=42), 3),
-    locked(variant(HORSEMAN, "Headless Knight", "headless_knight", 0.3, attack=132, hp=94), 3),
+    locked(variant(GOBLIN, "Rowdy Goblin", "rowdy_goblin", 0.25, attack=18, hp=11), 3),
+    locked(variant(SKELLY, "Skelly Jr", "skelly_jr", 0.3, attack=7, hp=31), 3),
+    locked(variant(KONDOR, "Plump Kondor", "plump_kondor", 0.15, hp=103, bite=54), 3),
+    locked(variant(HARPY, "Old Harpy", "old_harpy", 0.75, attack=14, hp=13), 3),
+    locked(variant(BEES, "Swarm of Hornets", "hornets", 0.5, attack=12, hp=19), 3),
+    locked(variant(HELICOPTER, "War Blimp", "war_blimp", 0.2, attack=24, hp=50), 3),
+    locked(variant(HORSEMAN, "Headless Knight", "headless_knight", 0.3, attack=56, hp=113), 3),
 ]
 GOBLIN_VARIANTS_4 = [
-    locked(variant(GOBLIN, "Sozzled Goblin", "sozzled_goblin", 0.45, attack=35, hp=11), 4),
-    locked(variant(SKELLY, "Sir Skelly", "sir_skelly", 0.6, attack=20, hp=20), 4),
-    locked(variant(KONDOR, "Royal Kondor", "royal_kondor", 0.7, hp=73, bite=157), 4),
-    locked(variant(HARPY, "Harpy Queen", "harpy_queen", 0.2, attack=26, hp=15), 4),
-    locked(variant(BEES, "Killer Bees", "killer_bees", 0.15, attack=35, hp=13), 4),
-    locked(variant(HELICOPTER, "Battle Copter", "battle_copter", 0.85, attack=87, hp=29), 4),
-    locked(variant(HORSEMAN, "Headless Duke", "headless_duke", 0.6, attack=157, hp=82), 4),
+    locked(variant(GOBLIN, "Sozzled Goblin", "sozzled_goblin", 0.45, attack=15, hp=13), 4),
+    locked(variant(SKELLY, "Sir Skelly", "sir_skelly", 0.6, attack=8, hp=24), 4),
+    locked(variant(KONDOR, "Royal Kondor", "royal_kondor", 0.7, hp=88, bite=67), 4),
+    locked(variant(HARPY, "Harpy Queen", "harpy_queen", 0.2, attack=11, hp=18), 4),
+    locked(variant(BEES, "Killer Bees", "killer_bees", 0.15, attack=15, hp=16), 4),
+    locked(variant(HELICOPTER, "Battle Copter", "battle_copter", 0.85, attack=37, hp=35), 4),
+    locked(variant(HORSEMAN, "Headless Duke", "headless_duke", 0.6, attack=67, hp=98), 4),
 ]
 PIETR_UNITS += PIETR_VARIANTS + PIETR_VARIANTS_3 + PIETR_VARIANTS_4
 GOBLIN_UNITS += GOBLIN_VARIANTS + GOBLIN_VARIANTS_3 + GOBLIN_VARIANTS_4

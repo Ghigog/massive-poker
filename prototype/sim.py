@@ -22,7 +22,7 @@ import shop
 import units
 
 MAX_GAMES = 40   # a fight still going after this many poker games counts as a timeout
-RUNS = 500       # fights per line in the report
+RUNS = 300       # fights per line in the report
 TUNE_RUNS = 200  # fights per setting in tune mode
 
 
@@ -225,6 +225,27 @@ def troop_stats(levels):
             print(f"    {'average':24} {statistics.mean(every):5.2f}")
 
 
+# ---------- Retune (part B #10): scale every troop's ATK and HP ----------
+
+def scale_troops(atk_pct, hp_pct):
+    """Changes every troop's attack (bite and fire too) and HP in place, by percent."""
+    for hero in units.HEROES.values():
+        for t in hero["units"]:
+            for stat in ("attack", "bite", "fire"):
+                if t.get(stat):
+                    t[stat] = max(1, round(t[stat] * atk_pct / 100))
+            t["hp"] = max(1, round(t["hp"] * hp_pct / 100))
+
+
+def retune(atk_pct, hp_pct, levels):
+    """python sim.py retune ATK% HP% [levels]: fights survived and games with scaled troops."""
+    scale_troops(atk_pct, hp_pct)
+    print(f"=== troops at ATK {atk_pct}% HP {hp_pct}% ===")
+    for level in levels:
+        report(level)
+    troop_stats(levels)
+
+
 # ---------- Tuning the economy ----------
 
 def tune(level=1):
@@ -246,7 +267,9 @@ def tune(level=1):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["stats"]:
+    if sys.argv[1:2] == ["retune"]:
+        retune(int(sys.argv[2]), int(sys.argv[3]), [int(level) for level in sys.argv[4:]] or [1, 3, 6])
+    elif sys.argv[1:2] == ["stats"]:
         troop_stats([int(level) for level in sys.argv[2:]] or [1])
     elif sys.argv[1:2] == ["tune"]:
         tune(int(sys.argv[2]) if len(sys.argv) > 2 else 1)

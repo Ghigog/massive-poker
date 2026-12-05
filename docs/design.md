@@ -189,67 +189,67 @@ The boss is weaker than you by design:
 
 | Troop | Variant | Role | Cost | ATK | HP | Cooldown | Ability |
 |---|---|---|---|---|---|---|---|
-| Gnome | — | melee | 25 | 18 | 14 | 1 | Cheap front line |
-| Gnome | Gnome Brawler | melee | 25 | 24 | 11 | 1 | |
-| Gnome | Gnome Shieldbearer | melee | 25 | 14 | 21 | 1 | Locked (unlock: 150 chips) |
-| Gnome | Gnome Veteran | melee | 25 | 20 | 16 | 1 | Locked (unlock: 150 chips) |
-| Elven Archer | — | ranged | 70 | 54 | 18 | 2 | Back row. Favourite: Bulbous Kondor |
-| Elven Archer | Elven Longbow | ranged | 70 | 66 | 15 | 2 | |
-| Elven Archer | Elven Scout | ranged | 70 | 50 | 24 | 2 | Locked (unlock: 240 chips) |
-| Elven Archer | Elven Ranger | ranged | 70 | 60 | 20 | 2 | Locked (unlock: 240 chips) |
-| Phoenix | — | melee | 100 | 44 (fire 33) | 35 | 1 (fire: 3) | Front row: attacks every fight. Back row: breathes fire every 3 fights instead, over every enemy troop (ignores Taunt). 30% chance to rise again at half HP when it falls. Favourite: Mr Skelly (fire too) |
-| Phoenix | Frost Phoenix | melee | 100 | 36 (fire 27) | 42 | 1 (fire: 3) | |
-| Phoenix | Ember Phoenix | melee | 100 | 57 (fire 43) | 33 | 1 (fire: 3) | Locked (unlock: 300 chips) |
-| Phoenix | Golden Phoenix | melee | 100 | 49 (fire 37) | 39 | 1 (fire: 3) | Locked (unlock: 300 chips) |
-| Turtle | — | tank | 50 | 18 | 40 | 1 | Taunt. Its shell blocks the first wheel hit |
-| Turtle | Snapping Turtle | tank | 50 | 30 | 34 | 1 | |
-| Turtle | Giant Tortoise | tank | 50 | 15 | 57 | 1 | Locked (unlock: 200 chips) |
-| Turtle | Iron Turtle | tank | 50 | 20 | 45 | 1 | Locked (unlock: 200 chips) |
-| Mini Battle Frog | — | melee | 30 | 24 | 12 | 1 | Every 3rd turn of its own, cures its side's poison (hero too) and still attacks |
-| Mini Battle Frog | Mini Battle Toad | melee | 30 | 18 | 15 | 1 | |
-| Mini Battle Frog | Tree Frog | melee | 30 | 32 | 11 | 1 | Locked (unlock: 160 chips) |
-| Mini Battle Frog | Royal Battle Frog | melee | 30 | 27 | 13 | 1 | Locked (unlock: 160 chips) |
-| Piranha Plant | — | melee | 60 | 48 | 30 | 2 | |
-| Piranha Plant | Venus Flytrap | melee | 60 | 60 | 25 | 2 | |
-| Piranha Plant | Strangler Vine | melee | 60 | 44 | 40 | 2 | Locked (unlock: 220 chips) |
-| Piranha Plant | King Piranha | melee | 60 | 54 | 34 | 2 | Locked (unlock: 220 chips) |
-| Giant Mechanical Bear | — | tank | 130 | 102 | 70 | 2 | Taunt |
-| Giant Mechanical Bear | Giant Mechanical Panda | tank | 130 | 84 | 80 | 2 | |
-| Giant Mechanical Bear | Clockwork Polar Bear | tank | 130 | 132 | 66 | 2 | Locked (unlock: 360 chips) |
-| Giant Mechanical Bear | Steam Bear | tank | 130 | 114 | 78 | 2 | Locked (unlock: 360 chips) |
+| Gnome | — | melee | 25 | 9 | 17 | 1 | Cheap front line |
+| Gnome | Gnome Brawler | melee | 25 | 12 | 13 | 1 | |
+| Gnome | Gnome Shieldbearer | melee | 25 | 7 | 25 | 1 | Locked (unlock: 150 chips) |
+| Gnome | Gnome Veteran | melee | 25 | 10 | 19 | 1 | Locked (unlock: 150 chips) |
+| Elven Archer | — | ranged | 70 | 27 | 22 | 2 | Back row. Favourite: Bulbous Kondor |
+| Elven Archer | Elven Longbow | ranged | 70 | 33 | 18 | 2 | |
+| Elven Archer | Elven Scout | ranged | 70 | 25 | 29 | 2 | Locked (unlock: 240 chips) |
+| Elven Archer | Elven Ranger | ranged | 70 | 30 | 24 | 2 | Locked (unlock: 240 chips) |
+| Phoenix | — | melee | 100 | 22 (fire 16) | 42 | 1 (fire: 3) | Front row: attacks every fight. Back row: breathes fire every 3 fights instead, over every enemy troop (ignores Taunt). 30% chance to rise again at half HP when it falls. Favourite: Mr Skelly (fire too) |
+| Phoenix | Frost Phoenix | melee | 100 | 18 (fire 14) | 50 | 1 (fire: 3) | |
+| Phoenix | Ember Phoenix | melee | 100 | 28 (fire 22) | 40 | 1 (fire: 3) | Locked (unlock: 300 chips) |
+| Phoenix | Golden Phoenix | melee | 100 | 24 (fire 18) | 47 | 1 (fire: 3) | Locked (unlock: 300 chips) |
+| Turtle | — | tank | 50 | 9 | 48 | 1 | Taunt. Its shell blocks the first wheel hit |
+| Turtle | Snapping Turtle | tank | 50 | 15 | 41 | 1 | |
+| Turtle | Giant Tortoise | tank | 50 | 8 | 68 | 1 | Locked (unlock: 200 chips) |
+| Turtle | Iron Turtle | tank | 50 | 10 | 54 | 1 | Locked (unlock: 200 chips) |
+| Mini Battle Frog | — | melee | 30 | 12 | 14 | 1 | Every 3rd turn of its own, cures its side's poison (hero too) and still attacks |
+| Mini Battle Frog | Mini Battle Toad | melee | 30 | 9 | 18 | 1 | |
+| Mini Battle Frog | Tree Frog | melee | 30 | 16 | 13 | 1 | Locked (unlock: 160 chips) |
+| Mini Battle Frog | Royal Battle Frog | melee | 30 | 14 | 16 | 1 | Locked (unlock: 160 chips) |
+| Piranha Plant | — | melee | 60 | 24 | 36 | 2 | |
+| Piranha Plant | Venus Flytrap | melee | 60 | 30 | 30 | 2 | |
+| Piranha Plant | Strangler Vine | melee | 60 | 22 | 48 | 2 | Locked (unlock: 220 chips) |
+| Piranha Plant | King Piranha | melee | 60 | 27 | 41 | 2 | Locked (unlock: 220 chips) |
+| Giant Mechanical Bear | — | tank | 130 | 51 | 84 | 2 | Taunt |
+| Giant Mechanical Bear | Giant Mechanical Panda | tank | 130 | 42 | 96 | 2 | |
+| Giant Mechanical Bear | Clockwork Polar Bear | tank | 130 | 66 | 79 | 2 | Locked (unlock: 360 chips) |
+| Giant Mechanical Bear | Steam Bear | tank | 130 | 57 | 94 | 2 | Locked (unlock: 360 chips) |
 
 ### The Goblin King
 
 | Troop | Variant | Role | Cost | ATK | HP | Cooldown | Ability |
 |---|---|---|---|---|---|---|---|
-| Inebriated Goblin | — | melee | 20 | 31 | 10 | 1 | 10% chance to miss (drunk). Can be made to drink for a fight (see Drinking) |
-| Inebriated Goblin | Hungover Goblin | melee | 20 | 23 | 13 | 1 | |
-| Inebriated Goblin | Rowdy Goblin | melee | 20 | 42 | 9 | 1 | Locked (unlock: 140 chips) |
-| Inebriated Goblin | Sozzled Goblin | melee | 20 | 35 | 11 | 1 | Locked (unlock: 140 chips) |
-| Mr Skelly | — | ranged | 60 | 18 | 18 | 3 | Back row. The wheel hits up to 3 troops of the enemy front row, from the middle out (or the back row if the front is empty) |
-| Mr Skelly | Mrs Skelly | ranged | 60 | 24 | 16 | 3 | |
-| Mr Skelly | Skelly Jr | ranged | 60 | 17 | 26 | 3 | Locked (unlock: 220 chips) |
-| Mr Skelly | Sir Skelly | ranged | 60 | 20 | 20 | 3 | Locked (unlock: 220 chips) |
-| Bulbous Kondor | — | tank | 100 | 0 (bite 140) | 65 | 2 | Taunt. Throws a Goblin at the enemy hero for 3× the Goblin's ATK (the Goblin dies). While it lives, the wheel rolls into the enemy back row at 1.5× damage. Every 4th turn it bites the priciest enemy unit (or the hero if there are none) |
-| Bulbous Kondor | Bald Kondor | tank | 100 | 0 (bite 172) | 55 | 2 | |
-| Bulbous Kondor | Plump Kondor | tank | 100 | 0 (bite 127) | 86 | 2 | Locked (unlock: 300 chips) |
-| Bulbous Kondor | Royal Kondor | tank | 100 | 0 (bite 157) | 73 | 2 | Locked (unlock: 300 chips) |
-| Harpy | — | support | 40 | 23 | 13 | 2 | Insults every enemy Gnome and Elven Archer (variants too): they take 2× damage for this fight and the next 2. Then it pecks one |
-| Harpy | Shrieking Harpy | support | 40 | 16 | 17 | 2 | |
-| Harpy | Old Harpy | support | 40 | 32 | 11 | 2 | Locked (unlock: 180 chips) |
-| Harpy | Harpy Queen | support | 40 | 26 | 15 | 2 | Locked (unlock: 180 chips) |
-| Swarm of Bees | — | melee | 25 | 31 | 12 | 1 | Every hit adds 1 poison to a unit or hero (see below) |
-| Swarm of Bees | Swarm of Wasps | melee | 25 | 39 | 9 | 1 | |
-| Swarm of Bees | Swarm of Hornets | melee | 25 | 28 | 16 | 1 | Locked (unlock: 150 chips) |
-| Swarm of Bees | Killer Bees | melee | 25 | 35 | 13 | 1 | Locked (unlock: 150 chips) |
-| Helicopter | — | ranged | 70 | 78 | 26 | 2 | Back row |
-| Helicopter | Gyrocopter | ranged | 70 | 62 | 32 | 2 | |
-| Helicopter | War Blimp | ranged | 70 | 57 | 42 | 2 | Locked (unlock: 240 chips) |
-| Helicopter | Battle Copter | ranged | 70 | 87 | 29 | 2 | Locked (unlock: 240 chips) |
-| Headless Horseman | — | melee | 130 | 140 | 73 | 2 | |
-| Headless Horseman | Headless Horsewoman | melee | 130 | 164 | 62 | 2 | |
-| Headless Horseman | Headless Knight | melee | 130 | 132 | 94 | 2 | Locked (unlock: 360 chips) |
-| Headless Horseman | Headless Duke | melee | 130 | 157 | 82 | 2 | Locked (unlock: 360 chips) |
+| Inebriated Goblin | — | melee | 20 | 13 | 12 | 1 | 10% chance to miss (drunk). Can be made to drink for a fight (see Drinking) |
+| Inebriated Goblin | Hungover Goblin | melee | 20 | 10 | 16 | 1 | |
+| Inebriated Goblin | Rowdy Goblin | melee | 20 | 18 | 11 | 1 | Locked (unlock: 140 chips) |
+| Inebriated Goblin | Sozzled Goblin | melee | 20 | 15 | 13 | 1 | Locked (unlock: 140 chips) |
+| Mr Skelly | — | ranged | 60 | 8 | 22 | 3 | Back row. The wheel hits up to 3 troops of the enemy front row, from the middle out (or the back row if the front is empty) |
+| Mr Skelly | Mrs Skelly | ranged | 60 | 10 | 19 | 3 | |
+| Mr Skelly | Skelly Jr | ranged | 60 | 7 | 31 | 3 | Locked (unlock: 220 chips) |
+| Mr Skelly | Sir Skelly | ranged | 60 | 8 | 24 | 3 | Locked (unlock: 220 chips) |
+| Bulbous Kondor | — | tank | 100 | 0 (bite 60) | 78 | 2 | Taunt. Throws a Goblin at the enemy hero for 3× the Goblin's ATK (the Goblin dies). While it lives, the wheel rolls into the enemy back row at 1.5× damage. Every 4th turn it bites the priciest enemy unit (or the hero if there are none) |
+| Bulbous Kondor | Bald Kondor | tank | 100 | 0 (bite 73) | 66 | 2 | |
+| Bulbous Kondor | Plump Kondor | tank | 100 | 0 (bite 54) | 103 | 2 | Locked (unlock: 300 chips) |
+| Bulbous Kondor | Royal Kondor | tank | 100 | 0 (bite 67) | 88 | 2 | Locked (unlock: 300 chips) |
+| Harpy | — | support | 40 | 10 | 16 | 2 | Insults every enemy Gnome and Elven Archer (variants too): they take 2× damage for this fight and the next 2. Then it pecks one |
+| Harpy | Shrieking Harpy | support | 40 | 7 | 20 | 2 | |
+| Harpy | Old Harpy | support | 40 | 14 | 13 | 2 | Locked (unlock: 180 chips) |
+| Harpy | Harpy Queen | support | 40 | 11 | 18 | 2 | Locked (unlock: 180 chips) |
+| Swarm of Bees | — | melee | 25 | 13 | 14 | 1 | Every hit adds 1 poison to a unit or hero (see below) |
+| Swarm of Bees | Swarm of Wasps | melee | 25 | 17 | 11 | 1 | |
+| Swarm of Bees | Swarm of Hornets | melee | 25 | 12 | 19 | 1 | Locked (unlock: 150 chips) |
+| Swarm of Bees | Killer Bees | melee | 25 | 15 | 16 | 1 | Locked (unlock: 150 chips) |
+| Helicopter | — | ranged | 70 | 33 | 31 | 2 | Back row |
+| Helicopter | Gyrocopter | ranged | 70 | 26 | 38 | 2 | |
+| Helicopter | War Blimp | ranged | 70 | 24 | 50 | 2 | Locked (unlock: 240 chips) |
+| Helicopter | Battle Copter | ranged | 70 | 37 | 35 | 2 | Locked (unlock: 240 chips) |
+| Headless Horseman | — | melee | 130 | 60 | 88 | 2 | |
+| Headless Horseman | Headless Horsewoman | melee | 130 | 70 | 74 | 2 | |
+| Headless Horseman | Headless Knight | melee | 130 | 56 | 113 | 2 | Locked (unlock: 360 chips) |
+| Headless Horseman | Headless Duke | melee | 130 | 67 | 98 | 2 | Locked (unlock: 360 chips) |
 
 Variants leave the Ability cell blank: they have the same ability as their troop. Locked ones show their unlock price.
 
@@ -421,20 +421,20 @@ Found at oases, free: an oasis offers two random ones of your hero (or the artef
 
 | Pietr | Effect | Goblin King | Effect |
 |---|---|---|---|
-| Pointier Hats | +6 Gnome attack | Stronger Grog | +6 Inebriated Goblin attack |
-| Gnome Beards | +3 Gnome HP (the beard absorbs it) | Iron Helmets | +3 Inebriated Goblin HP (dented, but helmets) |
-| Leaf Armour | +4 Elven Archer HP | Spare Bones | +4 Mr Skelly HP |
-| Fancier Arrows | +12 Elven Archer attack | Heavier Wheel | +5 Mr Skelly wheel damage |
-| Phoenix Flames | +4 Phoenix attack | Kondor Snacks | +10 Bulbous Kondor HP (more bulbous) |
-| Hotter Breath | +3 Phoenix fire breath | Sharper Beak | +24 Bulbous Kondor bite damage |
-| Phoenix Ashes | +10% rebirth chance | Ruder Words | +5 Harpy HP (thicker skin from all that shouting) |
-| Polished Shell | +10 Turtle HP (and a fine monocle shine) | Angrier Bees | +3 Swarm of Bees attack |
-| Battle Croak | +3 Mini Battle Frog attack | Bigger Hive | +2 Swarm of Bees HP |
-| Lily Pad Armour | +2 Mini Battle Frog HP | Rotor Blades | +8 Helicopter attack |
-| Sharper Thorns | +5 Piranha Plant attack | Reinforced Hull | +3 Helicopter HP |
-| Thicker Stems | +3 Piranha Plant HP | Sharper Lance | +14 Headless Horseman attack |
-| Oiled Gears | +10 Giant Mechanical Bear attack | Phantom Steed | +7 Headless Horseman HP |
-| Armour Plating | +7 Giant Mechanical Bear HP |  |  |
+| Pointier Hats | +3 Gnome attack | Stronger Grog | +3 Inebriated Goblin attack |
+| Gnome Beards | +4 Gnome HP (the beard absorbs it) | Iron Helmets | +4 Inebriated Goblin HP (dented, but helmets) |
+| Leaf Armour | +5 Elven Archer HP | Spare Bones | +5 Mr Skelly HP |
+| Fancier Arrows | +6 Elven Archer attack | Heavier Wheel | +2 Mr Skelly wheel damage |
+| Phoenix Flames | +2 Phoenix attack | Kondor Snacks | +12 Bulbous Kondor HP (more bulbous) |
+| Hotter Breath | +2 Phoenix fire breath | Sharper Beak | +10 Bulbous Kondor bite damage |
+| Phoenix Ashes | +10% rebirth chance | Ruder Words | +6 Harpy HP (thicker skin from all that shouting) |
+| Polished Shell | +12 Turtle HP (and a fine monocle shine) | Angrier Bees | +1 Swarm of Bees attack |
+| Battle Croak | +2 Mini Battle Frog attack | Bigger Hive | +2 Swarm of Bees HP |
+| Lily Pad Armour | +2 Mini Battle Frog HP | Rotor Blades | +3 Helicopter attack |
+| Sharper Thorns | +2 Piranha Plant attack | Reinforced Hull | +4 Helicopter HP |
+| Thicker Stems | +4 Piranha Plant HP | Sharper Lance | +6 Headless Horseman attack |
+| Oiled Gears | +5 Giant Mechanical Bear attack | Phantom Steed | +8 Headless Horseman HP |
+| Armour Plating | +8 Giant Mechanical Bear HP |  |  |
 
 ### Artefacts
 
@@ -477,7 +477,6 @@ A gamble pile, turned off for now.
 
 **Parked:**
 
-4. **Retune for the 6-troop cap.** The attack ×6 and HP numbers were set for a 4-troop cap. Retune them with the sim after part B, against the target of about 6 poker games (~5 minutes) per boss.
 5. **Artefacts in fights.** Artefacts work only where they work now (the Lens during the betting); in a fight the Pouch just lists them. Using artefacts mid-fight is parked.
 6. **Look for Trouble.** It stays hidden. The meeting's version (a risky move with big payoffs: swap troops, wipe out the enemy, end the game) is parked. What should it be?
 
@@ -543,3 +542,4 @@ A gamble pile, turned off for now.
 | 2026-12-05 | Phoenix: in the front row it attacks every fight (ATK 132 every 3 fights → 44 every fight); in the back row it breathes fire every 3 fights instead, 25% of the old attack (33) on every enemy troop; new oasis upgrade Hotter Breath, Phoenix Flames +12 → +4 | Part B #6 |
 | 2026-12-05 | Goblins drink by choice: before a fight, +50% damage and 30% misses (instead of 10%) for that fight; the boss drinks when it's behind on HP | Part B #7: drinking becomes a decision |
 | 2026-12-05 | Unit texts split in two: the ability (what it does, with that card's numbers) in a labelled ABILITY box, the flavour (a joke) in grey italics; on the compendium and in the deck screen's info strip (hover a card) | Part B #9: abilities were lost among the jokes |
+| 2026-12-05 | Retune: every troop's ATK (bite, fire) ×0.5 and HP ×1.2; the Goblin King's troops ATK ×0.85 more; troop upgrades scaled alike. An average troop now survives 2.2–3.0 fights (was 1.1–1.6); Skelly's share of the King's damage 9/11/11% at boss 1/3/6 (12/18/17% before part B) | Part B #10: troops should last 2-3 fights; the King's pairs passive made him the stronger hero |
