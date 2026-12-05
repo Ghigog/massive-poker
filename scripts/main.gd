@@ -113,6 +113,7 @@ var enemy_views := []   # CardView nodes: the enemy's 2 cards
 var board_views := []   # the 5 table cards
 var player_views := []  # your 2 cards
 var deck: Control       # the pile the cards fly out of
+var troop_piles := {}  # "enemy" / "you": each side's troop deck on the board, with counters (#5, #6)
 var enemy_pile: ChipPile  # the boss's bet this round: a small, medium or large pile of chips
 var enemy_bet := {}       # {"street", "size", "amount"} of the boss's last bet or raise
 var field: BattleField
@@ -213,6 +214,7 @@ func build_layout() -> void:
 
 	# Enemy: name, HP bar, chips and mana, hidden cards
 	var enemy_row := make_row(page)
+	troop_piles["enemy"] = make_troop_pile(enemy_row, "enemy")
 	enemy_name_label = make_label(enemy_row, 16, true, "Goblin King")
 	enemy_name_label.custom_minimum_size.x = 120
 	enemy_bar = HpBar.new()
@@ -271,6 +273,7 @@ func build_layout() -> void:
 
 	# You: name, HP bar, chips and mana, your 2 cards
 	var player_row := make_row(page)
+	troop_piles["you"] = make_troop_pile(player_row, "you")
 	player_name_label = make_label(player_row, 16, true, "You")
 	player_name_label.custom_minimum_size.x = 120
 	player_bar = HpBar.new()
@@ -451,6 +454,53 @@ func make_deck(parent: Control) -> Control:
 		pile.add_child(back)
 	parent.add_child(pile)
 	return pile
+
+
+func make_troop_pile(parent: Control, who: String) -> Control:
+	# A side's troop deck on the board (#6): a small pile of card backs with "Deck N" (cards
+	# left to draw). The boss's also shows its troop cards in hand, face down (#5). Both
+	# rows get one of the same width, so the poker cards stay lined up.
+	var pile := Control.new()
+	pile.custom_minimum_size = Vector2(140, 70)
+	pile.draw.connect(func(): draw_troop_pile(pile, who))
+	parent.add_child(pile)
+	return pile
+
+
+func draw_troop_pile(pile: Control, who: String) -> void:
+	var deck_of: TroopDeck = boss_deck if who == "enemy" else your_deck
+	if deck_of == null or not phase in ["deploy", "dealing", "betting", "build", "buy", "fighting"]:
+		pile.tooltip_text = ""
+		return
+	var font := pile.get_theme_default_font()
+	var size := Vector2(30, 42)
+	var left := 4
+	for i in clampi(ceili(deck_of.draw_pile.size() / 5.0), 1, 4):  # a thicker pile for more cards
+		draw_card_back(pile, Rect2(Vector2(left + i * 3, 4 - i * 2 + 6), size), deck_of.draw_pile.is_empty())
+	pile.draw_string(font, Vector2(0, 66), "Deck %d" % deck_of.draw_pile.size(),
+			HORIZONTAL_ALIGNMENT_CENTER, 50, 13, Color.WHITE)
+	var tip := "%s troop deck: %d cards left to draw, %d played." % [
+			"The boss's" if who == "enemy" else "Your", deck_of.draw_pile.size(), deck_of.played.size()]
+	if who == "enemy":
+		var troops := deck_of.troops_in_hand().size()
+		for i in troops:
+			draw_card_back(pile, Rect2(Vector2(56 + i * 10, 8), Vector2(26, 36)), false)
+		pile.draw_string(font, Vector2(54, 66), "Hand: %d troop%s" % [troops, "" if troops == 1 else "s"],
+				HORIZONTAL_ALIGNMENT_LEFT, 90, 12, Color.WHITE)
+		tip += "
+In its hand, face down: %d troop card(s)." % troops
+	pile.tooltip_text = tip
+
+
+func draw_card_back(canvas: Control, box: Rect2, empty: bool) -> void:
+	# A small face-down troop card (purple, unlike the blue poker cards); an empty deck is
+	# just its outline.
+	if empty:
+		canvas.draw_rect(box, Color(1, 1, 1, 0.3), false, 1.0)
+		return
+	canvas.draw_rect(box, Color("#4a148c"))
+	canvas.draw_rect(box.grow(-3), Color("#7b1fa2"), false, 1.0)
+	canvas.draw_rect(box, Color("#e1bee7"), false, 1.5)
 
 
 func make_gamble_pile() -> Control:
@@ -1681,6 +1731,8 @@ func refresh() -> void:
 			and enemy_bet["street"] == hand.street
 	enemy_pile.show_bet(enemy_bet["size"] if betting_now else "", enemy_bet.get("amount", 0))
 
+	for pile in troop_piles.values():
+		pile.queue_redraw()
 	update_card_flags()
 	update_hand_label()
 	update_buttons()
