@@ -51,6 +51,11 @@ class Deck:
         self.hand.remove(card)
         self.played.append(card)
 
+    def take_back(self, card):
+        """A troop taken back before the fight (units.take_back): its card returns to the hand."""
+        self.played.remove(card)
+        self.hand.append(card)
+
     def troops_in_hand(self):
         return [c for c in self.hand if is_troop(c)]
 

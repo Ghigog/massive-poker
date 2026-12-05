@@ -156,7 +156,7 @@ func unit_type_of(unit: Unit) -> Dictionary:
 
 func refresh() -> void:
 	custom_minimum_size.y = field_height()
-	var clickable: bool = not targets.is_empty() or (game.phase == "fighting" and game.choosing)
+	var clickable: bool = not targets.is_empty() or (game.phase == "fighting" and game.choosing) 			or (game.phase in ["deploy", "buy"] and not game.fresh_troops.is_empty())
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if clickable else Control.CURSOR_ARROW
 	queue_redraw()
 
@@ -222,6 +222,17 @@ func _draw() -> void:
 			draw_rect(tag, Color("#ff6d00"))
 			draw_string(font, tag.position + Vector2(0, 11), "NEW", HORIZONTAL_ALIGNMENT_CENTER, tag.size.x, 11, Color.WHITE)
 		queue_redraw()  # keeps the glow pulsing
+
+	# Your troops played since the last fight (#3): a white dashed outline, click to take
+	# one back or move it
+	if game.phase in ["deploy", "buy"] and game.waiting_card == null and game.pending_artefact == null:
+		for unit in game.fresh_troops:
+			if spots.has(unit):
+				var box := Rect2(spots[unit] - Vector2(4, 4), Vector2.ONE * (UNIT_SIZE + 8))
+				var corners := [box.position, box.position + Vector2(box.size.x, 0), box.end,
+						box.position + Vector2(0, box.size.y), box.position]
+				for i in 4:
+					draw_dashed_line(corners[i], corners[i + 1], Color(1, 1, 1, 0.8), 1.5, 5.0)
 
 	# An artefact is waiting for a target: outline the troops it can be used on
 	for unit in targets:

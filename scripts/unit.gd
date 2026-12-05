@@ -10,6 +10,7 @@ var hp: int
 var max_hp: int
 var cooldown: int
 var row: String           # "front" or "back"
+var rows: Array           # the rows it may stand in (Units.move_row)
 var ability               # "rebirth", "drunk", "wheel", "support" or null
 var prefers               # name of the favourite target, or null
 var rebirth: int          # % chance to be reborn (shop upgrades can raise it)
@@ -40,6 +41,7 @@ func _init(unit_type: Dictionary, chosen_row := "") -> void:
 	max_hp = unit_type["hp"]
 	cooldown = unit_type["cooldown"]
 	row = chosen_row if chosen_row != "" else unit_type["rows"][0]
+	rows = unit_type["rows"].duplicate()
 	ability = unit_type.get("ability")
 	prefers = unit_type.get("prefers")
 	rebirth = unit_type.get("rebirth", Units.REBIRTH_CHANCE)

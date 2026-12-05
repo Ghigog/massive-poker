@@ -175,6 +175,28 @@ static func buy_unit(unit_type: Dictionary, army: Array, mana: int, log: Array,
 	return mana - unit_type["cost"]
 
 
+# Before the fight (playtest round 2, #3): a troop summoned since the last fight can still be
+# taken back (full refund; the caller puts its card back in the hand: TroopDeck.take_back) or,
+# if it can stand in either row (the Phoenix), moved to the other row. Once the fight starts
+# it stays. main.gd keeps track of which troops are new.
+
+static func take_back(unit: Unit, army: Array, mana: int, log: Array, owner: String) -> int:
+	# A troop summoned since the last fight leaves the field. Returns mana (refunded).
+	army.erase(unit)
+	log.append("%s takes back the %s: +%d mana." % [owner, unit.name, unit.cost])
+	return mana + unit.cost
+
+
+static func move_row(unit: Unit, log: Array, owner: String) -> bool:
+	# Moves a troop that can stand in either row to the other one. Returns true if it moved.
+	var others := unit.rows.filter(func(r): return r != unit.row)
+	if others.is_empty():
+		return false
+	unit.row = others[0]
+	log.append("%s moves the %s to the %s row." % [owner, unit.name, unit.row])
+	return true
+
+
 
 
 

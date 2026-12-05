@@ -214,6 +214,7 @@ class Unit:
         self.max_hp = unit_type["hp"]
         self.cooldown = unit_type["cooldown"]
         self.row = row or unit_type["rows"][0]  # "front" or "back"
+        self.rows = list(unit_type["rows"])  # the rows it may stand in (move_row)
         self.ability = unit_type.get("ability")  # .get gives None if the key is missing
         self.prefers = unit_type.get("prefers")
         self.rebirth = unit_type.get("rebirth", REBIRTH_CHANCE)  # shop upgrades can raise it
@@ -258,6 +259,28 @@ def buy_unit(unit_type, army, mana, log, owner, row=None):
     army.append(unit)
     log.append(f"{owner} recruits a {unit.name} ({unit.row} row)!")
     return mana - unit_type["cost"]
+
+
+# Before the fight (playtest round 2, #3): a troop summoned since the last fight can still be
+# taken back (full refund; the caller puts its card back in the hand: deck.take_back) or, if
+# it can stand in either row (the Phoenix), moved to the other row. Once the fight starts it
+# stays. The game keeps track of which troops are new.
+
+def take_back(unit, army, mana, log, owner):
+    """A troop summoned since the last fight leaves the field. Returns mana (refunded)."""
+    army.remove(unit)
+    log.append(f"{owner} takes back the {unit.name}: +{unit.cost} mana.")
+    return mana + unit.cost
+
+
+def move_row(unit, log, owner):
+    """Moves a troop that can stand in either row to the other one. Returns True if it moved."""
+    others = [row for row in unit.rows if row != unit.row]
+    if not others:
+        return False
+    unit.row = others[0]
+    log.append(f"{owner} moves the {unit.name} to the {unit.row} row.")
+    return True
 
 
 def reinforce(unit, card, mana, log, owner):

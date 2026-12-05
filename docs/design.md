@@ -253,6 +253,7 @@ Variants leave the Ability cell blank: they have the same ability as their troop
   - The boss always uses the ready-made deck of its hero.
 - **Hand.** At each new boss the deck is shuffled and you draw a hand for deployment. Before every poker game the hand refills.
 - **Playing a card** costs its mana. A played card is gone until the next boss. Unplayed cards stay in your hand.
+- **Take back or move.** Until the fight starts (or, in deployment, until the first hand is dealt), a troop you just played can be taken back: full mana refund, card back in your hand. A troop that can stand in either row (the Phoenix) can be moved to the other row instead. Once the fight starts, troops stay.
 - **Field cap.** Each side can have only so many troops on the field. The Protective Wall doesn't count toward the cap.
 - **Boosting (reinforce).** Playing a troop card when your field is full doesn't add a troop. Instead you pick one of your troops:
   - If it's hurt, it heals to full.
@@ -448,3 +449,4 @@ A gamble pile, turned off for now.
 | 2026-12-05 | Look for Trouble stays hidden; the meeting's version is parked | Not designed yet |
 | 2026-12-05 | The boss AI only wants Turtles (Pietr) or Harpies (Goblin King) from boss 2 | As the AI was meant to work: easier first boss |
 | 2026-12-05 | One Lens of Truth per run | Resolving doc conflicts |
+| 2026-12-05 | Troops played since the last fight can be taken back (full refund, card back) or moved to their other row, until the fight starts | Playtest round 2 (#3): players thought they could, and wanted to |

@@ -53,6 +53,12 @@ func play(card: Dictionary) -> void:
 	played.append(card)
 
 
+func take_back(card: Dictionary) -> void:
+	# A troop taken back before the fight (Units.take_back): its card returns to the hand.
+	played.erase(card)
+	hand.append(card)
+
+
 func troops_in_hand() -> Array:
 	return hand.filter(func(c): return is_troop(c))
 

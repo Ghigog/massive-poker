@@ -86,6 +86,7 @@ var busy := false      # true while cards animate: the buttons wait
 var artefacts := []    # your Artefacts, found on the map
 var pending_artefact = null  # an artefact waiting for you to click a troop
 var waiting_card = null    # a card waiting for you to click one of your troops: a troop card
+var fresh_troops := {}  # your troops played since the last fight -> their card (#3: take back or move)
                            # on a full field (heal / fortify, C1) or the Health Potion
 var shop_kind := ""    # which shop is open: "hero" or "dwarf"
 var hero_key := "pietr"         # the hero you play (Units.HEROES)
@@ -697,6 +698,7 @@ func reset_run() -> void:
 	mana = 0
 	enemy_mana = 0
 	army = []
+	fresh_troops = {}
 	enemy_army = []
 	game_number = 0
 	upgrades = {}
@@ -851,6 +853,7 @@ func start_poker_game() -> void:
 	refresh()
 	await clear_cards()
 	var log := ["--- Poker game %d ---" % game_number]
+	fresh_troops = {}  # deployed troops stay once the first hand is dealt
 	your_deck.refill()  # back to a hand of 6 (D2)
 	boss_deck.refill()
 	hand = PokerGame.new(chips, dealer, log)
@@ -1122,9 +1125,39 @@ func summon(card: Dictionary, row: String) -> void:
 	mana = Units.buy_unit(upgraded(card), army, mana, log, "You", row)  # says so if it can't
 	if mana < before:
 		your_deck.play(card)
+		fresh_troops[army.back()] = card  # can still be taken back or moved before the fight
 		# Each unit has its own sound (recruit_gnome...), with a plain one as a fallback
 		var sound: String = "recruit_" + card.get("base_key", card["key"])
 		sfx.play(sound if sfx.streams.has(sound) else "recruit")
+	write_log(log)
+	refresh()
+
+
+func ask_take_back(unit: Unit) -> void:
+	# #3: a troop you played since the last fight: take it back (mana and card back) or,
+	# if it can stand in either row, move it. Gone once the fight starts.
+	open_popup("Your %s" % unit.name)
+	var back := make_button(popup_box, "Take it back (+%d mana, card back in your hand)" % unit.cost, func():
+		close_popup()
+		take_back(unit))
+	back.custom_minimum_size.x = 420
+	if unit.rows.size() > 1:
+		var other: String = unit.rows.filter(func(r): return r != unit.row)[0]
+		make_button(popup_box, "Move it to the %s row" % other, func():
+			close_popup()
+			var log := []
+			Units.move_row(unit, log, "You")
+			write_log(log)
+			refresh())
+	make_button(popup_box, "Cancel", close_popup)
+
+
+func take_back(unit: Unit) -> void:
+	var log := []
+	mana = Units.take_back(unit, army, mana, log, "You")
+	your_deck.take_back(fresh_troops[unit])
+	fresh_troops.erase(unit)
+	sfx.play("card_deselect")
 	write_log(log)
 	refresh()
 
@@ -1185,6 +1218,9 @@ func click_unit(unit: Unit) -> void:
 			var card: Dictionary = waiting_card
 			waiting_card = null
 			play_effect_card(card, unit)  # the Health Potion
+		return
+	if pending_artefact == null and fresh_troops.has(unit) and phase in ["deploy", "buy"] and not busy:
+		ask_take_back(unit)
 		return
 	if pending_artefact == null or not unit in army or not phase in ["deploy", "buy"]:
 		return
@@ -1333,6 +1369,7 @@ func fight() -> void:
 	waiting_card = null
 	auto_fight = false
 	field.new_units = []  # the boss's new troops stop glowing
+	fresh_troops = {}  # #3: they stay now
 	chosen_group = []
 	var first := "You strike" if you_first else "%s strikes" % Units.title(boss_name())
 	var lines := ["--- Fight! ---", "%s first this time. Click one of your troops, then its target." % first]
@@ -1787,6 +1824,9 @@ func update_hand_label() -> void:
 				Units.FORTIFY, waiting_card["name"]]
 	elif phase == "deploy":
 		text = "Spend your starting mana on cards from your hand, then Deal hand"
+		if not fresh_troops.is_empty():
+			text += "
+Click a troop you played (dashed outline) to take it back or move it"
 	elif phase == "build":
 		if selected.is_empty():
 			text = "Click 1 to 5 cards to build your hand"
@@ -1803,6 +1843,9 @@ func update_hand_label() -> void:
 	elif phase == "buy" and not army.is_empty():
 		text = "Next fight: %s  ·  %s: %s" % [charge_summary(army), Units.title(boss_name()),
 				charge_summary(enemy_army)]
+		if not fresh_troops.is_empty():  # #3: players didn't know they could
+			text += "
+Click a troop you just played (dashed outline) to take it back or move it, before Fight!"
 	elif phase == "betting":
 		var cards := shown_cards()
 		if not cards.is_empty():
