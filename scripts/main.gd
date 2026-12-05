@@ -2201,9 +2201,10 @@ func clear_cards() -> void:
 func update_card_flags() -> void:
 	# Selection, glow and clicking follow the game (the cards themselves don't move here).
 	best_cards = Rules.best_scoring_hand(shown_cards(), hero_key) if not shown_cards().is_empty() else []
-	var winning_cards := []  # after a showdown: the winner's best 5 cards, outlined in its colour
+	var winning_cards := []  # after a showdown: the cards that make the winner's hand, outlined
 	if hand and hand.betting_done and hand.folded == null and hand.winner in ["you", "enemy"]:
-		winning_cards = Rules.best_hand(hand.hole[hand.winner] + hand.board)
+		var best := Rules.best_hand(hand.hole[hand.winner] + hand.board)
+		winning_cards = Rules.scoring_cards(best, Rules.hand_type(best))  # a pair: just the pair
 	var can_pick := phase == "build" and not busy
 	for view in all_views():
 		var mine: bool = not view in enemy_views

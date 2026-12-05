@@ -138,7 +138,7 @@ Every unit has two texts, kept apart: its **ability** (what it does, with that c
 ### Feedback
 
 - **Folds:** a big red FOLD stamp appears, and the folded cards turn grey.
-- **Showdown:** a banner names the winner and their hand. The winning 5 cards are outlined green (you) or red (boss).
+- **Showdown:** a banner names the winner and their hand. Only the cards that make the winning hand (a pair: just the pair) are outlined green (you) or red (boss).
 - **Boss bets:** each bet shows as a small, medium or large pile of chips.
 
 ## 4. Heroes
@@ -560,3 +560,4 @@ A gamble pile, turned off for now.
 | 2026-12-05 | Pot bonus capped at 50 mana, and halved for the boss like its hand score | Playtest: losing a big all-in gave the boss ~160 mana at once |
 | 2026-12-05 | Boss 2 no longer gets +1 troop cap | Playtest: boss 2 was much stronger than boss 1 |
 | 2026-12-05 | Hail 3 → 8 damage | Playtest: too weak against troops with 12-90 HP |
+| 2026-12-05 | At the showdown only the cards that make the winning hand are outlined (a pair: the two cards) | Playtest: the 3 kickers were outlined too |
