@@ -200,17 +200,34 @@ static func move_row(unit: Unit, log: Array, owner: String) -> bool:
 
 
 
+static func reinforce_preview(unit: Unit) -> Array:
+	# What reinforcing this troop would do, before it's done: ["heal", hp now, hp after] if
+	# it's hurt, else ["fortify", max HP now, max HP after].
+	if unit.hp < unit.max_hp:
+		return ["heal", unit.hp, unit.max_hp]
+	return ["fortify", unit.max_hp, unit.max_hp + max(1, unit.max_hp * FORTIFY / 100)]
+
+
+static func preview_text(unit: Unit) -> String:
+	# "Gnome: heal 6 → 14/14" or "Gnome: fortify, max HP 14 → 18" (#2)
+	var p := reinforce_preview(unit)
+	if p[0] == "heal":
+		return "%s: heal %d → %d/%d" % [unit.name, p[1], p[2], p[2]]
+	return "%s: fortify, max HP %d → %d" % [unit.name, p[1], p[2]]
+
+
 static func reinforce(unit: Unit, card: Dictionary, mana: int, log: Array, owner: String) -> int:
 	# Play a troop card on one of your troops (the field is full): it heals to full, or if
 	# it's unhurt it gains FORTIFY % max HP. Costs the card's price. Returns mana left.
 	if mana < card["cost"]:
 		log.append("Not enough mana.")
 		return mana
-	if unit.hp < unit.max_hp:
+	var preview := reinforce_preview(unit)
+	if preview[0] == "heal":
 		log.append("%s heals %s to full HP (%d)." % [owner, unit.name, unit.max_hp])
 		unit.hp = unit.max_hp
 	else:
-		var gain: int = max(1, unit.max_hp * FORTIFY / 100)
+		var gain: int = preview[2] - preview[1]
 		unit.max_hp += gain
 		unit.hp += gain
 		unit.fortified += 1

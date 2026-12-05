@@ -283,17 +283,26 @@ def move_row(unit, log, owner):
     return True
 
 
+def reinforce_preview(unit):
+    """What reinforcing this troop would do, before it's done: ("heal", hp now, hp after)
+    if it's hurt, else ("fortify", max HP now, max HP after)."""
+    if unit.hp < unit.max_hp:
+        return "heal", unit.hp, unit.max_hp
+    return "fortify", unit.max_hp, unit.max_hp + max(1, unit.max_hp * FORTIFY // 100)
+
+
 def reinforce(unit, card, mana, log, owner):
     """Play a troop card on one of your troops (the field is full): it heals to full, or
     if it's unhurt it gains FORTIFY % max HP. Costs the card's price. Returns mana left."""
     if mana < card["cost"]:
         log.append("Not enough mana.")
         return mana
-    if unit.hp < unit.max_hp:
+    kind, before, after = reinforce_preview(unit)
+    if kind == "heal":
         log.append(f"{owner} heals {unit.name} to full HP ({unit.max_hp}).")
         unit.hp = unit.max_hp
     else:
-        gain = max(1, unit.max_hp * FORTIFY // 100)
+        gain = after - before
         unit.max_hp += gain
         unit.hp += gain
         unit.fortified += 1

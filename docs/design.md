@@ -259,6 +259,7 @@ Variants leave the Ability cell blank: they have the same ability as their troop
   - If it's hurt, it heals to full.
   - If it's unhurt, it is fortified: its max HP grows.
   - Either way it costs the card's mana.
+  - While you choose, each of your troops shows what it would get ("+8 HP" or "+4 max"); hovering gives the whole line ("Gnome: heal 6 → 14/14"). After it's applied, the gain floats up from the troop.
   - The boss heals its hurt troops, and fortifies at most once per poker game.
 - **How the boss plays cards.** It plays the troop it wants most, else the priciest it can afford, and saves up when a wanted troop is nearly affordable.
   - Pietr wants Archers against a Kondor, a Phoenix against Skellies, then Gnomes. From the second boss on, also a Turtle for every few other troops.
@@ -450,3 +451,4 @@ A gamble pile, turned off for now.
 | 2026-12-05 | The boss AI only wants Turtles (Pietr) or Harpies (Goblin King) from boss 2 | As the AI was meant to work: easier first boss |
 | 2026-12-05 | One Lens of Truth per run | Resolving doc conflicts |
 | 2026-12-05 | Troops played since the last fight can be taken back (full refund, card back) or moved to their other row, until the fight starts | Playtest round 2 (#3): players thought they could, and wanted to |
+| 2026-12-05 | Boosting shows its result on every troop before you pick one, and floats the gain after | Playtest round 2 (#2): boosting was unclear |

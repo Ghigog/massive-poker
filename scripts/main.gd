@@ -1170,7 +1170,12 @@ func reinforce_troop(unit: Unit) -> void:
 		refresh()
 		return
 	var log := []
+	var preview := Units.reinforce_preview(unit)
 	mana = Units.reinforce(unit, card, mana, log, "You")
+	var spots := field.compute_spots()
+	if spots.has(unit):  # #2: what it did, rising from the troop
+		var text := ("+%d HP" if preview[0] == "heal" else "+%d max HP") % (preview[2] - preview[1])
+		field.float_text(spots[unit], text, Color("#69f0ae"), 1.4)
 	your_deck.play(card)
 	sfx.play("artefact")
 	write_log(log)
@@ -1820,8 +1825,7 @@ func update_hand_label() -> void:
 	elif waiting_card != null and not TroopDeck.is_troop(waiting_card):
 		text = "%s: click one of your troops. Card again: cancel" % waiting_card["name"]
 	elif waiting_card != null:
-		text = "Field full: click a troop to heal or fortify it (+%d%% HP) with %s. Card again: cancel" % [
-				Units.FORTIFY, waiting_card["name"]]
+		text = "Field full: click a troop to boost it with %s (green tag: what it gets). Card again: cancel" % 				waiting_card["name"]
 	elif phase == "deploy":
 		text = "Spend your starting mana on cards from your hand, then Deal hand"
 		if not fresh_troops.is_empty():

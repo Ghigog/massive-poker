@@ -121,6 +121,10 @@ func _get_tooltip(at_position: Vector2) -> String:
 	for unit in spots:
 		if Rect2(spots[unit], Vector2.ONE * UNIT_SIZE).has_point(at_position):
 			var text := Compendium.unit_tooltip(unit_type_of(unit), unit.hp)
+			if reinforcing() and unit in game.army and unit.ability != "wall":
+				text = "Click: " + Units.preview_text(unit) + "
+
+" + text  # #2
 			if unit.weakened:
 				text += "
 Insulted: takes double damage for %d more fights." % (unit.weakened - 1)
@@ -142,6 +146,11 @@ Has acted this fight."
 	return ""
 
 
+func reinforcing() -> bool:
+	# A troop card is waiting for you to click one of your troops (the field is full)
+	return game.waiting_card != null and TroopDeck.is_troop(game.waiting_card) 			and game.phase in ["deploy", "buy"]
+
+
 func unit_type_of(unit: Unit) -> Dictionary:
 	# The unit's type, with the unit's own (possibly upgraded) numbers.
 	for hero in Units.HEROES.values() + [{"units": [Units.PROTECTIVE_WALL]}]:
@@ -156,7 +165,7 @@ func unit_type_of(unit: Unit) -> Dictionary:
 
 func refresh() -> void:
 	custom_minimum_size.y = field_height()
-	var clickable: bool = not targets.is_empty() or (game.phase == "fighting" and game.choosing) 			or (game.phase in ["deploy", "buy"] and not game.fresh_troops.is_empty())
+	var clickable: bool = reinforcing() or not targets.is_empty() or (game.phase == "fighting" and game.choosing) 			or (game.phase in ["deploy", "buy"] and not game.fresh_troops.is_empty())
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if clickable else Control.CURSOR_ARROW
 	queue_redraw()
 
@@ -336,12 +345,27 @@ func draw_unit(unit: Unit, pos: Vector2) -> void:
 	draw_rect(Rect2(pos.x, bottom + 4, s * max(unit.hp, 0) / max(1, unit.max_hp), 5), Color("#e53935"))
 
 	draw_stats(unit, Vector2(pos.x, bottom + 11), s)
-	if unit.ability != "wall":  # a wall never attacks
+	if reinforcing() and mine and unit.ability != "wall":
+		draw_boost(unit, Vector2(pos.x, bottom + 27), s)  # #2: instead of the charge tag
+	elif unit.ability != "wall":  # a wall never attacks
 		draw_charge([unit], Vector2(pos.x, bottom + 27), s)
 	# The Kondor's bite has its own timer: small red dots under the charge tag
 	for dot in unit.bite_cooldown:
 		var fill := Color("#ff1744") if dot < unit.bite_charge else Color("#555555")
 		draw_circle(Vector2(pos.x + 3 + dot * 7 + 2.5, bottom + 45), 2.5, fill)
+
+
+func draw_boost(unit: Unit, at: Vector2, width: float) -> void:
+	# A troop card waits for one of your troops (full field, #2): what it would give this one,
+	# "+8 HP" (hurt: heals to full) or "+4 max" (unhurt: fortify). Hover for the whole line.
+	var font := get_theme_default_font()
+	var p := Units.reinforce_preview(unit)
+	var text := ("+%d HP" if p[0] == "heal" else "+%d max") % (p[2] - p[1])
+	var w: float = max(width, font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 8)
+	var tag := Rect2(at + Vector2((width - w) / 2, 0), Vector2(w, 15))
+	draw_rect(tag, Color("#2e7d32"))
+	draw_rect(tag, Color("#a5d6a7"), false, 1.0)
+	draw_string(font, tag.position + Vector2(0, 12), text, HORIZONTAL_ALIGNMENT_CENTER, w, 12, Color.WHITE)
 
 
 func draw_stats(unit: Unit, at: Vector2, width: float) -> void:
