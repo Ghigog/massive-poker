@@ -6,7 +6,7 @@ var main
 var runs := 0
 var frames := 0
 var artefacts_used := 0
-var dwarf_visits := 0
+var map_stops := {}
 var lens_uses := 0
 var decks_built := 0
 var cards_bought := 0
@@ -104,7 +104,7 @@ func _process(_delta):
 				screen.toggle(new_cards.pick_random())
 			screen.finish()
 			assert(TroopDeck.valid_deck(main.your_cards, main.hero_key, main.unlocked), "the edited deck should be valid")
-			assert(main.phase == "shop", "back in the shop after changing the deck")
+			assert(main.phase in ["shop", "oasis"], "back in the shop or oasis after changing the deck")
 			deck_edits += 1
 		"deckbuild":  # D1: swap a card or two, then Done (exactly 20 different cards)
 			var screen: DeckScreen = main.deck_screen
@@ -129,13 +129,16 @@ func _process(_delta):
 				main.finish(["Smoke test: boss limit reached."])
 				return false
 			if main.world_map.state == "choosing":
-				# A1: an artefact pickup on the map is found when you arrive there
-				var lens_spots: Array = main.world_map.choices().filter(func(w): return w.has("artefact"))
-				if not lens_spots.is_empty() and randf() < 0.7:
-					main.world_map.travel(lens_spots[0])
-					pickups += 1
-					return false
-				main.world_map.travel(main.world_map.choices().pick_random())
+				# Part B #4: from a boss, three roads: the next boss, a shop or an oasis
+				var options: Array = main.world_map.choices()
+				var kinds: Array = options.map(func(w): return w["kind"])
+				if main.world_map.current["kind"] == "boss" and main.boss_level > 1:
+					assert("boss" in kinds and "shop" in kinds and "oasis" in kinds, "three roads after a boss")
+				var stops: Array = options.filter(func(w): return w["kind"] != "boss")
+				var pick: Dictionary = stops.pick_random() if not stops.is_empty() and randf() < 0.8 \
+						else options.pick_random()
+				map_stops[pick["kind"]] = map_stops.get(pick["kind"], 0) + 1
+				main.world_map.travel(pick)
 		"deploy":  # play cards from the hand, then Deal hand
 			assert(main.deal_button.visible, "Deal hand should show during deployment")
 			assert(main.your_deck.hand.size() == TroopDeck.HAND_SIZE, "deployment starts with a full hand")
@@ -236,32 +239,34 @@ func _process(_delta):
 				main.chips["you"] = TroopDeck.unlock(pick, main.chips["you"], main.unlocked, [])
 				assert(not TroopDeck.is_locked(pick, main.unlocked), "unlocked")
 				unlocks += 1
-			main.show_shop()
+			main.after_reward()  # the next boss level, then the map
 		"shop":
 
-			var dwarf: bool = main.shop_kind == "dwarf"
-			var items: Array = main.shop_offer if dwarf else Shop.HERO_ITEMS
-			for item in items:
+			for item in Shop.HERO_ITEMS:
 				if Shop.can_buy(item, main.upgrades) and main.chips["you"] > Shop.price(item, main.upgrades) + 300:
 					main.buy_upgrade(item, func(): pass)
-					if not dwarf:
-						assert(Shop.can_buy(item, main.upgrades) == (item["key"] == "troop_cap" and main.upgrades["troop_cap"] < 2), "shop items are one-time (Bigger Camp twice)")
-						shop_buys += 1
-			if not dwarf and randf() < 0.5 and main.deck_edit_return.is_null():
+					assert(Shop.can_buy(item, main.upgrades) == (item["key"] == "troop_cap" and main.upgrades["troop_cap"] < 2), "shop items are one-time (Bigger Camp twice)")
+					shop_buys += 1
+			if randf() < 0.5 and main.deck_edit_return.is_null():
 				main.close_popup()
 				main.edit_deck(main.show_shop)  # part B #3: the deck screen, back to the shop
 				return false
-			if dwarf:
-				dwarf_visits += 1
-				main.leave_dwarf_shop()
-			else:
-				main.leave_shop()
+			main.leave_shop()
+		"oasis":  # part B #4: take a gift (a troop upgrade or the artefact), then move on
+			if not main.oasis_taken:
+				var gift: Dictionary = main.oasis_offer.pick_random()
+				if gift.has("effect"):
+					pickups += 1
+				main.take_gift(gift)
+				assert(main.oasis_taken, "one gift per oasis")
+			main.close_popup()
+			main.show_map()
 		"over":
 			runs += 1
 			print("run %d over (%s): boss %d, poker game %d, hp %d, chips %s, upgrades %s" % [runs, main.hero_key, main.boss_level, main.game_number, main.player_hp, main.chips, main.upgrades])
 			if runs >= 4:
 				print("decks built: ", decks_built, ", troop cards picked: ", cards_bought)
-				print("artefacts used: ", artefacts_used, ", lens uses: ", lens_uses, ", dwarf shop visits: ", dwarf_visits, ", sounds loaded: ", main.sfx.streams.size())
+				print("artefacts used: ", artefacts_used, ", lens uses: ", lens_uses, ", map stops: ", map_stops, ", sounds loaded: ", main.sfx.streams.size())
 				print("trouble: %d uses; walls raised: %d; reinforces: %d; profile: %s" % [trouble_uses,
 						walls_raised, reinforces, main.profile.summary()])
 				print("group attacks picked: %d, auto fights: %d" % [group_attacks, auto_fights])

@@ -99,10 +99,12 @@ var bought_back := false  # B1: one buy-back from the graveyard per buy phase
 var graveyard_button: Button  # B1: in your troop deck panel
 var fresh_troops := {}  # your troops played since the last fight -> their card (#3: take back or move)
                            # on a full field (heal / fortify, C1) or the Health Potion
-var shop_kind := ""    # which shop is open: "hero" or "dwarf"
+var shop_kind := ""    # which shop is open: "hero" (the Dwarf Shop is gone, part B #4)
 var hero_key := "pietr"         # the hero you play (Units.HEROES)
 var boss_key := "goblin_king"   # the other one: the boss
-var shop_offer := []   # the items the hero shop or Dwarf Shop shows this visit (Shop.offer)
+var oasis_offer := []  # part B #4: what this oasis offers (troop upgrades, the artefact)
+var oasis_taken := false  # one pick per oasis
+var oasis_name := ""
 var reward_offer := []  # part B #2: the locked variants offered after this boss
 var deck_edit_return := Callable()  # where the deck screen goes back to mid-run (shop, oasis)
 var unlocked := []     # part B #2: variants (tiers 3-4) unlocked this run, by name
@@ -744,17 +746,6 @@ func edit_deck(back: Callable) -> void:
 	deck_screen.open(TroopDeck.collection(hero_key), your_cards, unlocked)
 
 
-func show_dwarf_shop() -> void:
-	# The Dwarf Shop, a stop on the road from boss 2: upgrades for your units.
-	phase = "shop"
-	shop_kind = "dwarf"
-	open_popup("Dwarf Shop - you have %d chips" % chips["you"])
-	make_label(popup_box, 13, false, "\"Finest dwarven craftsmanship! Sharper, tougher, shinier.\"")
-	add_shop_items(shop_offer, show_dwarf_shop)
-	make_button(popup_box, "Back on the road", leave_dwarf_shop)
-	refresh()
-
-
 func add_shop_items(items: Array, reopen: Callable) -> void:
 	for item in items:
 		var cost := Shop.price(item, upgrades)
@@ -776,15 +767,54 @@ func buy_upgrade(item: Dictionary, reopen: Callable) -> void:
 	reopen.call()  # rebuild, so the buttons match the chips left
 
 
-func leave_dwarf_shop() -> void:
+func leave_shop() -> void:
+	# The shop is a stop on the map (part B #4): back on the road
 	close_popup()
 	show_map()
 
 
-func leave_shop() -> void:
-	# After the hero shop: on to the next boss (the unlock shop is gone: both decks are
-	# fixed for the run, see the deck screen)
+func show_oasis() -> void:
+	# Part B #4: a peaceful oasis on the map. Take one: a free troop upgrade (two offered)
+	# or the artefact; and you can change your deck here.
+	phase = "oasis"
+	open_popup("%s: an oasis. Rest a while." % oasis_name)
+	make_label(popup_box, 13, false, "Take one gift:" if not oasis_taken else "You took your gift.")
+	for gift in oasis_offer:
+		var is_artefact: bool = gift.has("effect")
+		var text := "%s\n%s" % [gift["name"], gift["description"]]
+		var button := make_button(popup_box, text, func(): take_gift(gift))
+		button.custom_minimum_size.x = 420
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.disabled = oasis_taken
+		if is_artefact:
+			button.add_theme_color_override("font_color", Color("#80deea"))
+	make_button(popup_box, "Change your deck (%d cards)" % your_cards.size(), func():
+		close_popup()
+		edit_deck(show_oasis))
+	make_button(popup_box, "Move on", func():
+		close_popup()
+		show_map())
+	refresh()
+
+
+func take_gift(gift: Dictionary) -> void:
+	if oasis_taken:
+		return
+	oasis_taken = true
+	var log := []
+	if gift.has("effect"):  # an artefact
+		Artefact.find(gift, artefacts, log)
+		sfx.play("artefact")
+	else:
+		Shop.take_upgrade(gift, upgrades, log)
+		sfx.play("shop_buy")
+	write_log(log)
 	close_popup()
+	show_oasis()
+
+
+func next_boss() -> void:
+	# After a boss's reward: the next boss level, and a new biome after the final boss.
 	boss_level += 1
 	if Shop.boss_in_biome(boss_level) == 1:  # the final boss is beaten: a new biome
 		world_map.biome = Shop.biome(boss_level)
@@ -1009,22 +1039,21 @@ func show_map() -> void:
 	# Between bosses: the world map. Picking a waypoint starts the next boss.
 	phase = "map"
 	refresh()
-	world_map.owned_artefacts = artefacts.map(func(a): return a.name)
 	world_map.show_map()
 
 
 func on_waypoint_chosen(waypoint: Dictionary) -> void:
 	write_log(["You arrive at %s." % waypoint["name"]])
-	if waypoint.has("artefact"):  # A1: a map pickup
-		var log := []
-		if Artefact.find(waypoint["artefact"], artefacts, log):
-			sfx.play("artefact")
-		write_log(log)
-	if waypoint["kind"] == "shop":
-		shop_offer = Shop.offer(Shop.DWARF_ITEMS[hero_key])  # a few items per visit
-		show_dwarf_shop()
-	else:
-		start_next_boss()
+	match waypoint["kind"]:
+		"shop":
+			show_shop()
+		"oasis":
+			oasis_name = waypoint["name"]
+			oasis_offer = Shop.oasis_offer(hero_key, artefacts.map(func(a): return a.name))
+			oasis_taken = false
+			show_oasis()
+		_:
+			start_next_boss()
 
 
 func start_deployment() -> void:
@@ -1876,17 +1905,16 @@ func boss_defeated(log: Array) -> void:
 	write_log(log)
 	sfx.play("boss_defeated")
 	sfx.play("essence", 1.2)
-	shop_offer = Shop.offer(Shop.HERO_ITEMS)  # a few items per visit
 	show_unlock_reward()
 
 
 func show_unlock_reward() -> void:
 	# Part B #2: the boss reward: unlock one of two locked variants for chips, or skip. Then
-	# on to the shop.
+	# the map.
 	reward_offer = TroopDeck.unlock_offer(hero_key, unlocked)
 	var offer := reward_offer
 	if offer.is_empty():
-		show_shop()
+		after_reward()
 		return
 	phase = "reward"
 	refresh()
@@ -1902,13 +1930,17 @@ func show_unlock_reward() -> void:
 					chips["you"] = TroopDeck.unlock(card, chips["you"], unlocked, log)
 					write_log(log)
 					sfx.play("chips")
-					show_shop())
+					after_reward())
 		button.custom_minimum_size.x = 440
 		DeckScreen.shine_button(button, card)
 		button.disabled = chips["you"] <= price
 	make_button(popup_box, "No thanks", func():
 		close_popup()
-		show_shop())
+		after_reward())
+
+
+func after_reward() -> void:
+	next_boss()
 
 
 func start_next_boss() -> void:
@@ -1942,7 +1974,7 @@ func finish(log: Array) -> void:
 # ---------- Drawing ----------
 
 func refresh() -> void:
-	menu_background.visible = phase in ["menu", "choose", "deckbuild"]
+	menu_background.visible = phase in ["menu", "choose", "deckbuild", "oasis"]
 	shop_background.visible = phase == "shop"
 	overlay.color.a = 0.2 if menu_background.visible or shop_background.visible else 0.6  # let the scene show
 	var phase_text: String = {"menu": "Main menu", "choose": "Choose your hero", "map": "World map",
@@ -1951,7 +1983,7 @@ func refresh() -> void:
 		"dealing": "Dealing...", "betting": hand.street_name().capitalize() if hand else "",
 		"build": "Build your hand", "buy": "Play cards, then Fight!",
 		"fighting": fight_hint(),
-		"shop": "Visit the Shop", "reward": "Boss reward", "over": "Game over"}[phase]
+		"shop": "Visit the Shop", "oasis": "Oasis", "reward": "Boss reward", "over": "Game over"}[phase]
 	var boss_text := "FINAL BOSS" if Shop.is_final_boss(boss_level) else \
 			"Boss %d/%d" % [Shop.boss_in_biome(boss_level), Shop.BOSSES_PER_BIOME]
 	status_label.text = "Biome %d   ·   %s   ·   Hand %d   ·   %s" % [Shop.biome(boss_level),

@@ -14,9 +14,9 @@ Massive Poker is a silly, Munchkin-style card battler. You play Pietr (gnomes, e
 
 1. **Pick a hero.** The other hero becomes the boss for the whole run.
 2. **Build your deck** once, from your hero's collection (see [Troop deck](#the-troop-deck)).
-3. **World map.** Walk to the next boss. Bosses come in biomes; the last boss of a biome is the final boss.
+3. **World map.** Walk to the next boss: straight on, or by way of a shop or an oasis. Bosses come in biomes; the last boss of a biome is the final boss.
 4. **Fight the boss** (below) until one side loses.
-5. **After a boss falls:** the boss reward (unlock a variant), then the shop. From the second boss on, a Dwarf Shop also stands on the road before each boss. Then back to the map.
+5. **After a boss falls:** its loot, the boss reward (unlock a variant), then back to the map.
 6. The run ends when you lose. The biomes don't end: after the final boss comes a new, harder biome.
 
 ### A boss
@@ -345,7 +345,7 @@ There are two currencies. **Chips** are for betting and for shops. **Mana** is f
 | | Chips | Mana |
 |---|---|---|
 | Earned from | winning pots; enemy units your troops kill (a chance per unit); beating a boss; a fresh stake when each new boss appears | scoring hands; the pot bonus; forage; fold consolation; the starting pool at each boss; Chips to Mana |
-| Spent on | bets and blinds; the shop and the Dwarf Shop; unlocking variants; buying troops back from the graveyard; Chips to Mana | troop cards, reinforcing, effect cards |
+| Spent on | bets and blinds; the shop; unlocking variants; buying troops back from the graveyard; Chips to Mana | troop cards, reinforcing, effect cards |
 | Lasts | the whole run | one boss (unspent mana carries between poker games, not between bosses) |
 | Running out | you lose, unless you can sell HP (the last resort); the boss loses if it runs out | nothing happens |
 
@@ -358,7 +358,7 @@ There are two currencies. **Chips** are for betting and for shops. **Mana** is f
 | Starting pool growth | +100 per boss |
 | Chips dropped by a killed unit | 25 |
 | Drop chance per unit | 5% (cheap), 10% (mid), 15% (expensive) |
-| Boss loot | 250 chips (final boss 750) |
+| Boss loot (bosses 1 to 6 of a biome) | 250, 500, 1,000, 1,000, 1,500, 2,000 chips |
 | Fresh stake at each new boss (from boss 2) | 500 chips |
 | Last resort: offered at | 10 chips or fewer, more than 10 HP |
 | Last resort: trade | 10 HP → 100 chips |
@@ -368,8 +368,9 @@ There are two currencies. **Chips** are for betting and for shops. **Mana** is f
 
 ### Map
 
-- A top-down road of waypoints. You start at home and click the next waypoint to walk to the next boss.
-- After each boss the road forks in two. Both branches lead to the next boss, so for now the choice is scenery, except for the artefact pickup.
+- One map per biome: places joined by roads. You start at home; the first road leads to boss 1.
+- **After each boss, three roads** lead on: straight to the next boss, via a **shop**, or via an **oasis**. From boss 3 on, a branch can pass both (a shop, then an oasis, or the other way round). All branches meet again at the next boss; every path ends at the final boss.
+- **Oasis**: a peaceful place. Take one gift: a free troop upgrade (two offered) or the artefact (if you don't have it yet). You can change your deck there too.
 - **Biomes.** Each biome is a run of bosses with its own land, colours and place names. The last boss of a biome is the final boss: more HP, bigger loot. Each new biome raises boss HP.
 - The map flips when you play the Goblin King: you start at the goblin camp and end at Pietr's village.
 
@@ -381,9 +382,8 @@ There are two currencies. **Chips** are for betting and for shops. **Mana** is f
 
 ### Shops
 
-- Both shops cost chips, and a dwarf shopkeeper greets you with a random line.
-- **Shop**, after every boss. It sells general upgrades. Each can be bought once (Bigger Camp twice, dearer the second time), and you can buy as many as you can afford. You can also **change your deck** here: add unlocked cards, take others out (at least the deck minimum).
-- **Dwarf Shop**, before each boss from the second boss on. It shows a few random upgrades for your hero's four starting troops. An upgrade also applies to that troop's variants.
+- The shop costs chips, and a dwarf shopkeeper greets you with a random line.
+- **Shop**, a stop on the map. It sells general upgrades. Each can be bought once (Bigger Camp twice, dearer the second time), and you can buy as many as you can afford. You can also **change your deck** here: add unlocked cards, take others out (at least the deck minimum).
 - **Magic Mushroom**: it blocks the next attack by a unit on your hero (a hit, a thrown Goblin, a Kondor bite), once per boss fight; it grows back at the next boss. It shows as a red mushroom next to the hero.
 
 | Shop item | Cost | Effect |
@@ -395,20 +395,25 @@ There are two currencies. **Chips** are for betting and for shops. **Mana** is f
 | Magic Mushroom | 500 | Blocks the next attack on your hero, once per boss fight |
 | Bigger Camp | 800, then 1,500 | +1 troop cap (at most twice) |
 
-| Dwarf Shop (Pietr) | Cost | Effect | Dwarf Shop (Goblin King) | Cost | Effect |
-|---|---|---|---|---|---|
-| Pointier Hats | 100 | +6 Gnome ATK | Stronger Grog | 100 | +6 Goblin ATK |
-| Gnome Beards | 150 | +3 Gnome HP | Iron Helmets | 150 | +3 Goblin HP |
-| Leaf Armour | 150 | +4 Archer HP | Spare Bones | 150 | +4 Skelly HP |
-| Fancier Arrows | 200 | +12 Archer ATK | Heavier Wheel | 200 | +5 wheel damage |
-| Phoenix Flames | 200 | +12 Phoenix ATK | Kondor Snacks | 150 | +10 Kondor HP |
-| Phoenix Ashes | 250 | +10% rebirth chance | Sharper Beak | 200 | +24 Kondor bite |
-| Polished Shell | 100 | +10 Turtle HP | Ruder Words | 100 | +5 Harpy HP |
+### Troop upgrades
 
-| Setting | Value |
-|---|---|
-| Dwarf Shop items shown per visit | 3 |
-| Dwarf Shop from | boss 2 |
+Found at oases, free: an oasis offers two random ones of your hero (or the artefact). They cover all 7 troops, apply to the troop's variants too, and can be taken again.
+
+| Pietr | Effect | Goblin King | Effect |
+|---|---|---|---|
+| Pointier Hats | +6 Gnome attack | Stronger Grog | +6 Inebriated Goblin attack |
+| Gnome Beards | +3 Gnome HP (the beard absorbs it) | Iron Helmets | +3 Inebriated Goblin HP (dented, but helmets) |
+| Leaf Armour | +4 Elven Archer HP | Spare Bones | +4 Mr Skelly HP |
+| Fancier Arrows | +12 Elven Archer attack | Heavier Wheel | +5 Mr Skelly wheel damage |
+| Phoenix Flames | +12 Phoenix attack | Kondor Snacks | +10 Bulbous Kondor HP (more bulbous) |
+| Phoenix Ashes | +10% rebirth chance | Sharper Beak | +24 Bulbous Kondor bite damage |
+| Polished Shell | +10 Turtle HP (and a fine monocle shine) | Ruder Words | +5 Harpy HP (thicker skin from all that shouting) |
+| Battle Croak | +3 Mini Battle Frog attack | Angrier Bees | +3 Swarm of Bees attack |
+| Lily Pad Armour | +2 Mini Battle Frog HP | Bigger Hive | +2 Swarm of Bees HP |
+| Sharper Thorns | +5 Piranha Plant attack | Rotor Blades | +8 Helicopter attack |
+| Thicker Stems | +3 Piranha Plant HP | Reinforced Hull | +3 Helicopter HP |
+| Oiled Gears | +10 Giant Mechanical Bear attack | Sharper Lance | +14 Headless Horseman attack |
+| Armour Plating | +7 Giant Mechanical Bear HP | Phantom Steed | +7 Headless Horseman HP |
 
 ### Artefacts
 
@@ -418,7 +423,7 @@ There are two currencies. **Chips** are for betting and for shops. **Mana** is f
 
 | Artefact | Effect | Where |
 |---|---|---|
-| Lens of Truth | During the betting, shows the table cards still to come | One branch of the first fork of each biome, until you have it: one per run |
+| Lens of Truth | During the betting, shows the table cards still to come | An oasis gift, until you have it: one per run |
 
 ### Look for Trouble (hidden)
 
@@ -449,7 +454,6 @@ A gamble pile, turned off for now.
 **For part B** (the next playtest change list):
 
 1. **Hero passives.** The heroes have none; they differ only in their armies. Part B designs them.
-3. **Troop upgrades.** The Dwarf Shop only upgrades each hero's four starting troops. Part B moves troop upgrades onto the map, and they must cover all 7 troops of each hero.
 
 **Parked:**
 
@@ -513,3 +517,5 @@ A gamble pile, turned off for now.
 | 2026-12-05 | Graveyard: dead troops' cards go to the graveyard (boosts lost), which is reshuffled into an empty draw pile; buy one back per buy phase for 2× its mana cost in chips | Part B #1: a dead troop was simply gone; buying back should be expensive and painful |
 | 2026-12-05 | A 4th variant per troop; variants 3 and 4 slightly stronger, locked at the start of a run; after each boss unlock 1 of 2 offered for 100 + 2× mana cost chips; blue shine on their names | Part B #2: something to chase within a run |
 | 2026-12-05 | Shop rework: six one-time upgrades (Combat Training +10% mana 300, Healthy Breakfast +40 HP 300, Thick Hides +10% unit HP 600, Sharp Steel +10% unit ATK 600, Magic Mushroom 500, Bigger Camp +1 cap 800 then 1,500); buy as many as you can afford; change your deck at the shop | Part B #3 |
+| 2026-12-05 | Map rework: after each boss three roads (straight on, via a shop, via an oasis; from boss 3 a branch may pass both), meeting at the next boss. The shop is a map stop; the Dwarf Shop is gone; troop upgrades (all 7 troops) are free oasis gifts, as is the artefact; deck changes at shops and oases | Part B #4 |
+| 2026-12-05 | Boss loot grows: 250, 500, 1,000, 1,000, 1,500, 2,000 chips (bosses 1 to 6); the 500-chip stake stays | Part B #4: shop prices and unlocks grew |

@@ -1,14 +1,13 @@
 class_name WorldMap
 extends Control
-## The world map: a top-down land with waypoints joined by dirt roads.
-## You start at home (Pietr: a gnome village, the King: a goblin camp). Click a glowing
-## waypoint and your hero walks there, then the boss fight starts. After each boss (and the
-## shop) the road forks in two, but both waypoints lead to the next boss level: for now the
-## choice is only scenery. Boss camps are goblin tents (Pietr) or gnome houses (the King).
-## From boss 2 on, the road passes a Dwarf Shop (unit upgrades) after every boss.
-## Crude placeholder drawing (circles and triangles) until real map art arrives.
-##
-## The journey: village, boss 1, boss 2 (fork), Dwarf Shop, boss 3 (fork), Dwarf Shop, ...
+## The world map: a top-down land with places joined by dirt roads, one map per biome.
+## You start at home (Pietr: a gnome village, the King: a goblin camp), then the first boss.
+## Between each boss and the next (part B #4), three roads lead on: straight to the next
+## boss, via a shop (general upgrades, change your deck) or via an oasis (a free troop
+## upgrade or the artefact, change your deck). From boss 3 on, a branch may pass both a shop
+## and an oasis. All branches meet again at the next boss; the 6th is the final boss.
+## Click a glowing place and your hero walks there. Boss camps are goblin tents (Pietr) or
+## gnome houses (the King). Crude placeholder drawing (circles and triangles) until real art.
 
 signal waypoint_chosen(waypoint: Dictionary)
 
@@ -19,6 +18,7 @@ const FORK_Y := 165.0         # how far the two waypoints of a fork sit from the
 const WALK_TIME := 1.4        # seconds the hero takes to walk to a waypoint
 const ARRIVE_PAUSE := 0.5     # a short look around before the fight starts
 const SHOP_NAMES := ["Ironbeard's Forge", "Stonehammer Smithy", "Anvil Hall"]
+const OASIS_NAMES := ["Palm Oasis", "Quiet Spring", "Mossy Glade", "Willow Rest", "Fern Hollow", "Lily Pond"]
 # Place names per boss level (level 0 is where you start)
 const PLACES := [["Gnome Village"], ["Goblin Camp"], ["Mushroom Swamp", "Old Forest"],
 	["Troll Bridge", "Cursed Mine"], ["Haunted Ruins", "Frozen Pass"],
@@ -41,7 +41,8 @@ const BIOMES := [
 const ROAD := Color("#c8a165")
 const ROAD_EDGE := Color("#8d6e3f")
 
-var steps := []        # steps[n] = the waypoints of step n: [{name, kind, level, pos, step}]
+var nodes := []        # every place on this biome's map: {name, kind, level, pos, col}
+var edges := []        # the roads: [from, to] (you walk from left to right)
 var decor := []        # trees, rocks, ponds, mountains: [kind, position, size]
 var current: Dictionary
 var visited := []      # waypoints walked through, in order
@@ -60,8 +61,6 @@ var boss_name := "Goblin King"   # the boss on this run (set by the main scene)
 var hero_key := "pietr"          # who walks the map: "pietr" or "goblin_king" (main scene)
 var biome := 1          # which biome the map shows (set by the main scene before reset)
 var first_level := 1    # the boss level of the biome's first boss
-var owned_artefacts := []  # names of the artefacts you have (main scene): their pickups hide
-var pickup_placed := false # this biome's map pickup (A1) is on the road already
 
 
 func _init() -> void:
@@ -78,53 +77,62 @@ func _process(_delta: float) -> void:
 # ---------- The journey ----------
 
 func reset() -> void:
-	steps.clear()
-	pickup_placed = false
+	nodes.clear()
+	edges.clear()
 	decor.clear()
-	make_steps(6)
-	current = steps[0][0]
+	build_biome()
+	current = nodes[0]
 	visited = [current]
 	hero_pos = current["pos"]
 	view_x = 0.0
 
 
-func make_steps(count: int) -> void:
-	# Adds steps until there are `count` of them, plus scenery around the new ones.
-	while steps.size() < count:
-		var n := steps.size()
-		var plan := step_plan(n)
-		var names: Array = plan["names"]
-		var rng := RandomNumberGenerator.new()
-		rng.seed = n * 101  # the same map every game
-		var step := []
-		for i in names.size():
-			var y := MIDDLE_Y
-			if names.size() == 2:
-				y += -FORK_Y if i == 0 else FORK_Y
-			var pos := Vector2(FIRST_X + n * STEP_GAP + rng.randf_range(-20, 20), y + rng.randf_range(-35, 35))
-			step.append({"name": names[i], "kind": plan["kind"], "level": plan["level"], "pos": pos,
-					"step": n})
-		# A1: the first fork of each biome holds the Lens of Truth on one branch, hidden once you
-		# own it: one Lens per run
-		if step.size() == 2 and not pickup_placed:
-			step[1]["artefact"] = Artefact.LENS_OF_TRUTH
-			pickup_placed = true
-		steps.append(step)
-		if n > 0:
-			make_decor(n - 1)
-
-
-func step_plan(n: int) -> Dictionary:
-	# What step n of the journey is: the village, a boss (level), or a Dwarf Shop.
-	# Levels count on from the biome's first boss (biome 2 starts at boss 7).
+func build_biome() -> void:
+	# Home, then boss 1. Between each boss and the next: straight on (a road with nothing on
+	# it), a top branch starting with a shop and a bottom branch starting with an oasis; from
+	# boss 3 on, each branch may also pass the other kind of place. Levels count on from the
+	# biome's first boss (biome 2 starts at boss 7).
+	var rng := RandomNumberGenerator.new()
+	rng.seed = biome * 7919 + (1 if hero_key == "goblin_king" else 0)  # the same map every game
 	var offset := first_level - 1
-	if n == 0:
-		return {"kind": "start", "level": offset, "names": place_names(0)}
-	if n <= 2:
-		return {"kind": "boss", "level": n + offset, "names": place_names(n)}
-	if n % 2 == 1:  # 3, 5, 7...: a Dwarf Shop after bosses 2, 3, 4...
-		return {"kind": "shop", "level": (n - 1) / 2 + offset, "names": [SHOP_NAMES[(n / 2 - 1) % SHOP_NAMES.size()]]}
-	return {"kind": "boss", "level": n / 2 + 1 + offset, "names": place_names(n / 2 + 1)}
+	var home := add_node("start", offset, place_names(0)[0], 0, MIDDLE_Y, rng)
+	var boss := add_node("boss", 1 + offset, place_names(1)[0], 1, MIDDLE_Y, rng)
+	edges.append([home, boss])
+	var col := 1
+	for b in range(1, Shop.BOSSES_PER_BIOME):
+		var top := ["shop"]
+		var bottom := ["oasis"]
+		if b >= 3:
+			if rng.randf() < 0.5:
+				top.append("oasis")
+			if rng.randf() < 0.5:
+				bottom.append("shop")
+		var length := maxi(top.size(), bottom.size())
+		var next := add_node("boss", b + 1 + offset, place_names(b + 1)[0], col + length + 1, MIDDLE_Y, rng)
+		edges.append([boss, next])  # straight on
+		for branch in [[top, -FORK_Y], [bottom, FORK_Y]]:
+			var from: Dictionary = boss
+			for i in branch[0].size():
+				var kind: String = branch[0][i]
+				var names: Array = SHOP_NAMES if kind == "shop" else OASIS_NAMES
+				var spot := add_node(kind, b + 1 + offset, names[rng.randi() % names.size()],
+						col + 1 + i, MIDDLE_Y + branch[1], rng)
+				edges.append([from, spot])
+				from = spot
+			edges.append([from, next])
+		boss = next
+		col += length + 1
+	for c in col + 1:
+		make_decor(c)
+
+
+func add_node(kind: String, level: int, place: String, col: int, y: float,
+		rng: RandomNumberGenerator) -> Dictionary:
+	# level: the boss there, or (shop, oasis) the boss the road leads to
+	var pos := Vector2(FIRST_X + col * STEP_GAP + rng.randf_range(-20, 20), y + rng.randf_range(-30, 30))
+	var node := {"name": place, "kind": kind, "level": level, "pos": pos, "col": col}
+	nodes.append(node)
+	return node
 
 
 func place_names(step_level: int) -> Array:
@@ -132,9 +140,9 @@ func place_names(step_level: int) -> Array:
 	var land: Dictionary = BIOMES[min(biome, BIOMES.size()) - 1]
 	if land.has("places"):
 		var places: Array = land["places"]
-		return [places[min(step_level, places.size() - 1)]] if step_level == 0 else 				[places[min(step_level, places.size() - 1)], "%s Outskirts" % places[min(step_level, places.size() - 1)]]
+		return [places[min(step_level, places.size() - 1)]]
 	var names: Array = KING_PLACES if hero_key == "goblin_king" else PLACES
-	return names[step_level] if step_level < names.size() else ["Wilds %d" % step_level, "Badlands %d" % step_level]
+	return names[step_level] if step_level < names.size() else ["Wilds %d" % step_level]
 
 
 func make_decor(n: int) -> void:
@@ -168,18 +176,12 @@ func near_road(pos: Vector2, distance: float) -> bool:
 
 
 func roads() -> Array:
-	# Every waypoint joins every waypoint of the next step: [from, to].
-	var list := []
-	for n in steps.size() - 1:
-		for from in steps[n]:
-			for to in steps[n + 1]:
-				list.append([from, to])
-	return list
+	return edges
 
 
 func choices() -> Array:
-	make_steps(current["step"] + 6)  # build the land ahead, so the screen is filled
-	return steps[current["step"] + 1]
+	# The places you can walk to from where you are
+	return edges.filter(func(road): return road[0] == current).map(func(road): return road[1])
 
 
 func show_map() -> void:
@@ -248,9 +250,8 @@ func _draw() -> void:
 			"bush": draw_circle(item[1], item[2], Color("#5b8f2e"))
 			"rock": draw_circle(item[1], item[2], Color("#9e9e9e"))
 			"mountain": draw_mountain(item[1], item[2])
-	for step in steps:
-		for waypoint in step:
-			draw_waypoint(waypoint)
+	for waypoint in nodes:
+		draw_waypoint(waypoint)
 	draw_hero(hero_pos)
 
 	draw_set_transform(Vector2.ZERO)
@@ -268,7 +269,7 @@ func draw_roads() -> void:
 		if road in walked or open:
 			draw_line(from["pos"], to["pos"], ROAD_EDGE, 16)
 			draw_line(from["pos"], to["pos"], ROAD, 11)
-		elif from["step"] >= current["step"]:
+		elif from["col"] >= current["col"]:
 			draw_dashed_line(from["pos"], to["pos"], Color(ROAD_EDGE, 0.55), 4, 10)  # later
 
 
@@ -284,25 +285,27 @@ func draw_waypoint(waypoint: Dictionary) -> void:
 	match waypoint["kind"]:
 		"start": draw_goblin_home(pos) if hero_key == "goblin_king" else draw_village(pos)
 		"shop": draw_forge(pos)
+		"oasis": draw_oasis(pos)
 		_: draw_camp(pos, waypoint["level"], done)
 	var title: String = waypoint["name"]
-	var sub: String = {"start": "Start", "shop": "Dwarf Shop"}.get(waypoint["kind"],
+	var sub: String = {"start": "Start", "shop": "Shop", "oasis": "Oasis"}.get(waypoint["kind"],
 			boss_title(waypoint["level"]))
-	if waypoint.has("artefact") and not waypoint["artefact"]["name"] in owned_artefacts \
-			and not waypoint in visited:
-		draw_lens(pos + Vector2(30, -34))
-		label(pos + Vector2(30, -62), waypoint["artefact"]["name"], 12, Color("#80deea"))
 	label(pos + Vector2(0, 48), title, 15, Color.WHITE)
 	label(pos + Vector2(0, 66), sub, 12, Color("#fff59d") if open else Color("#e0e0e0"))
 
 
-func draw_lens(pos: Vector2) -> void:
-	# A magnifying glass with a soft glow: an artefact to pick up here (A1)
-	var glow := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 300.0)
-	draw_circle(pos, 20, Color(0.5, 0.9, 1, 0.15 + 0.2 * glow))
-	draw_line(pos + Vector2(6, 6), pos + Vector2(16, 16), Color("#5d4037"), 5)
-	draw_circle(pos, 10, Color(0.7, 0.95, 1, 0.8))
-	draw_arc(pos, 10, 0, TAU, 24, Color("#ffca28"), 3)
+func draw_oasis(pos: Vector2) -> void:
+	# A peaceful pond with two palm trees: rest, change your deck, take an upgrade.
+	var pond := PackedVector2Array()
+	for k in 20:
+		var a := TAU * k / 20
+		pond.append(pos + Vector2(cos(a) * 26, 8 + sin(a) * 12))
+	draw_colored_polygon(pond, Color("#4fc3f7"))
+	for palm in [Vector2(-22, -4), Vector2(20, -8)]:
+		var base: Vector2 = pos + palm
+		draw_line(base + Vector2(0, 14), base + Vector2(3, -14), Color("#8d6e63"), 4)
+		for leaf in [Vector2(-14, -6), Vector2(14, -6), Vector2(-8, -16), Vector2(10, -16)]:
+			draw_line(base + Vector2(3, -14), base + Vector2(3, -14) + leaf, Color("#2e7d32"), 4)
 
 
 func boss_title(level: int) -> String:
@@ -456,9 +459,9 @@ func draw_banner() -> void:
 	if state == "choosing":
 		var options := choices()
 		var level: int = options[0]["level"]
-		hint = "Click the glowing waypoint to travel to %s." % boss_title(level)
-		if options[0]["kind"] == "shop":
-			hint = "The road passes a Dwarf Shop: stop in for unit upgrades."
-		elif options.size() > 1:
-			hint = "Pick a road: both lead to %s." % boss_title(level)
+		hint = "Click the glowing place to travel to %s." % boss_title(level)
+		if options.size() > 1:
+			hint = "Pick a road to %s: straight on, a shop (upgrades) or an oasis (a gift)." % boss_title(level)
+		elif options[0]["kind"] != "boss":
+			hint = "On to the %s, then %s." % [options[0]["kind"], boss_title(level)]
 	draw_string(font, Vector2(24, 62), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#e0e0e0"))
