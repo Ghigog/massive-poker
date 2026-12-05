@@ -10,6 +10,11 @@ extends Control
 ## gnome houses (the King). Crude placeholder drawing (circles and triangles) until real art.
 
 signal waypoint_chosen(waypoint: Dictionary)
+signal compendium_requested  # C6: the Compendium button on the map
+
+const MIN_ZOOM := 0.55  # C1: mouse wheel zooms between these (0.55: the whole biome)
+const MAX_ZOOM := 1.6
+const DRAG_START := 6.0 # pixels the mouse must move before a press becomes a drag
 
 const STEP_GAP := 230.0       # distance between two steps of the journey, left to right
 const FIRST_X := 150.0
@@ -52,10 +57,20 @@ var hero_pos := Vector2.ZERO:
 	set(value):
 		hero_pos = value
 		queue_redraw()
-var view_x := 0.0:     # how far the map has scrolled to the right
+var view_x := 0.0:     # the map point at the screen's top-left corner (C1: drag to scroll)
 	set(value):
 		view_x = value
 		queue_redraw()
+var view_y := 0.0:
+	set(value):
+		view_y = value
+		queue_redraw()
+var zoom := 1.0:       # C1: the mouse wheel zooms in and out
+	set(value):
+		zoom = value
+		queue_redraw()
+var press_at = null    # where the left button went down (a short click travels, a drag scrolls)
+var dragging := false
 var font := ThemeDB.fallback_font
 var boss_name := "Goblin King"   # the boss on this run (set by the main scene)
 var hero_key := "pietr"          # who walks the map: "pietr" or "goblin_king" (main scene)
@@ -65,6 +80,14 @@ var first_level := 1    # the boss level of the biome's first boss
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	var book := Button.new()  # C6: the compendium on the map too
+	book.text = "Compendium"
+	book.focus_mode = Control.FOCUS_NONE
+	book.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	book.position = Vector2(-160, 20)
+	book.custom_minimum_size = Vector2(140, 36)
+	book.pressed.connect(func(): compendium_requested.emit())
+	add_child(book)
 	mouse_filter = Control.MOUSE_FILTER_STOP  # the game underneath can't be clicked
 	hide()
 
@@ -85,6 +108,8 @@ func reset() -> void:
 	visited = [current]
 	hero_pos = current["pos"]
 	view_x = 0.0
+	view_y = 0.0
+	zoom = 1.0
 
 
 func build_biome() -> void:
@@ -188,7 +213,8 @@ func show_map() -> void:
 	choices()
 	state = "choosing"
 	hovered = null
-	view_x = max(0.0, current["pos"].x - 260.0)
+	view_x = max(0.0, current["pos"].x - 260.0 / zoom)
+	view_y = current["pos"].y - (size.y if size.y > 0 else 1040.0) / (2 * zoom)  # you, mid-height
 	show()
 
 
@@ -201,7 +227,8 @@ func travel(waypoint: Dictionary) -> void:
 	mouse_default_cursor_shape = Control.CURSOR_ARROW
 	var tween := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(self, "hero_pos", waypoint["pos"], WALK_TIME)
-	tween.tween_property(self, "view_x", max(0.0, waypoint["pos"].x - 260.0), WALK_TIME)
+	tween.tween_property(self, "view_x", max(0.0, waypoint["pos"].x - 260.0 / zoom), WALK_TIME)
+	tween.tween_property(self, "view_y", waypoint["pos"].y - size.y / (2 * zoom), WALK_TIME)
 	await tween.finished
 	current = waypoint
 	visited.append(waypoint)
@@ -217,28 +244,62 @@ func waypoint_at(screen_pos: Vector2):
 	if state != "choosing":
 		return null
 	for waypoint in choices():
-		if (waypoint["pos"] - Vector2(view_x, 0)).distance_to(screen_pos) < 38:
+		if waypoint["pos"].distance_to(to_map(screen_pos)) < 38:
 			return waypoint
 	return null
 
 
+func to_map(screen_pos: Vector2) -> Vector2:
+	# A point on the screen -> the same point on the map (scroll and zoom, C1)
+	return screen_pos / zoom + Vector2(view_x, view_y)
+
+
+func map_xform(offset := Vector2.ZERO, rotation := 0.0, scale := Vector2.ONE) -> void:
+	# Draw in map coordinates (scrolled and zoomed), with an extra offset/rotation/scale
+	draw_set_transform((offset - Vector2(view_x, view_y)) * zoom, rotation, scale * zoom)
+
+
+func scroll_to(view: Vector2) -> void:
+	# Keep some of the map on screen
+	view_x = clamp(view.x, -400.0, FIRST_X + STEP_GAP * 16)
+	view_y = clamp(view.y, -400.0, 900.0)
+
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
+		if press_at != null and (dragging or event.position.distance_to(press_at) > DRAG_START):
+			dragging = true  # C1: drag to scroll around the map
+			scroll_to(Vector2(view_x, view_y) - event.relative / zoom)
+			mouse_default_cursor_shape = Control.CURSOR_DRAG
+			return
 		hovered = waypoint_at(event.position)
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if hovered != null \
 				else Control.CURSOR_ARROW
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var waypoint = waypoint_at(event.position)
-		if waypoint != null:
-			travel(waypoint)
+	elif event is InputEventMouseButton:
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and event.pressed:
+			# C1: zoom around the mouse pointer
+			var before := to_map(event.position)
+			zoom = clamp(zoom * (1.12 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1 / 1.12),
+					MIN_ZOOM, MAX_ZOOM)
+			scroll_to(before - event.position / zoom)
+		elif event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			press_at = event.position
+			dragging = false
+		elif event.button_index == MOUSE_BUTTON_LEFT:  # released: a click travels, a drag doesn't
+			var was_drag := dragging
+			press_at = null
+			dragging = false
+			if not was_drag:
+				var waypoint = waypoint_at(event.position)
+				if waypoint != null:
+					travel(waypoint)
 
 
 # ---------- Drawing ----------
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), BIOMES[min(biome, BIOMES.size()) - 1]["ground"])
-	var shift := Vector2(-view_x, 0)
-	draw_set_transform(shift)  # everything below is drawn in map coordinates
+	map_xform()  # everything below is drawn in map coordinates (scrolled and zoomed)
 
 	for item in decor:
 		if item[0] == "pond":
@@ -404,11 +465,11 @@ func draw_mountain(pos: Vector2, height: float) -> void:
 
 
 func draw_pond(pos: Vector2, radius: float) -> void:
-	draw_set_transform(Vector2(-view_x, 0) + pos, 0, Vector2(1.4, 0.8))  # an oval
+	map_xform(pos, 0, Vector2(1.4, 0.8))  # an oval
 	draw_circle(Vector2.ZERO, radius + 3, Color("#6d9c44"))
 	draw_circle(Vector2.ZERO, radius, Color("#4fa3e0"))
 	draw_circle(Vector2(-radius * 0.3, -radius * 0.3), radius * 0.3, Color(1, 1, 1, 0.25))
-	draw_set_transform(Vector2(-view_x, 0))
+	map_xform()
 
 
 func draw_hero(pos: Vector2) -> void:
@@ -429,7 +490,7 @@ func draw_hero(pos: Vector2) -> void:
 func draw_walking_king(p: Vector2, bob: float) -> void:
 	# A small purple grump with a gold crown, waddling side to side as he walks.
 	var tilt := bob * 0.06
-	draw_set_transform(Vector2(-view_x, 0) + p + Vector2(0, 8), tilt, Vector2(1, 1.15))  # the map scrolls
+	map_xform(p + Vector2(0, 8), tilt, Vector2(1, 1.15))  # the map scrolls and zooms
 	draw_circle(Vector2.ZERO, 13, Color("#7b1fa2"))
 	draw_arc(Vector2.ZERO, 13, 0, TAU, 24, Color.BLACK, 1.5)
 	for eye_x in [-5, 5]:
@@ -439,7 +500,7 @@ func draw_walking_king(p: Vector2, bob: float) -> void:
 	var crown := PackedVector2Array([Vector2(-8, -10), Vector2(-8, -19), Vector2(-4, -14),
 			Vector2(0, -21), Vector2(4, -14), Vector2(8, -19), Vector2(8, -10)])
 	draw_colored_polygon(crown, Color.GOLD)
-	draw_set_transform(Vector2(-view_x, 0))  # back to map coordinates
+	map_xform()  # back to map coordinates
 
 
 func label(center: Vector2, text: String, font_size: int, colour: Color) -> void:
@@ -464,4 +525,5 @@ func draw_banner() -> void:
 			hint = "Pick a road to %s: straight on, a shop (upgrades) or an oasis (a gift)." % boss_title(level)
 		elif options[0]["kind"] != "boss":
 			hint = "On to the %s, then %s." % [options[0]["kind"], boss_title(level)]
-	draw_string(font, Vector2(24, 62), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#e0e0e0"))
+	draw_string(font, Vector2(24, 62), hint + "   (Drag to look around, mouse wheel to zoom.)",
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#e0e0e0"))

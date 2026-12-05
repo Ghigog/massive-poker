@@ -181,6 +181,7 @@ func _ready() -> void:
 	world_map = WorldMap.new()  # covers the whole window while it's shown
 	add_child(world_map)
 	world_map.waypoint_chosen.connect(on_waypoint_chosen)
+	world_map.compendium_requested.connect(func(): compendium.open())  # C6
 	menu_background = preload("res://scripts/menu_background.gd").new()  # hides the field in menus
 	add_child(menu_background)
 	shop_background = preload("res://scripts/shop_background.gd").new()  # behind the shops

@@ -401,7 +401,7 @@ There are two currencies. **Chips** are for betting and for shops. **Mana** is f
 
 ### Map
 
-- One map per biome: places joined by roads. You start at home; the first road leads to boss 1.
+- One map per biome: places joined by roads. You start at home; the first road leads to boss 1. Drag to look around, mouse wheel to zoom; the Compendium button works on the map too.
 - **After each boss, three roads** lead on: straight to the next boss, via a **shop**, or via an **oasis**. From boss 3 on, a branch can pass both (a shop, then an oasis, or the other way round). All branches meet again at the next boss; every path ends at the final boss.
 - **Oasis**: a peaceful place. Take one gift: a free troop upgrade (two offered) or the artefact (if you don't have it yet). You can change your deck there too.
 - **Biomes.** Each biome is a run of bosses with its own land, colours and place names. The last boss of a biome is the final boss: more HP, bigger loot. Each new biome raises boss HP.
@@ -564,3 +564,4 @@ A gamble pile, turned off for now.
 | 2026-12-05 | The troop count and cap of each side are always shown on the field | Playtest: the limit wasn't visible |
 | 2026-12-05 | Boost tags read "Heal +8" / "+4 max HP" and are drawn on top of every troop | Playtest: "+4 max" was cut off and unclear |
 | 2026-12-05 | A victory screen after each boss, off the battlefield | Playtest: the win just went on to the next screen |
+| 2026-12-05 | The map can be scrolled (drag) and zoomed (mouse wheel); the compendium opens from the map | Playtest |
