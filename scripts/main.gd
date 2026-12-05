@@ -14,7 +14,7 @@ extends Control
 ##   "dealing" -> "betting" -> "build" (pick your scoring cards) -> "buy" (play cards) -> "fighting"
 ## plus "shop" between bosses and "over" at the end.
 ## Cards come from your 20-card deck (troop_deck.gd, built on the deck screen): you hold a
-## hand of 5, refilled every poker game, and play them with mana before a fight.
+## hand of 6, refilled every poker game, and play them with mana before a fight.
 ##
 ## Cards on screen are CardView nodes (card_view.gd). The game logic changes first, then
 ## present() writes the log and animates the cards to match, and only then does the game
@@ -321,7 +321,7 @@ func build_layout() -> void:
 
 	# The troop cards you can buy: built by update_unit_row()
 	unit_row = make_row(page)
-	unit_row.custom_minimum_size.y = 58
+	unit_row.custom_minimum_size.y = HandCard.SIZE.y
 
 	var controls := make_row(page)
 	new_game_button = make_button(controls, "Menu", show_pause_menu)
@@ -728,9 +728,9 @@ func show_hero_choice() -> void:
 	for key in Units.HEROES:
 		var hero: Dictionary = Units.HEROES[key]
 		var other: Dictionary = Units.HEROES[Units.OTHER_HERO[key]]
-		var text := "%s\n%d troops (%s...) + %d effect cards: you build a deck of %d.\nYou fight %s." % [
+		var text := "%s\n%d troops (%s...) + %d effect cards: you build a deck of %d or more.\nYou fight %s." % [
 				Units.title(hero["name"]), hero["units"].size(), hero["units"][0]["name"],
-				Effects.EFFECT_CARDS.size(), TroopDeck.DECK_SIZE, other["name"]]
+				Effects.EFFECT_CARDS.size(), TroopDeck.DECK_MIN, other["name"]]
 		var button := make_button(popup_box, text, func(): choose_hero(key))
 		button.custom_minimum_size = Vector2(520, 76)
 		if not key in profile.heroes:
@@ -755,7 +755,7 @@ func choose_hero(key: String) -> void:
 
 
 func show_deck_screen() -> void:
-	# Once per run, after choosing your hero (D1): pick 20 of your 23 cards.
+	# Once per run, after choosing your hero (D1): pick 20 or more of your 30 cards.
 	phase = "deckbuild"
 	discover(TroopDeck.collection(hero_key).map(func(c): return c["name"]))
 	refresh()
@@ -826,7 +826,7 @@ func start_deployment() -> void:
 	# Both decks start full again: yours from the deck screen, the boss's default deck
 	your_deck = TroopDeck.new(your_cards)
 	boss_deck = TroopDeck.new(TroopDeck.default_deck(boss_key))
-	your_deck.refill()  # your first hand of 5, for deployment
+	your_deck.refill()  # your first hand of 6, for deployment
 	boss_deck.refill()
 	enemy_mana += pool + Shop.enemy_starting_mana(boss_level)  # the same pool, give or take
 	var enemy_before := enemy_army.duplicate()
@@ -851,7 +851,7 @@ func start_poker_game() -> void:
 	refresh()
 	await clear_cards()
 	var log := ["--- Poker game %d ---" % game_number]
-	your_deck.refill()  # back to a hand of 5 (D2)
+	your_deck.refill()  # back to a hand of 6 (D2)
 	boss_deck.refill()
 	hand = PokerGame.new(chips, dealer, log)
 	hand.enemy_hp_share = enemy_hp / float(Shop.boss_hp(boss_level))
@@ -1239,7 +1239,7 @@ func update_artefacts() -> void:
 # ---------- Fighting ----------
 
 func boss_plays(log: Array) -> void:
-	# The boss plays cards from its hand of 5: troops first, then effects (they're gone for
+	# The boss plays cards from its hand of 6: troops first, then effects (they're gone for
 	# this boss fight).
 	var before := hp_snapshot()
 	enemy_mana = Units.ai_play(boss_key, enemy_mana, boss_deck, enemy_army, army, log, boss_level)[0]
@@ -1906,10 +1906,10 @@ func pick_trouble(pick: int) -> void:
 
 
 func update_unit_row() -> void:
-	# Your hand (D2): up to 5 cards, played before a fight with mana. Rebuilt only when
+	# Your hand (D2): up to 6 cards, played before a fight with mana. Rebuilt only when
 	# what it shows changes (refresh runs on every unit's turn).
 	var shopping := phase in ["deploy", "buy"] and not busy
-	var cards: Array = your_deck.hand if your_deck != null else []
+	var cards: Array = TroopDeck.display_order(your_deck.hand) if your_deck != null else []
 	var key := "%s|%s|%d|%s|%s|%s" % [phase, shopping, mana, cards.map(func(c): return c["name"]),
 			Units.field_full(army), waiting_card != null]
 	if your_deck != null:
@@ -1932,45 +1932,17 @@ func update_unit_row() -> void:
 
 
 func make_hand_card(card: Dictionary, shopping: bool) -> Button:
-	# One card of your hand: its picture, name, mana cost; click to play it.
+	# One card of your hand (#5: HandCard draws it like a card); click to play it.
 	var troop := TroopDeck.is_troop(card)
-	var button := make_button(unit_row, "", func(): play_card(card))
-	unit_row.remove_child(button)  # the caller adds it
-	button.custom_minimum_size = Vector2(196, 54)
-	if troop:
-		button.tooltip_text = Compendium.unit_tooltip(upgraded(card))
-	else:
-		button.tooltip_text = "%s (%d mana)\n%s" % [card["name"], card["cost"], card["description"]]
-	var face := HBoxContainer.new()
-	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	face.set_anchors_preset(Control.PRESET_FULL_RECT)
-	face.add_theme_constant_override("separation", 2)
-	button.add_child(face)
-	var picture := Control.new()
-	picture.custom_minimum_size = Vector2(44, 54)
-	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	picture.draw.connect(func():
-		if troop:
-			UnitArt.draw(picture, card["name"], Vector2(23, 25), 36)
-		else:
-			UnitArt.draw_effect(picture, card["key"], Vector2(23, 27), 34))
-	face.add_child(picture)
-	var status := "%d mana" % card["cost"]
-	if troop:
-		status += " · ATK %d HP %d" % [card["attack"], card["hp"]]
-	else:
-		status += " · effect"
-	var text := make_label(face, 12, false, "%s\n%s" % [card["name"], status])
-	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.custom_minimum_size.x = 146
-	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var button := HandCard.new(card, upgraded(card) if troop else card)
+	button.pressed.connect(func(): play_card(card))
 	var playable := troop
 	if not troop:  # the Potion needs a troop of yours; the others their own rules
 		playable = army.any(func(u): return u.ability != "wall") if card["target"] != null \
 				else Effects.can_play(card, mana, "you", armies(), chips)
 	button.disabled = not shopping or mana < card["cost"] or not playable
-	face.modulate.a = 0.4 if button.disabled else 1.0
+	if button.disabled:
+		button.modulate.a = 0.45
 	if card == waiting_card:
 		button.modulate = Color(1.4, 1.2, 0.5)  # waiting for you to click a troop
 	elif not button.disabled and not Units.field_full(army):

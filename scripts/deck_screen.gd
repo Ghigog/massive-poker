@@ -1,15 +1,15 @@
 class_name DeckScreen
 extends Control
 ## The deck screen (D1, Godot only): once per run, after choosing your hero, you pick
-## TroopDeck.DECK_SIZE of the 23 cards in your collection (troops and effect cards). Click
-## a card to take it in or out; Done works once exactly DECK_SIZE are in. Starts with the
+## at least TroopDeck.DECK_MIN of the 30 cards in your collection (troops and effect cards).
+## Click a card to take it in or out; Done works once DECK_MIN or more are in. Starts with the
 ## default deck, so you can just press Done. Built in code (no scene).
 
 signal done(cards: Array)
 
 const CARD_SIZE := Vector2(176, 104)
-const IN_COLOUR := Color("#2e7d32")    # border of a card in the deck
-const OUT_COLOUR := Color("#555555")
+const COLUMNS := 6    # cards a row; small sections share a row
+const GAP := 6
 
 var collection := []   # every card you could take
 var chosen := []       # the cards in your deck now
@@ -25,7 +25,7 @@ func _init() -> void:
 
 
 func open(cards: Array, starting: Array) -> void:
-	collection = cards
+	collection = TroopDeck.display_order(cards)  # each troop with its variants
 	chosen = starting.duplicate()
 	for child in get_children():
 		remove_child(child)
@@ -57,7 +57,7 @@ func build() -> void:
 	page.add_theme_constant_override("separation", 10)
 	panel.add_child(page)
 	var title := Label.new()
-	title.text = "Build your deck: pick %d of your %d cards" % [TroopDeck.DECK_SIZE, collection.size()]
+	title.text = "Build your deck: pick at least %d of your %d cards" % [TroopDeck.DECK_MIN, collection.size()]
 	title.add_theme_font_size_override("font_size", 22)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(title)
@@ -66,13 +66,17 @@ func build() -> void:
 	help.add_theme_font_size_override("font_size", 13)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(help)
-	var grid := GridContainer.new()
-	grid.columns = 6
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
-	page.add_child(grid)
-	for card in collection:
-		grid.add_child(make_card(card))
+	# One box per section (melee, ranged, tanks, support, effect cards): a coloured header
+	# over its cards. Small sections sit side by side.
+	var flow := HFlowContainer.new()
+	flow.custom_minimum_size.x = COLUMNS * CARD_SIZE.x + (COLUMNS - 1) * GAP
+	flow.add_theme_constant_override("h_separation", GAP)
+	flow.add_theme_constant_override("v_separation", 4)
+	page.add_child(flow)
+	for section in TroopDeck.SECTIONS:
+		var cards := collection.filter(func(c): return TroopDeck.section(c) == section)
+		if not cards.is_empty():
+			flow.add_child(make_section(section, cards))
 	var bottom := HBoxContainer.new()
 	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
 	bottom.add_theme_constant_override("separation", 16)
@@ -86,6 +90,24 @@ func build() -> void:
 	done_button.focus_mode = Control.FOCUS_NONE
 	done_button.pressed.connect(finish)
 	bottom.add_child(done_button)
+
+
+func make_section(section: String, cards: Array) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	var header := Label.new()
+	header.text = "%s (%d)" % [TroopDeck.SECTION_TITLES[section], cards.size()]
+	header.add_theme_font_size_override("font_size", 16)
+	header.add_theme_color_override("font_color", TroopDeck.SECTION_COLOURS[section])
+	box.add_child(header)
+	var grid := GridContainer.new()
+	grid.columns = min(COLUMNS, cards.size())
+	grid.add_theme_constant_override("h_separation", GAP)
+	grid.add_theme_constant_override("v_separation", GAP)
+	box.add_child(grid)
+	for card in cards:
+		grid.add_child(make_card(card))
+	return box
 
 
 func make_card(card: Dictionary) -> Button:
@@ -123,7 +145,7 @@ static func card_text(card: Dictionary, long: bool) -> String:
 	# Name, mana cost and what it does (troops: attack and HP)
 	var text := "%s\n%d mana\n" % [card["name"], card["cost"]]
 	if TroopDeck.is_troop(card):
-		text += "ATK %d  HP %d\n%s" % [card["attack"], card["hp"], card.get("role", "melee")]
+		text += "ATK %d  HP %d" % [card["attack"], card["hp"]]
 		if long:
 			text += "\n" + Compendium.describe(card["name"])
 	else:
@@ -134,7 +156,7 @@ static func card_text(card: Dictionary, long: bool) -> String:
 func toggle(card: Dictionary) -> void:
 	if card in chosen:
 		chosen.erase(card)
-	elif chosen.size() < TroopDeck.DECK_SIZE:
+	else:
 		chosen.append(card)
 	update()
 
@@ -148,16 +170,16 @@ func update() -> void:
 		style.bg_color = Color("#37474f") if taken else Color("#263238")
 		style.set_corner_radius_all(6)
 		style.set_border_width_all(3 if taken else 1)
-		style.border_color = IN_COLOUR if taken else OUT_COLOUR
+		style.border_color = TroopDeck.SECTION_COLOURS[TroopDeck.section(card)]
 		for state in ["normal", "hover", "pressed"]:
 			button.add_theme_stylebox_override(state, style)
-	counter.text = "%d / %d cards in your deck" % [chosen.size(), TroopDeck.DECK_SIZE]
-	done_button.disabled = chosen.size() != TroopDeck.DECK_SIZE
+	counter.text = "%d cards in your deck (at least %d)" % [chosen.size(), TroopDeck.DECK_MIN]
+	done_button.disabled = chosen.size() < TroopDeck.DECK_MIN
 
 
 func finish() -> void:
-	if chosen.size() != TroopDeck.DECK_SIZE:
+	if chosen.size() < TroopDeck.DECK_MIN:
 		return
 	hide()
-	# Keep the collection's order (troops first, then effects)
+	# In the screen's order (grouped by troop, effects last)
 	done.emit(collection.filter(func(c): return c in chosen))

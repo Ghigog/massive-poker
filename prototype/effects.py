@@ -1,7 +1,7 @@
 """Effect cards: the non-troop cards in a hero's collection (deck.py).
 
-Each hero's collection is its 14 troops plus these 9 effect cards; both sides build a deck
-of 20 from it. An effect card costs mana like a troop and is gone once played (for that
+Each hero's collection is its 21 troops plus these 9 effect cards; both sides build a deck
+of 20 or more from it. An effect card costs mana like a troop and is gone once played (for that
 boss fight). The effects themselves are played before a fight (see play_effect, D5/D6).
 
 No print() or input(): messages go into a `log` list.
@@ -28,7 +28,7 @@ EFFECT_CARDS = [
      "description": "Your melee troops deal +50% damage in the next fight (berserk)."},
     {"name": "Protective Wall", "key": "wall", "kind": "effect", "cost": 40, "target": None,
      "description": "A 20 HP wall with Taunt for the next fight. Doesn't attack, doesn't count "
-                    "toward your 4 troops."},
+                    "toward your 6 troops."},
     {"name": "Chips to Mana", "key": "chips_to_mana", "kind": "effect", "cost": 0, "target": None,
      "description": "Trade 10 chips for 5 mana."},
 ]

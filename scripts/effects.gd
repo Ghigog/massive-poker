@@ -3,8 +3,8 @@ extends RefCounted
 ## Effect cards: the non-troop cards in a hero's collection (troop_deck.gd). Port of
 ## prototype/effects.py.
 ##
-## Each hero's collection is its 14 troops plus these 9 effect cards; both sides build a
-## deck of 20 from it. An effect card costs mana like a troop and is gone once played (for
+## Each hero's collection is its 21 troops plus these 9 effect cards; both sides build a
+## deck of 20 or more from it. An effect card costs mana like a troop and is gone once played (for
 ## that boss fight). They are played before a fight (play_effect); the AI uses ai_effect.
 ##   target: what you click after the card (null: it works at once)
 
@@ -23,7 +23,7 @@ const POTION := {"name": "Health Potion", "key": "potion", "kind": "effect", "co
 const JUICE := {"name": "Jungle Juice", "key": "juice", "kind": "effect", "cost": 40, "target": null,
 	"description": "Your melee troops deal +50% damage in the next fight (berserk)."}
 const WALL := {"name": "Protective Wall", "key": "wall", "kind": "effect", "cost": 40, "target": null,
-	"description": "A 20 HP wall with Taunt for the next fight. Doesn't attack, doesn't count toward your 4 troops."}
+	"description": "A 20 HP wall with Taunt for the next fight. Doesn't attack, doesn't count toward your 6 troops."}
 const CHIPS_TO_MANA := {"name": "Chips to Mana", "key": "chips_to_mana", "kind": "effect", "cost": 0, "target": null,
 	"description": "Trade 10 chips for 5 mana."}
 const EFFECT_CARDS := [HAIL, STORM, GALE, EARTHQUAKE, FIRESTORM, POTION, JUICE, WALL, CHIPS_TO_MANA]

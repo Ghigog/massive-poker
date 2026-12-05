@@ -95,7 +95,7 @@ func _process(_delta):
 		"deckbuild":  # D1: swap a card or two, then Done (exactly 20 different cards)
 			var screen: DeckScreen = main.deck_screen
 			assert(screen.visible, "the deck screen should be open")
-			assert(screen.chosen.size() == TroopDeck.DECK_SIZE, "the default deck should be full")
+			assert(screen.chosen.size() == TroopDeck.DECK_MIN, "the default deck has DECK_MIN cards")
 			var outside: Array = screen.collection.filter(func(c): return not c in screen.chosen)
 			if randf() < 0.7 and not outside.is_empty():
 				screen.toggle(screen.chosen.pick_random())
@@ -118,15 +118,15 @@ func _process(_delta):
 					pickups += 1
 					return false
 				main.world_map.travel(main.world_map.choices().pick_random())
-		"deploy":  # play cards from the hand of 5, then Deal hand
+		"deploy":  # play cards from the hand, then Deal hand
 			assert(main.deal_button.visible, "Deal hand should show during deployment")
-			assert(main.your_deck.hand.size() == TroopDeck.HAND_SIZE, "deployment starts with a hand of 5")
+			assert(main.your_deck.hand.size() == TroopDeck.HAND_SIZE, "deployment starts with a full hand")
 			play_hand()
 			main.start_poker_game()
 		"betting":
 			assert(not main.deal_button.visible, "Deal hand should be gone once the hand starts")
 			var deck: TroopDeck = main.your_deck
-			assert(deck.hand.size() == TroopDeck.HAND_SIZE or deck.draw_pile.is_empty(), "the hand refills to 5")
+			assert(deck.hand.size() == TroopDeck.HAND_SIZE or deck.draw_pile.is_empty(), "the hand refills to HAND_SIZE")
 			if main.game_number == 1 and main.boss_level == 1 and main.hand.to_act == "you" \
 					and main.hand.street == 0:  # the pause menu stops time
 				var scale := Engine.time_scale
