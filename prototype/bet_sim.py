@@ -136,10 +136,10 @@ def play(hero_key, bet, level):
             mana += rules.FOLD_CONSOLATION
             units.fold_penalty(enemy, [])
         else:
-            bonus = hand.final_pot // 10
+            bonus = rules.pot_bonus(hand.final_pot)
             mana += best_score(hand.hole["you"] + hand.board, hero_key) + (bonus if hand.winner == "you" else 0)
             boss_mana += (best_score(hand.hole["enemy"] + hand.board, boss_key) * rules.BOSS_MANA_RATE // 100
-                          + (bonus if hand.winner == "enemy" else 0))
+                          + (rules.pot_bonus(hand.final_pot, boss=True) if hand.winner == "enemy" else 0))
         mana, boss_mana = turns(mana, boss_mana)
         if hand.folded is None and hand.winner in ("you", "enemy"):  # Pietr's Aces: a barrier
             key = hero_key if hand.winner == "you" else boss_key

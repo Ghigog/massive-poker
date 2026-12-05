@@ -49,6 +49,17 @@ const RANK_NAMES := {11: "J", 12: "Q", 13: "K", 14: "A"}
 # ---------- Cards ----------
 # A card is a Vector2i: x = rank (2..14, 14 is the ace), y = suit index into SUITS.
 
+# The pot bonus: the winner of the pot gets pot / POT_BONUS_DIVISOR mana, at most POT_BONUS_CAP
+# (a huge all-in pot gave the boss 160 mana at once); the boss gets half of it, like its hand.
+const POT_BONUS_DIVISOR := 10
+const POT_BONUS_CAP := 50
+
+
+static func pot_bonus(pot: int, boss := false) -> int:
+	var bonus: int = mini(pot / POT_BONUS_DIVISOR, POT_BONUS_CAP)
+	return bonus * BOSS_MANA_RATE / 100 if boss else bonus
+
+
 static func can_sell_hp(chips: int, hp: int) -> bool:
 	# The last resort: almost out of chips, and enough HP to sell without dying.
 	return chips <= LAST_RESORT_CHIPS and hp > SELL_HP

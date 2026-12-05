@@ -9,7 +9,7 @@ extends RefCounted
 ##   target: what you click after the card (null: it works at once)
 
 const HAIL := {"name": "Hail", "key": "hail", "kind": "effect", "cost": 30, "target": null,
-	"description": "3 damage to every enemy troop."}
+	"description": "8 damage to every enemy troop."}
 const STORM := {"name": "Storm", "key": "storm", "kind": "effect", "cost": 40, "target": null,
 	"description": "Enemy ranged troops skip the next fight."}
 const GALE := {"name": "Gale", "key": "gale", "kind": "effect", "cost": 35, "target": null,
@@ -28,7 +28,7 @@ const CHIPS_TO_MANA := {"name": "Chips to Mana", "key": "chips_to_mana", "kind":
 	"description": "Trade 10 chips for 5 mana."}
 const EFFECT_CARDS := [HAIL, STORM, GALE, EARTHQUAKE, FIRESTORM, POTION, JUICE, WALL, CHIPS_TO_MANA]
 
-const HAIL_DAMAGE := 3
+const HAIL_DAMAGE := 8   # was 3: too little once troops had 12-90 HP
 const EARTHQUAKE_DAMAGE := 4
 const FIRESTORM_DAMAGE := 6
 const CHIPS_PAID := 10   # Chips to Mana: 10 chips...

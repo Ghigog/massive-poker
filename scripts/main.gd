@@ -1297,7 +1297,7 @@ func enemy_scores_and_shops(log: Array) -> void:
 		var scored := Rules.score_hand(cards, boss_key)  # its hero's passive too (pairs x2)
 		var score: int = scored[1] * Rules.BOSS_MANA_RATE / 100  # the boss's handicap
 		if hand.winner == "enemy":
-			var bonus := hand.final_pot / 10
+			var bonus := Rules.pot_bonus(hand.final_pot, true)  # halved, capped
 			score += bonus
 			log.append("%s won the poker hand: +%d bonus mana." % [Units.title(boss_name()), bonus])
 		enemy_mana += score
@@ -1344,7 +1344,7 @@ func confirm_best_hand() -> void:
 
 func pot_bonus() -> int:
 	# Mana for winning the pot (added to your hand score)
-	return hand.final_pot / 10 if hand != null and hand.winner == "you" else 0
+	return Rules.pot_bonus(hand.final_pot) if hand != null and hand.winner == "you" else 0
 
 
 func hand_mana(cards: Array) -> int:

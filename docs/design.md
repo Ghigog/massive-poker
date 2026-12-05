@@ -101,7 +101,7 @@ After the betting, if nobody folded, you click 1 to 5 cards from your hole cards
 
 ### Other mana sources
 
-- **Pot bonus.** The winner of the pot gets bonus mana for winning it.
+- **Pot bonus.** The winner of the pot gets bonus mana for winning it, up to a cap. The boss gets half, like its hand score.
 - **Mana upgrade.** Your hand score, plus the pot bonus, is raised by the shop's mana upgrade.
 - **Boss handicap.** The boss scores its own best hand, but gets only part of the mana. This is the player's main edge.
 - **Forage.** You get a guaranteed amount of mana every poker game, even after a fold.
@@ -112,7 +112,7 @@ After the betting, if nobody folded, you click 1 to 5 cards from your hole cards
 
 | Setting | Value |
 |---|---|
-| Pot bonus | pot ÷ 10 |
+| Pot bonus | pot ÷ 10, at most 50 (the boss: half) |
 | Boss share of its hand score | 50% |
 | Forage (you only) | 10 per poker game |
 | Fold consolation | 10 |
@@ -162,7 +162,7 @@ The boss grows with you. Each boss of a biome has bonuses on top of the last: mo
 | Boss | Hero HP | Unit HP / ATK | Troop cap | Other |
 |---|---|---|---|---|
 | 1 | 180 | — | 6 | — |
-| 2 | 220 | +10% / — | 7 | — |
+| 2 | 220 | +10% / — | 6 | — |
 | 3 | 230 | +10% / +10% | 8 | Magic Mushroom |
 | 4 | 275 | +20% / +20% | 8 | 4 locked variants in its deck |
 | 5 | 380 | +25% / +25% | 9 | 6 locked variants |
@@ -361,7 +361,7 @@ Variants leave the Ability cell blank: they have the same ability as their troop
 
 | Card | Mana | Effect | The boss plays it when |
 |---|---|---|---|
-| Hail | 30 | 3 damage to every enemy troop | you have 2+ troops |
+| Hail | 30 | 8 damage to every enemy troop | you have 2+ troops |
 | Storm | 40 | Enemy ranged troops sit out the next fight ("GROUNDED") | you have a ranged troop |
 | Gale | 35 | Every enemy troop loses 1 charge (attacks a fight later) | you have 3+ troops |
 | Earthquake | 30 | 4 damage to every troop, both sides | you have 2+ more troops than it |
@@ -557,3 +557,6 @@ A gamble pile, turned off for now.
 | 2026-12-05 | Unit texts split in two: the ability (what it does, with that card's numbers) in a labelled ABILITY box, the flavour (a joke) in grey italics; on the compendium and in the deck screen's info strip (hover a card) | Part B #9: abilities were lost among the jokes |
 | 2026-12-05 | Retune: every troop's ATK (bite, fire) ×0.5 and HP ×1.2; the Goblin King's troops ATK ×0.85 more; troop upgrades scaled alike. An average troop now survives 2.2–3.0 fights (was 1.1–1.6); Skelly's share of the King's damage 9/11/11% at boss 1/3/6 (12/18/17% before part B) | Part B #10: troops should last 2-3 fights; the King's pairs passive made him the stronger hero |
 | 2026-12-05 | Boss scaling: each boss of a biome gets bonuses (hero HP, unit HP/ATK %, troop cap, Mushroom, locked variants in its deck); boss HP 180/220/230/275/380/690; your HP 200 → 240; Pietr's troops ATK ×1.1. Run sim (a player buying normally): poker games per boss Pietr 5/6/7/7/9/11, King 6/8/9/9/11/14; final boss reached 63/56%, won 49/58% | Part B #11: the boss should keep pace with the player, fights growing longer through the biome but the final boss under 20 poker games |
+| 2026-12-05 | Pot bonus capped at 50 mana, and halved for the boss like its hand score | Playtest: losing a big all-in gave the boss ~160 mana at once |
+| 2026-12-05 | Boss 2 no longer gets +1 troop cap | Playtest: boss 2 was much stronger than boss 1 |
+| 2026-12-05 | Hail 3 → 8 damage | Playtest: too weak against troops with 12-90 HP |

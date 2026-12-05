@@ -142,7 +142,7 @@ def is_final_boss(level):
 # added to its deck (extra_cards: how many, tier 3 first). Tuned with python sim.py run.
 BOSS_BONUSES = [
     {},
-    {"max_hp": 40, "unit_hp_pct": 10, "troop_cap": 1},
+    {"max_hp": 40, "unit_hp_pct": 10},  # no extra troop: boss 2 felt too strong
     {"max_hp": 50, "unit_hp_pct": 10, "unit_atk_pct": 10, "troop_cap": 2, "mushroom": 1},
     {"max_hp": 95, "unit_hp_pct": 20, "unit_atk_pct": 20, "troop_cap": 2, "extra_cards": 4},
     {"max_hp": 200, "unit_hp_pct": 25, "unit_atk_pct": 25, "troop_cap": 3, "extra_cards": 6},

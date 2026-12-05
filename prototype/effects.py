@@ -13,7 +13,7 @@ import units
 
 EFFECT_CARDS = [
     {"name": "Hail", "key": "hail", "kind": "effect", "cost": 30, "target": None,
-     "description": "3 damage to every enemy troop."},
+     "description": "8 damage to every enemy troop."},
     {"name": "Storm", "key": "storm", "kind": "effect", "cost": 40, "target": None,
      "description": "Enemy ranged troops skip the next fight."},
     {"name": "Gale", "key": "gale", "kind": "effect", "cost": 35, "target": None,
@@ -34,7 +34,7 @@ EFFECT_CARDS = [
 ]
 HAIL, STORM, GALE, EARTHQUAKE, FIRESTORM, POTION, JUICE, WALL, CHIPS_TO_MANA = EFFECT_CARDS
 
-HAIL_DAMAGE = 3
+HAIL_DAMAGE = 8          # was 3: too little once troops had 12-90 HP
 EARTHQUAKE_DAMAGE = 4
 FIRESTORM_DAMAGE = 6
 CHIPS_PAID, MANA_GOT = 10, 5   # Chips to Mana
